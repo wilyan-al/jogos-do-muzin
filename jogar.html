@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jogar — Jogos do Muzin</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+<title>Jogar — Jogos do Wil</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="topo">
   <div class="topo-inner">
     <a class="logo" href="index.html">
-      <span class="robo">🤖</span>
-      <span><b>Jogos do Muzin</b><small>jogue grátis, direto no navegador</small></span>
+      <span class="robo">🎮</span>
+      <span><b>Jogos do <span class="ouro">Wil</span></b><small>jogue grátis, direto no navegador</small></span>
     </a>
     <nav><a class="btn secundario" href="index.html">⬅ Todos os jogos</a></nav>
   </div>
@@ -41,7 +41,7 @@
   <p class="descricao" id="descricao"></p>
 </main>
 
-<footer>Feito com ❤️ pelo Muzin · <a href="index.html">Voltar pra vitrine</a></footer>
+<footer>🎮 Jogos do Wil · feito com ❤️ · <a href="index.html">Voltar pra vitrine</a></footer>
 
 <script>
 const id = new URLSearchParams(location.search).get("id");
@@ -57,7 +57,7 @@ fetch("catalogo.json?v=" + Date.now())
       document.getElementById("moldura").style.display = "none";
       return;
     }
-    document.title = j.titulo + " — Jogos do Muzin";
+    document.title = j.titulo + " — Jogos do Wil";
     document.getElementById("titulo").textContent = j.titulo;
     document.getElementById("categoria").textContent = j.categoria || "";
     document.getElementById("emoji").textContent = (j.capa && j.capa.emoji) || "🎮";

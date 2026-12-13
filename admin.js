@@ -1,4 +1,4 @@
-// Painel do dono — Jogos do Muzin
+// Painel do dono — Jogos do Wil
 // Sobe os arquivos do jogo e atualiza catalogo.json usando a API do GitHub.
 // A chave (token) fica só no localStorage do navegador do dono.
 "use strict";

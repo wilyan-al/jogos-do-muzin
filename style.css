@@ -1,6 +1,6 @@
 :root{
-  --bg:#14102b; --bg2:#1e1845; --card:#241d52; --card2:#2c2370;
-  --text:#f4f1ff; --muted:#b9b2e8; --accent:#ffb703; --accent2:#ff5d8f;
+  --bg:#0a0f24; --bg2:#101736; --card:#151d40; --card2:#1c2752;
+  --text:#f4f1ff; --muted:#aab3d6; --accent:#d4af37; --accent2:#e8c766;
   --green:#3ddc84; --blue:#4cc9f0; --radius:18px;
   --shadow:0 10px 30px rgba(0,0,0,.45);
 }
@@ -9,30 +9,31 @@ html,body{margin:0;padding:0}
 body{
   font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
   background:
-    radial-gradient(900px 500px at 85% -10%, rgba(255,93,143,.28), transparent 60%),
-    radial-gradient(800px 500px at -10% 0%, rgba(76,201,240,.25), transparent 60%),
+    radial-gradient(900px 500px at 85% -10%, rgba(212,175,55,.16), transparent 60%),
+    radial-gradient(800px 500px at -10% 0%, rgba(60,90,200,.22), transparent 60%),
     linear-gradient(180deg,var(--bg2),var(--bg) 55%);
   color:var(--text); min-height:100vh;
 }
 a{color:var(--blue)}
 header.topo{
   position:sticky; top:0; z-index:10; backdrop-filter:blur(10px);
-  background:rgba(20,16,43,.82); border-bottom:1px solid rgba(255,255,255,.08);
+  background:rgba(10,15,36,.88); border-bottom:1px solid rgba(212,175,55,.35);
 }
 .topo-inner{max-width:1150px;margin:0 auto;padding:14px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text)}
 .logo .robo{
   width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:26px;
-  background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:var(--shadow);
+  background:linear-gradient(145deg,#16204a,#0a0f24);border:1px solid rgba(212,175,55,.65);box-shadow:var(--shadow);
 }
 .logo b{font-size:22px;letter-spacing:.3px}
+.logo .ouro{color:var(--accent2)}
 .logo small{display:block;color:var(--muted);font-size:12px;font-weight:600}
 .topo nav{margin-left:auto;display:flex;gap:10px;align-items:center}
 .btn{
   display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;text-decoration:none;
   padding:11px 18px;border-radius:999px;font-weight:800;font-size:15px;
-  background:linear-gradient(135deg,var(--accent),#ff8c42);color:#2a1600;
-  box-shadow:0 6px 18px rgba(255,183,3,.35);transition:transform .12s,filter .12s;
+  background:linear-gradient(135deg,var(--accent2),var(--accent));color:#1a1405;
+  box-shadow:0 6px 18px rgba(212,175,55,.30);transition:transform .12s,filter .12s;
 }
 .btn:hover{transform:translateY(-1px);filter:brightness(1.06)}
 .btn.secundario{background:rgba(255,255,255,.09);color:var(--text);box-shadow:none;border:1px solid rgba(255,255,255,.16)}
@@ -41,7 +42,7 @@ header.topo{
 main{max-width:1150px;margin:0 auto;padding:26px 18px 60px}
 .hero{text-align:center;padding:26px 10px 8px}
 .hero h1{font-size:clamp(30px,6vw,52px);margin:0 0 8px;line-height:1.08}
-.hero h1 .grad{background:linear-gradient(90deg,var(--accent),var(--accent2),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero h1 .grad{background:linear-gradient(90deg,var(--accent2),var(--accent),#fff3cf);-webkit-background-clip:text;background-clip:text;color:transparent}
 .hero p{color:var(--muted);font-size:17px;margin:0 auto;max-width:640px}
 .controles{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:28px 0 8px}
 .busca{flex:1 1 260px;position:relative}
@@ -63,7 +64,7 @@ select option{color:#111}
   padding:9px 16px;border-radius:999px;font-weight:700;cursor:pointer;font-size:14px;
 }
 .chip:hover{background:rgba(255,255,255,.13)}
-.chip.ativa{background:linear-gradient(135deg,var(--accent),#ff8c42);color:#2a1600;border-color:transparent}
+.chip.ativa{background:linear-gradient(135deg,var(--accent2),var(--accent));color:#1a1405;border-color:transparent}
 .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px}
 .cartao{
   background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid rgba(255,255,255,.09);
@@ -83,7 +84,7 @@ select option{color:#111}
 .selo.tipo{left:auto;right:10px;color:#fff}
 .cartao .corpo{padding:16px;display:flex;flex-direction:column;gap:8px;flex:1}
 .cartao h3{margin:0;font-size:19px}
-.cartao .cat{color:var(--blue);font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.8px}
+.cartao .cat{color:var(--accent2);font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.8px}
 .cartao p{margin:0;color:var(--muted);font-size:14px;line-height:1.45;flex:1}
 .cartao .acoes{display:flex;gap:9px;margin-top:6px}
 .cartao .acoes .btn{flex:1;justify-content:center;padding:11px 10px}

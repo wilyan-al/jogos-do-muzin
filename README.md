@@ -1,4 +1,4 @@
-# 🎮 Jogos do Muzin
+# 🎮 Jogos do Wil
 
 Plataforma de jogos gratuita, hospedada no GitHub Pages. Quem acessa vê a
 vitrine e joga direto no navegador; o dono coloca jogos novos pelo painel
@@ -67,4 +67,4 @@ download do APK; `oculto: true` esconde o jogo da vitrine; a capa pode ser
 - 🐍 **Cobrinha do Muzin** — o clássico, com setas, botões touch e recorde.
 - 🐮 **Fazendinha Pixel** — plantar, colher e tirar leite pra ganhar moedas.
 
-Feito com ❤️ pelo Muzin.
+Jogos do Wil — feito com ❤️.
