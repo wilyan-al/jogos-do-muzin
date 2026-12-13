@@ -32,6 +32,17 @@
   #articTrack{position:relative;height:12px;background:linear-gradient(90deg,#ff5964,#ffb703 30%,#22c55e 50%,#ffb703 70%,#ff5964);border-radius:99px;margin:5px 0 3px}
   #articMark{position:absolute;top:-4px;left:50%;width:6px;height:20px;background:#fff;border:2px solid #111;border-radius:3px;transform:translateX(-50%)}
   #articVal{font-weight:800;font-size:14px}
+  .articTrack2{position:relative;height:12px;background:linear-gradient(90deg,#ff5964,#ffb703 30%,#22c55e 50%,#ffb703 70%,#ff5964);border-radius:99px;margin:5px 0 3px}
+  .articMark2{position:absolute;top:-4px;left:50%;width:6px;height:20px;background:#fff;border:2px solid #111;border-radius:3px;transform:translateX(-50%)}
+  #vehicleGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+  .vehBtn{cursor:pointer;border:3px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:#fff;border-radius:16px;padding:10px 8px;text-align:center}
+  .vehBtn:hover{background:rgba(245,158,11,.28)}
+  .vehBtn.sel{border-color:#f59e0b;background:rgba(245,158,11,.32);box-shadow:0 0 0 2px rgba(245,158,11,.35)}
+  .vehBtn .em{font-size:30px;line-height:1.1}
+  .vehBtn b{display:block;font-size:15px;margin:2px 0}
+  .vehBtn small{display:block;color:#bcd3ff;font-size:11.5px;line-height:1.3}
+  .vehBtn .dif{color:#fbbf24;font-size:12px;letter-spacing:1px}
+  .vehBtn .vstars{color:#fde68a;font-size:12px;font-weight:800}
   #spotArrow{right:14px;bottom:118px;width:74px;height:74px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center}
   #arrowGlyph{font-size:30px;line-height:1;color:#4ade80;transition:transform .08s linear;text-shadow:0 0 8px rgba(74,222,128,.8)}
   #spotDist{font-size:12px;font-weight:800}
@@ -85,6 +96,7 @@
     <div class="stat"><b id="stSpeed">0</b><span>km/h</span></div>
   </div>
   <div id="rightBtns">
+    <button class="iconbtn" id="btnVehicle" title="Trocar de veículo">🚛</button>
     <button class="iconbtn" id="btnCam" title="Alternar câmera (C)">🎥</button>
     <button class="iconbtn" id="btnSound" title="Som">🔊</button>
     <button class="iconbtn" id="btnRestart" title="Reiniciar (R)">↻</button>
@@ -99,9 +111,14 @@
 <div class="hud" id="tip">⚠️ O baú está dobrando demais! Ande pra frente pra endireitar.</div>
 
 <div class="hud panel" id="artic">
-  <div class="lbl">articulação do baú</div>
+  <div class="lbl" id="articLbl">articulação do baú</div>
   <div id="articTrack"><div id="articMark"></div></div>
   <div id="articVal">0°</div>
+  <div id="artic2" class="hidden">
+    <div class="lbl">articulação do 2º baú</div>
+    <div class="articTrack2"><div class="articMark2" id="articMark2"></div></div>
+    <div id="articVal2" style="font-weight:800;font-size:14px">0°</div>
+  </div>
 </div>
 <div class="hud panel" id="spotArrow">
   <div id="arrowGlyph">▲</div>
@@ -120,11 +137,13 @@
 <div class="overlay" id="menuOverlay">
   <div class="card">
     <h1>🚛 Estaciona a Carreta</h1>
-    <p>Vista de cima, baú <b>articulado de verdade</b> e vagas apertadas: o desafio é manobrar a carreta inteira pra dentro da <b>vaga verde</b>, alinhada e sem bater. Na ré o baú dobra pro lado contrário — igual carreta de verdade!</p>
+    <p>Vista de cima, articulação <b>de verdade</b> e vagas apertadas: manobre o veículo inteiro pra dentro da <b>vaga verde</b>, alinhado e sem bater. Na ré o baú dobra pro lado contrário — e no <b>bitrem</b> são dois baús dobrando!</p>
     <div class="keys">
       <span>⬆️⬇️ acelerar / ré</span><span>⬅️➡️ volante</span><span>Espaço freio de mão</span>
       <span>C câmera</span><span>R reiniciar</span><span>No celular: botões na tela</span>
     </div>
+    <p><b>Escolha o veículo:</b> <span id="vehChosen" style="color:#fbbf24;font-weight:800"></span></p>
+    <div id="vehicleGrid"></div>
     <p><b>Escolha a fase:</b></p>
     <div id="phaseGrid"></div>
     <button class="bigbtn" id="btnPlay">▶ JOGAR</button>
@@ -156,30 +175,93 @@
 <script>
 'use strict';
 /*PHYSICS_START*/
-// ---- Física pura da carreta articulada (testável sem navegador) ----
+// ---- Física pura dos veículos articulados (testável sem navegador) ----
+// Cada veículo: cavalo + 1 ou 2 segmentos (bitrem). Segmento: engate na origem,
+// centro em -centerOff, eixo a axleDist atrás do engate, próximo engate a nextHitch.
 function normAngle(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a;}
 function fwd(h){return{x:Math.cos(h),z:Math.sin(h)};}
-var RIG={wheelbase:3.2,hitchAhead:0.1,trailerAxle:6.5,maxArtic:1.15,
-  tractorLen:5.0,tractorWid:2.3,tractorOff:1.0,trailerLen:8.8,trailerWid:2.55,trailerOff:4.3};
-function stepRig(s,input,dt){
-  // s:{x,z,h,t,v,steer}  input:{gas:-1..1,steerTarget,brake}
-  var maxF=9,maxR=4.2;
+var RIG={wheelbase:3.2,hitchAhead:0.1,maxArtic:1.15,
+  tractorLen:5.0,tractorWid:2.3,tractorOff:1.0,frontExt:3.7};
+var VEHICLES={
+ bau:{id:'bau',nome:'Carreta Baú',emoji:'🚛',desc:'A clássica MUZIN CARGAS. Equilibrada pra aprender.',
+   dif:'★★☆☆☆',cor:0xd92632,logo:'MUZIN CARGAS',tipo:'bau',
+   segs:[{len:8.8,wid:2.55,centerOff:4.3,axleDist:6.5}]},
+ bitrem:{id:'bitrem',nome:'Bitrem',emoji:'🚛🚛',desc:'DOIS baús articulados! Na ré é o desafio máximo.',
+   dif:'★★★★★',cor:0x1d4ed8,logo:'MUZIN BITREM',tipo:'bitrem',
+   segs:[{len:6.4,wid:2.55,centerOff:3.1,axleDist:4.6,nextHitch:6.0},
+         {len:6.4,wid:2.55,centerOff:3.1,axleDist:4.6}]},
+ tanque:{id:'tanque',nome:'Carreta Tanque',emoji:'🛢️',desc:'Tanque cilíndrico, mais curta e ágil nas manobras.',
+   dif:'★★☆☆☆',cor:0x0e7490,logo:'MUZIN LÍQUIDOS',tipo:'tanque',
+   segs:[{len:7.6,wid:2.5,centerOff:3.7,axleDist:5.4}]},
+ prancha:{id:'prancha',nome:'Carreta Prancha',emoji:'🚜',desc:'Plataforma baixa e longa levando um tratorzinho.',
+   dif:'★★★★☆',cor:0xb45309,logo:'MUZIN PRANCHA',tipo:'prancha',
+   segs:[{len:9.6,wid:2.6,centerOff:4.7,axleDist:7.0}]},
+ cegonha:{id:'cegonha',nome:'Cegonha',emoji:'🚗',desc:'Dois andares de carrinhos. Longa e larga!',
+   dif:'★★★★☆',cor:0x15803d,logo:'MUZIN AUTOS',tipo:'cegonha',
+   segs:[{len:9.8,wid:2.6,centerOff:4.8,axleDist:7.2}]}
+};
+var VEHICLE_LIST=['bau','bitrem','tanque','prancha','cegonha'];
+function vehOf(s,veh){return veh||(s&&s.vehId?VEHICLES[s.vehId]:VEHICLES.bau);}
+function vehicleExtent(veh){
+  var front=RIG.frontExt,rear=1e9,hitch=RIG.hitchAhead;
+  veh.segs.forEach(function(seg){
+    rear=Math.min(rear,hitch-seg.centerOff-seg.len/2);
+    if(seg.nextHitch)hitch-=seg.nextHitch;
+  });
+  return{front:front,rear:rear,total:front-rear,center:(front+rear)/2};
+}
+function newRig(x,z,h,vehId){
+  var veh=VEHICLES[vehId]||VEHICLES.bau;
+  return{x:x,z:z,h:h,t:h,ts:veh.segs.map(function(){return h;}),v:0,steer:0,vehId:veh.id};
+}
+function hitchPoints(s,veh){
+  veh=vehOf(s,veh);
+  var fh=fwd(s.h),pts=[{x:s.x+fh.x*RIG.hitchAhead,z:s.z+fh.z*RIG.hitchAhead}];
+  for(var i=0;i<veh.segs.length-1;i++){
+    var f=fwd(s.ts[i]),d=veh.segs[i].nextHitch||0;
+    pts.push({x:pts[i].x-f.x*d,z:pts[i].z-f.z*d});
+  }
+  return pts;
+}
+function stepRig(s,input,dt,veh){
+  veh=vehOf(s,veh);
+  if(!s.ts)s.ts=veh.segs.map(function(){return s.t;});
+  var maxF=9,maxR=veh.id==='bitrem'?3.6:4.2;
   if(input.brake){s.v-=s.v*Math.min(1,6*dt);if(Math.abs(s.v)<0.05)s.v=0;}
-  else if(input.gas>0){s.v+= (s.v<0?11:5.2)*input.gas*dt;}
-  else if(input.gas<0){s.v+= (s.v>0?-11:-3.6)*(-input.gas)*dt;}
+  else if(input.gas>0){s.v+=(s.v<0?11:5.2)*input.gas*dt;}
+  else if(input.gas<0){s.v+=(s.v>0?-11:-3.6)*(-input.gas)*dt;}
   else{s.v-=s.v*Math.min(1,0.9*dt);if(Math.abs(s.v)<0.03)s.v=0;}
   s.v=Math.max(-maxR,Math.min(maxF,s.v));
   var steerRate=2.6;
   s.steer+=Math.max(-steerRate*dt,Math.min(steerRate*dt,input.steerTarget-s.steer));
-  s.h=normAngle(s.h + (s.v/RIG.wheelbase)*Math.tan(s.steer)*dt);
-  var f=fwd(s.h);
-  s.x+=f.x*s.v*dt; s.z+=f.z*s.v*dt;
-  // baú: dθ/dt = (v/L)·sin(h−t) — corta caminho na curva e dobra na ré
-  s.t=normAngle(s.t + (s.v/RIG.trailerAxle)*Math.sin(s.h-s.t)*dt);
-  var artic=normAngle(s.h-s.t);
-  if(artic>RIG.maxArtic)s.t=normAngle(s.h-RIG.maxArtic);
-  if(artic<-RIG.maxArtic)s.t=normAngle(s.h+RIG.maxArtic);
+  // eixos antigos de cada segmento (antes de mover)
+  var oldHitches=hitchPoints(s,veh),oldAxles=[];
+  veh.segs.forEach(function(seg,i){
+    var f=fwd(s.ts[i]);
+    oldAxles.push({x:oldHitches[i].x-f.x*seg.axleDist,z:oldHitches[i].z-f.z*seg.axleDist});
+  });
+  s.h=normAngle(s.h+(s.v/RIG.wheelbase)*Math.tan(s.steer)*dt);
+  var fh=fwd(s.h);
+  s.x+=fh.x*s.v*dt;s.z+=fh.z*s.v*dt;
+  // cada segmento: o eixo segue o engate (cinemática de reboque exata).
+  // Na frente endireita; na ré o desalinhamento amplifica e dobra.
+  var prevH=s.h;
+  for(var i=0;i<veh.segs.length;i++){
+    var hitch=hitchPoints(s,veh)[i];
+    var dx=hitch.x-oldAxles[i].x,dz=hitch.z-oldAxles[i].z;
+    if(Math.hypot(dx,dz)>1e-6)s.ts[i]=normAngle(Math.atan2(dz,dx));
+    var artic=normAngle(prevH-s.ts[i]);
+    if(artic>RIG.maxArtic)s.ts[i]=normAngle(prevH-RIG.maxArtic);
+    if(artic<-RIG.maxArtic)s.ts[i]=normAngle(prevH+RIG.maxArtic);
+    prevH=s.ts[i];
+  }
+  s.t=s.ts[0];
   return s;
+}
+function articulations(s,veh){
+  veh=vehOf(s,veh);var out=[],prev=s.h;
+  (s.ts||[s.t]).forEach(function(t){out.push(normAngle(prev-t));prev=t;});
+  return out;
 }
 function obbCorners(cx,cz,ang,len,wid){
   var f=fwd(ang),r={x:-f.z,z:f.x},hl=len/2,hw=wid/2,out=[];
@@ -188,17 +270,25 @@ function obbCorners(cx,cz,ang,len,wid){
   });
   return out;
 }
-function rigCorners(s){
-  var fh=fwd(s.h),ft=fwd(s.t);
+function rigCorners(s,veh){
+  veh=vehOf(s,veh);
+  var fh=fwd(s.h),hitches=hitchPoints(s,veh);
   var tc={x:s.x+fh.x*RIG.tractorOff,z:s.z+fh.z*RIG.tractorOff};
-  var hitch={x:s.x+fh.x*RIG.hitchAhead,z:s.z+fh.z*RIG.hitchAhead};
-  var bc={x:hitch.x-ft.x*RIG.trailerOff,z:hitch.z-ft.z*RIG.trailerOff};
+  var segments=veh.segs.map(function(seg,i){
+    var f=fwd(s.ts[i]);
+    var c={x:hitches[i].x-f.x*seg.centerOff,z:hitches[i].z-f.z*seg.centerOff};
+    return{corners:obbCorners(c.x,c.z,s.ts[i],seg.len,seg.wid),center:c,
+           hitch:hitches[i],ang:s.ts[i],len:seg.len,wid:seg.wid};
+  });
+  var pts=obbCorners(tc.x,tc.z,s.h,RIG.tractorLen,RIG.tractorWid);
+  segments.forEach(function(sg){pts=pts.concat(sg.corners);});
   return{tractor:obbCorners(tc.x,tc.z,s.h,RIG.tractorLen,RIG.tractorWid),
-         trailer:obbCorners(bc.x,bc.z,s.t,RIG.trailerLen,RIG.trailerWid),
-         hitch:hitch,tractorCenter:tc,trailerCenter:bc};
+         trailer:segments[0].corners,segments:segments,all:pts,
+         hitch:hitches[0],hitches:hitches,tractorCenter:tc,
+         trailerCenter:segments[segments.length-1].center};
 }
 function projRange(pts,ax,az){var mn=1e9,mx=-1e9;pts.forEach(function(p){var d=p.x*ax+p.z*az;if(d<mn)mn=d;if(d>mx)mx=d;});return[mn,mx];}
-function obbHit(a,b){ // a,b = listas de 4 cantos (SAT)
+function obbHit(a,b){
   var axes=[];
   [a,b].forEach(function(pts){
     for(var i=0;i<2;i++){var p=pts[i],q=pts[(i+1)%4];var ex=q.x-p.x,ez=q.z-p.z;var l=Math.hypot(ex,ez)||1;axes.push([-ez/l,ex/l]);}
@@ -217,17 +307,82 @@ function circleObbHit(cx,cz,r,corners,ang,len,wid){
   var qx=Math.max(-len/2,Math.min(len/2,lx)),qz=Math.max(-wid/2,Math.min(wid/2,lz));
   return Math.hypot(lx-qx,lz-qz)<r;
 }
-function spotCheck(s,spot){ // spot:{x,z,h,len,wid}
-  var rc=rigCorners(s),pts=rc.tractor.concat(rc.trailer);
+function collidesAt(s,obs,veh,arena){
+  veh=vehOf(s,veh);arena=arena||{x:37,z:25};
+  var rc=rigCorners(s,veh);
+  var parts=[{corners:rc.tractor,ang:s.h,len:RIG.tractorLen,wid:RIG.tractorWid}].concat(rc.segments);
+  for(var i=0;i<rc.all.length;i++)
+    if(Math.abs(rc.all[i].x)>arena.x||Math.abs(rc.all[i].z)>arena.z)return true;
+  for(var k=0;k<obs.length;k++){
+    var o=obs[k];
+    for(var q=0;q<parts.length;q++){
+      var part=parts[q];
+      if(o.kind==='cone'){
+        if(circleObbHit(o.x,o.z,o.r,part.corners,part.ang,part.len,part.wid))return true;
+      }else if(obbHit(part.corners,obbCorners(o.x,o.z,o.ang||0,o.w,o.d)))return true;
+    }
+  }
+  return false;
+}
+function spotCheck(s,spot,veh){
+  veh=vehOf(s,veh);
+  var rc=rigCorners(s,veh),pts=rc.all;
   var f=fwd(spot.h),right={x:-f.z,z:f.x},inside=0;
   pts.forEach(function(p){
     var dx=p.x-spot.x,dz=p.z-spot.z;
     var u=dx*f.x+dz*f.z,w=dx*right.x+dz*right.z;
     if(Math.abs(u)<=spot.len/2&&Math.abs(w)<=spot.wid/2)inside++;
   });
-  var aligned=Math.abs(normAngle(s.h-spot.h))<0.20&&Math.abs(normAngle(s.t-spot.h))<0.20;
+  var aligned=Math.abs(normAngle(s.h-spot.h))<0.20&&
+    (s.ts||[s.t]).every(function(t){return Math.abs(normAngle(t-spot.h))<0.20;});
   return{inside:inside,total:pts.length,aligned:aligned,
          parked:inside===pts.length&&aligned&&Math.abs(s.v)<0.18};
+}
+function parkedRigForSpot(spot,veh){
+  var ext=vehicleExtent(veh),f=fwd(spot.h);
+  var s=newRig(spot.x-f.x*ext.center,spot.z-f.z*ext.center,spot.h,veh.id);
+  return s;
+}
+// Vaga cresce pro veículo (bitrem é bem mais longo) e desliza ao longo do
+// eixo até a posição estacionada ficar livre de obstáculos e dentro da arena.
+function adaptSpot(phase,veh,arena){
+  arena=arena||{x:37,z:25};
+  var base=phase.spot,ext=vehicleExtent(veh);
+  var maxWid=Math.max.apply(null,veh.segs.map(function(sg){return sg.wid;}));
+  var len=Math.max(base.len||13.6,ext.total+1.1);
+  var wid=Math.max(base.wid||3.7,maxWid+1.15);
+  var f=fwd(base.h),rt={x:-f.z,z:f.x},best=null;
+  for(var ai=0;ai<=16;ai++){
+    var along=(ai%2===0?1:-1)*Math.ceil(ai/2)*0.45;
+    for(var li=0;li<=4;li++){
+      var lat=(li%2===0?1:-1)*Math.ceil(li/2)*0.5;
+      var spot={x:base.x+f.x*along+rt.x*lat,z:base.z+f.z*along+rt.z*lat,h:base.h,len:len,wid:wid};
+      var parked=parkedRigForSpot(spot,veh);
+      var free=!collidesAt(parked,phase.obs,veh,arena);
+      var score=Math.abs(along)*2+Math.abs(lat)*3;
+      if(free&&(!best||score<best.score))best={spot:spot,score:score};
+    }
+    if(best&&best.score<=Math.abs(along)*2)break;
+  }
+  return best?best.spot:{x:base.x,z:base.z,h:base.h,len:len,wid:wid};
+}
+// Partida desliza pra frente/lado até o veículo inteiro caber sem bater.
+function adaptStart(phase,veh,arena){
+  arena=arena||{x:37,z:25};
+  var st=phase.start,f=fwd(st.h),rt={x:-f.z,z:f.x},best=null;
+  for(var ai=0;ai<=16;ai++){
+    var along=ai*0.5;
+    for(var li=0;li<=6;li++){
+      var lat=(li%2===0?1:-1)*Math.ceil(li/2)*1.0;
+      var s=newRig(st.x+f.x*along+rt.x*lat,st.z+f.z*along+rt.z*lat,st.h,veh.id);
+      if(!collidesAt(s,phase.obs,veh,arena)){
+        var score=along+Math.abs(lat)*1.5;
+        if(!best||score<best.score)best={rig:s,score:score};
+      }
+    }
+    if(best&&best.score<=along)break;
+  }
+  return best?best.rig:newRig(st.x,st.z,st.h,veh.id);
 }
 /*PHYSICS_END*/
 </script>
@@ -272,10 +427,14 @@ var PHASES=[
 PHASES.forEach(function(p){p.spot.len=13.6;p.spot.wid=3.7;});
 
 // ---------- estado / save ----------
-var save={stars:{},sound:true};
-try{var sv=JSON.parse(localStorage.getItem('estaciona-carreta')||'null');if(sv)save=sv;}catch(e){}
+var save={stars:{},starsByVehicle:{},sound:true,vehicle:'bau'};
+try{var sv=JSON.parse(localStorage.getItem('estaciona-carreta')||'null');if(sv)save=Object.assign(save,sv);}catch(e){}
+if(!VEHICLES[save.vehicle])save.vehicle='bau';
+if(!save.starsByVehicle)save.starsByVehicle={};
+if(!save.starsByVehicle.bau&&save.stars)save.starsByVehicle.bau=Object.assign({},save.stars); // progresso antigo era da carreta baú
+var curVeh=VEHICLES[save.vehicle];
 function persist(){try{localStorage.setItem('estaciona-carreta',JSON.stringify(save));}catch(e){}}
-var cur=0,rig=null,phase=null,playing=false,finished=false;
+var cur=0,rig=null,phase=null,effSpot=null,playing=false,finished=false;
 var time=0,hits=0,hitCool=0,parkProg=0,beepT=0,camMode=0,camZoom=1;
 var keys={},touch={left:false,right:false,gas:false,rev:false};
 
@@ -387,16 +546,17 @@ function flat(w,d,color,x,z,ry,op){
   scene.add(g);
 })();
 
-function trailerSideTex(){
+function trailerSideTex(logo,accent){
   return canvasTex(512,160,function(g,w,h){
     g.fillStyle='#f1f5f9';g.fillRect(0,0,w,h);
-    g.fillStyle='#f59e0b';g.fillRect(0,h-34,w,34);
-    g.fillStyle='#1e3a8a';g.font='900 58px Arial';g.textAlign='center';
-    g.fillText('MUZIN CARGAS',w/2,78);
+    g.fillStyle=accent||'#f59e0b';g.fillRect(0,h-34,w,34);
+    g.fillStyle='#1e3a8a';g.font='900 52px Arial';g.textAlign='center';
+    g.fillText(logo||'MUZIN CARGAS',w/2,78);
     g.font='700 30px Arial';g.fillStyle='#475569';
     g.fillText('🚛 transportando alegria',w/2,118);
   });
 }
+function accentCss(hex){return '#'+new THREE.Color(hex).getHexString();}
 function trailerRearTex(){
   return canvasTex(256,256,function(g,w,h){
     g.fillStyle='#e2e8f0';g.fillRect(0,0,w,h);
@@ -416,68 +576,162 @@ function wheel(r){
   hub.rotation.x=PI/2;grp.add(hub);
   return grp;
 }
-// cavalo mecânico (frente = +X local)
-var tractor=new THREE.Group(),frontWheels=[],allWheels=[],headlights=[],lightCones=[];
-(function buildTractor(){
-  var red=0xd92632,dark=0x1f2937;
-  tractor.add(box(4.9,0.5,2.1,dark,0.9,0.62,0));                 // chassi
-  tractor.add(box(1.9,1.55,2.25,red,1.55,1.65,0));              // cabine
-  tractor.add(box(1.15,0.95,2.1,red,2.95,1.25,0));              // focinho
+// cavalo mecânico + segmentos, reconstruídos ao trocar de veículo
+var tractor=null,segGroups=[],frontWheels=[],allWheels=[],headlights=[],lightCones=[];
+function buildTractorMesh(veh){
+  var g=new THREE.Group(),red=veh.cor,dark=0x1f2937;
+  g.add(box(4.9,0.5,2.1,dark,0.9,0.62,0));
+  g.add(box(1.9,1.55,2.25,red,1.55,1.65,0));
+  g.add(box(1.15,0.95,2.1,red,2.95,1.25,0));
   var glass=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.85,1.95),
     new THREE.MeshLambertMaterial({color:0x9fd8ef,emissive:0x224455}));
-  glass.position.set(2.52,1.95,0);glass.rotation.z=-0.18;tractor.add(glass);
-  tractor.add(box(1.7,0.16,2.3,0xffffff,1.55,2.5,0));           // teto
-  tractor.add(box(0.25,0.55,2.15,0x111827,3.55,0.85,0));        // para-choque/grade
+  glass.position.set(2.52,1.95,0);glass.rotation.z=-0.18;g.add(glass);
+  g.add(box(1.7,0.16,2.3,0xffffff,1.55,2.5,0));
+  g.add(box(0.25,0.55,2.15,0x111827,3.55,0.85,0));
   [-0.78,0.78].forEach(function(z){
     var hl=new THREE.Mesh(new THREE.SphereGeometry(0.17,10,8),
       new THREE.MeshBasicMaterial({color:0xfff6c9}));
-    hl.position.set(3.62,1.15,z);tractor.add(hl);
+    hl.position.set(3.62,1.15,z);g.add(hl);
     var spot=new THREE.SpotLight(0xffe9a8,0,34,0.5,0.55,1);
-    spot.position.set(3.6,1.2,z);
-    spot.target.position.set(22,0,z*1.6);
-    tractor.add(spot);tractor.add(spot.target);headlights.push(spot);
+    spot.position.set(3.6,1.2,z);spot.target.position.set(22,0,z*1.6);
+    g.add(spot);g.add(spot.target);headlights.push(spot);
     var cone=new THREE.Mesh(new THREE.ConeGeometry(2.6,13,18,1,true),
       new THREE.MeshBasicMaterial({color:0xffedb0,transparent:true,opacity:0.13,depthWrite:false,side:THREE.DoubleSide}));
     cone.rotation.z=PI/2-0.06;cone.position.set(9.8,0.85,z*1.25);cone.visible=false;
-    tractor.add(cone);lightCones.push(cone);
-    tractor.add(box(0.5,0.28,0.12,dark,2.35,2.05,z*1.62));      // espelhos
+    g.add(cone);lightCones.push(cone);
+    g.add(box(0.5,0.28,0.12,dark,2.35,2.05,z*1.62));
   });
   var stack=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,2.3,9),
     new THREE.MeshLambertMaterial({color:0xc7cedb}));
-  stack.position.set(0.45,1.9,-1.02);stack.castShadow=true;tractor.add(stack);
-  tractor.add(box(1.15,0.85,1.7,0x9aa7ba,-0.15,0.95,0));        // tanque
+  stack.position.set(0.45,1.9,-1.02);stack.castShadow=true;g.add(stack);
+  g.add(box(1.15,0.85,1.7,0x9aa7ba,-0.15,0.95,0));
   [[2.65,1.02],[2.65,-1.02]].forEach(function(p){
-    var w=wheel(0.52);w.position.set(p[0],0.52,p[1]);tractor.add(w);
+    var w=wheel(0.52);w.position.set(p[0],0.52,p[1]);g.add(w);
     frontWheels.push(w);allWheels.push(w);
   });
   [[0.15,1.02],[0.15,-1.02],[-0.95,1.02],[-0.95,-1.02]].forEach(function(p){
-    var w=wheel(0.52);w.position.set(p[0],0.52,p[1]);tractor.add(w);allWheels.push(w);
+    var w=wheel(0.52);w.position.set(p[0],0.52,p[1]);g.add(w);allWheels.push(w);
   });
-  scene.add(tractor);
-})();
-// baú articulado (engate na origem, baú pra -X local)
-var trailer=new THREE.Group();
-(function buildTrailer(){
-  var side=trailerSideTex(),rear=trailerRearTex();
-  var mats=[
-    new THREE.MeshLambertMaterial({color:0xe8edf5}),
+  return g;
+}
+function bauMesh(seg,veh,logo){
+  var g=new THREE.Group();
+  var side=trailerSideTex(logo||veh.logo,accentCss(veh.cor)),rear=trailerRearTex();
+  var mats=[new THREE.MeshLambertMaterial({color:0xe8edf5}),
     new THREE.MeshLambertMaterial({map:rear}),
     new THREE.MeshLambertMaterial({color:0xdde5ef}),
     new THREE.MeshLambertMaterial({color:0x334155}),
     new THREE.MeshLambertMaterial({map:side}),
-    new THREE.MeshLambertMaterial({map:side})
-  ];
-  var bau=new THREE.Mesh(new THREE.BoxGeometry(8.8,2.75,2.55),mats);
-  bau.position.set(-4.3,2.02,0);bau.castShadow=true;bau.receiveShadow=true;trailer.add(bau);
-  trailer.add(box(8.9,0.22,2.4,0x1f2937,-4.3,0.55,0));
-  trailer.add(box(1.4,0.18,0.5,0x374151,-0.55,0.72,0));         // pescoço do engate
-  [[-6.1,1.05],[-6.1,-1.05],[-7.3,1.05],[-7.3,-1.05]].forEach(function(p){
-    var w=wheel(0.52);w.position.set(p[0],0.52,p[1]);trailer.add(w);allWheels.push(w);
+    new THREE.MeshLambertMaterial({map:side})];
+  var bau=new THREE.Mesh(new THREE.BoxGeometry(seg.len,2.75,seg.wid),mats);
+  bau.position.set(-seg.centerOff,2.02,0);bau.castShadow=true;bau.receiveShadow=true;g.add(bau);
+  g.add(box(seg.len+0.1,0.22,seg.wid-0.15,0x1f2937,-seg.centerOff,0.55,0));
+  return g;
+}
+function segWheels(g,seg,axleXs){
+  axleXs.forEach(function(x){
+    [1.05,-1.05].forEach(function(z){
+      var w=wheel(0.52);w.position.set(x,0.52,z);g.add(w);allWheels.push(w);
+    });
   });
-  [-0.9,0.9].forEach(function(z){trailer.add(box(0.16,0.85,0.16,0x6b7280,-1.7,0.42,z));});
-  scene.add(trailer);
-})();
-
+  g.add(box(1.4,0.18,0.5,0x374151,-0.55,0.72,0)); // pescoço do engate
+  [-0.9,0.9].forEach(function(z){g.add(box(0.16,0.85,0.16,0x6b7280,-1.7,0.42,z));});
+}
+function miniCar(color,scale){
+  var g=new THREE.Group(),sc=scale||1;
+  g.add(box(3.6*sc,0.55*sc,1.7*sc,color,0,0.5*sc,0));
+  g.add(box(1.9*sc,0.5*sc,1.55*sc,color,-0.1*sc,1.0*sc,0));
+  g.add(box(1.7*sc,0.42*sc,1.58*sc,0x9fd8ef,-0.1*sc,1.02*sc,0));
+  [[1.2,0.8],[1.2,-0.8],[-1.2,0.8],[-1.2,-0.8]].forEach(function(p){
+    var w=wheel(0.34*sc);w.position.set(p[0]*sc,0.34*sc,p[1]*sc);g.add(w);
+  });
+  return g;
+}
+function segmentMesh(seg,veh,idx){
+  var g=new THREE.Group(),cx=-seg.centerOff;
+  if(veh.tipo==='bau'||veh.tipo==='bitrem'){
+    g.add(bauMesh(seg,veh,veh.tipo==='bitrem'?(idx===0?'MUZIN BITREM 1':'MUZIN BITREM 2'):veh.logo));
+    segWheels(g,seg,veh.tipo==='bitrem'?[cx-seg.len/2+1.5,cx-seg.len/2+2.7]:[-6.1,-7.3]);
+  }else if(veh.tipo==='tanque'){
+    var tank=new THREE.Mesh(new THREE.CylinderGeometry(1.22,1.22,seg.len-0.6,22),
+      new THREE.MeshLambertMaterial({color:0xe8eef4}));
+    tank.rotation.z=PI/2;tank.position.set(cx,1.78,0);tank.castShadow=true;g.add(tank);
+    [-1,1].forEach(function(sgn){
+      var cap=new THREE.Mesh(new THREE.SphereGeometry(1.22,18,12),
+        new THREE.MeshLambertMaterial({color:0xd7e0ea}));
+      cap.scale.x=0.45;cap.position.set(cx+sgn*(seg.len/2-0.3),1.78,0);cap.castShadow=true;g.add(cap);
+    });
+    [-2.4,0,2.4].forEach(function(dx){
+      var band=new THREE.Mesh(new THREE.CylinderGeometry(1.26,1.26,0.5,22),
+        new THREE.MeshLambertMaterial({color:veh.cor}));
+      band.rotation.z=PI/2;band.position.set(cx+dx,1.78,0);g.add(band);
+    });
+    var hatch=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.35,14),
+      new THREE.MeshLambertMaterial({color:0x475569}));
+    hatch.position.set(cx,3.08,0);g.add(hatch);
+    g.add(box(seg.len-0.8,0.3,1.5,0x1f2937,cx,0.62,0));
+    var logoTex=canvasTex(512,110,function(c,w,h){
+      c.clearRect(0,0,w,h);c.fillStyle='#0c4a6e';c.font='900 54px Arial';c.textAlign='center';
+      c.fillText(veh.logo,w/2,72);
+    });
+    [1.24,-1.24].forEach(function(z){
+      var pl=new THREE.Mesh(new THREE.PlaneGeometry(4.6,1.0),
+        new THREE.MeshBasicMaterial({map:logoTex,transparent:true}));
+      pl.position.set(cx,1.85,z);if(z<0)pl.rotation.y=PI;g.add(pl);
+    });
+    segWheels(g,seg,[cx-seg.len/2+1.4,cx-seg.len/2+2.6]);
+  }else if(veh.tipo==='prancha'){
+    g.add(box(seg.len,0.28,seg.wid,0x8a5a2b,cx,0.78,0));            // plataforma de madeira
+    g.add(box(seg.len,0.34,0.18,veh.cor,cx,0.62,seg.wid/2-0.09));
+    g.add(box(seg.len,0.34,0.18,veh.cor,cx,0.62,-seg.wid/2+0.09));
+    var ramp=box(1.7,0.14,seg.wid-0.3,0x6b7280,cx-seg.len/2-0.55,0.42,0);
+    ramp.rotation.z=0.42;g.add(ramp);                                 // rampa traseira
+    var trator=new THREE.Group();                                     // tratorzinho em cima
+    trator.add(box(2.6,0.8,1.5,0x16a34a,0,0.95,0));
+    trator.add(box(1.25,1.15,1.35,0x14532d,-0.45,1.85,0));
+    trator.add(box(1.05,0.95,1.38,0x9fd8ef,-0.45,1.9,0));
+    [[0.95,0.85,0.52],[0.95,-0.85,0.52],[-0.95,0.9,0.78],[-0.95,-0.9,0.78]].forEach(function(p){
+      var w=wheel(p[2]);w.position.set(p[0],p[2],p[1]);trator.add(w);
+    });
+    var exh=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,1.1,8),
+      new THREE.MeshLambertMaterial({color:0x374151}));
+    exh.position.set(0.85,1.9,-0.55);trator.add(exh);
+    trator.position.set(cx+0.6,0.92,0);g.add(trator);
+    segWheels(g,seg,[cx-seg.len/2+1.3,cx-seg.len/2+2.5,cx-seg.len/2+3.7]);
+  }else if(veh.tipo==='cegonha'){
+    g.add(box(seg.len,0.22,seg.wid,0x374151,cx,0.72,0));              // piso de baixo
+    g.add(box(seg.len-0.6,0.18,seg.wid-0.15,0x4b5563,cx-0.2,2.55,0));// piso de cima
+    [-seg.len/2+0.4,-1.5,1.8,seg.len/2-0.5].forEach(function(dx){
+      [seg.wid/2-0.12,-seg.wid/2+0.12].forEach(function(z){
+        g.add(box(0.18,1.95,0.18,veh.cor,cx+dx,1.65,z));              // pilares
+      });
+    });
+    var carCols=[0xef4444,0x3b82f6,0xf59e0b,0xec4899];
+    [[cx+2.4,0.83],[cx-2.2,0.83]].forEach(function(p,i){
+      var c=miniCar(carCols[i],1);c.position.set(p[0],p[1],0);g.add(c);
+    });
+    [[cx+2.2,2.64],[cx-2.4,2.64]].forEach(function(p,i){
+      var c=miniCar(carCols[i+2],0.96);c.position.set(p[0],p[1],0);g.add(c);
+    });
+    var ramp2=box(1.8,0.14,seg.wid-0.4,0x6b7280,cx-seg.len/2-0.6,0.45,0);
+    ramp2.rotation.z=0.4;g.add(ramp2);
+    segWheels(g,seg,[cx-seg.len/2+1.4,cx-seg.len/2+2.6]);
+  }
+  return g;
+}
+function buildVehicle(veh){
+  if(tractor)scene.remove(tractor);
+  segGroups.forEach(function(g){scene.remove(g);});
+  frontWheels=[];allWheels=[];headlights=[];lightCones=[];segGroups=[];
+  tractor=buildTractorMesh(veh);scene.add(tractor);
+  veh.segs.forEach(function(seg,i){
+    var g=segmentMesh(seg,veh,i);scene.add(g);segGroups.push(g);
+  });
+  if(phase&&phase.night){
+    headlights.forEach(function(h){h.intensity=1.6;});
+    lightCones.forEach(function(c){c.visible=true;});
+  }
+}
 var phaseGroup=null,spotMesh=null,spotBorder=null;
 function coneMesh(x,z){
   var g=new THREE.Group();
@@ -534,12 +788,12 @@ function obstacleMesh(o){
   }
   g.position.set(o.x,0,o.z);g.rotation.y=-(o.ang||0);return g;
 }
-function buildPhase(p){
+function buildPhase(p,spot){
   if(phaseGroup)scene.remove(phaseGroup);
   phaseGroup=new THREE.Group();
   p.obs.forEach(function(o){phaseGroup.add(obstacleMesh(o));});
   // vaga verde + borda pulsante
-  var s=p.spot;
+  var s=spot||p.spot;
   spotMesh=flat(s.len,s.wid,0x22c55e,s.x,s.z,-s.h,0.34);spotMesh.position.y=0.03;phaseGroup.add(spotMesh);
   spotBorder=new THREE.Group();
   var bt=0.22;
@@ -572,38 +826,20 @@ function buildPhase(p){
 }
 
 // ---------- colisão ----------
-function collides(s){
-  var rc=rigCorners(s),parts=[rc.tractor,rc.trailer];
-  for(var i=0;i<parts.length;i++)
-    for(var j=0;j<4;j++){
-      var p=parts[i][j];
-      if(Math.abs(p.x)>ARENA.x||Math.abs(p.z)>ARENA.z)return true;
-    }
-  for(var k=0;k<phase.obs.length;k++){
-    var o=phase.obs[k];
-    for(var q=0;q<2;q++){
-      var corners=parts[q],ang=q===0?s.h:s.t,
-          len=q===0?RIG.tractorLen:RIG.trailerLen,wid=q===0?RIG.tractorWid:RIG.trailerWid;
-      if(o.kind==='cone'){
-        if(circleObbHit(o.x,o.z,o.r,corners,ang,len,wid))return true;
-      }else{
-        var oc=obbCorners(o.x,o.z,o.ang||0,o.w,o.d);
-        if(obbHit(corners,oc))return true;
-      }
-    }
-  }
-  return false;
-}
+function collides(s){return collidesAt(s,phase.obs,curVeh,ARENA);}
 
 // ---------- fluxo ----------
 var $=function(id){return document.getElementById(id);};
 function fmtTime(t){var m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+(s<10?'0':'')+s;}
 function startPhase(i){
   cur=i;phase=PHASES[i];
-  rig={x:phase.start.x,z:phase.start.z,h:phase.start.h,t:phase.start.h,v:0,steer:0};
+  effSpot=adaptSpot(phase,curVeh,ARENA);
+  rig=adaptStart(phase,curVeh,ARENA);
   time=0;hits=0;hitCool=0;parkProg=0;finished=false;playing=true;
-  buildPhase(phase);
-  $('phaseInfo').innerHTML='Fase '+(i+1)+'/10<small>'+phase.name+'</small>';
+  buildPhase(phase,effSpot);
+  $('phaseInfo').innerHTML='Fase '+(i+1)+'/10<small>'+phase.name+' · '+curVeh.emoji+' '+curVeh.nome+'</small>';
+  $('articLbl').textContent=curVeh.segs.length>1?'articulação do 1º baú':'articulação do baú';
+  $('artic2').classList.toggle('hidden',curVeh.segs.length<2);
   $('menuOverlay').classList.add('hidden');
   $('winOverlay').classList.add('hidden');
   $('failOverlay').classList.add('hidden');
@@ -620,10 +856,13 @@ function winPhase(){
   finished=true;playing=false;
   var st=starsFor();
   if(!save.stars[cur]||save.stars[cur]<st)save.stars[cur]=st;
-  persist();buildPhaseGrid();
+  if(!save.starsByVehicle[curVeh.id])save.starsByVehicle[curVeh.id]={};
+  if(!save.starsByVehicle[curVeh.id][cur]||save.starsByVehicle[curVeh.id][cur]<st)
+    save.starsByVehicle[curVeh.id][cur]=st;
+  persist();buildPhaseGrid();buildVehicleGrid();
   $('winStars').textContent='⭐'.repeat(st)+'☆'.repeat(3-st);
   $('winText').innerHTML='Fase <b>'+(cur+1)+' — '+phase.name+'</b> completa em <b>'+fmtTime(time)+
-    '</b> com <b>'+hits+' batida'+(hits===1?'':'s')+'</b>.'+
+    '</b> com <b>'+hits+' batida'+(hits===1?'':'s')+'</b> de <b>'+curVeh.nome+'</b>.'+
     (cur===9?'<br>🏆 Você é o mestre da carreta! Todas as fases vencidas!':'');
   $('btnNext').style.display=cur<9?'':'none';
   $('winOverlay').classList.remove('hidden');
@@ -640,12 +879,49 @@ function buildPhaseGrid(){
   var grid=$('phaseGrid');grid.innerHTML='';
   PHASES.forEach(function(p,i){
     var b=document.createElement('button');b.className='phaseBtn';
-    var st=save.stars[i]||0;
+    var st=(save.starsByVehicle[curVeh.id]||{})[i]||0;
     b.innerHTML=(i+1)+'<small>'+('⭐'.repeat(st)||'·')+'</small>';
     b.title=p.name;
     b.onclick=function(){audio();startPhase(i);};
     grid.appendChild(b);
   });
+}
+
+function vehicleStars(id){
+  var m=save.starsByVehicle[id]||{},tot=0;
+  Object.keys(m).forEach(function(k){tot+=m[k];});
+  return tot;
+}
+function buildVehicleGrid(){
+  var grid=$('vehicleGrid');if(!grid)return;grid.innerHTML='';
+  VEHICLE_LIST.forEach(function(id){
+    var v=VEHICLES[id],ext=vehicleExtent(v);
+    var b=document.createElement('button');
+    b.className='vehBtn'+(id===curVeh.id?' sel':'');
+    b.innerHTML='<div class="em">'+v.emoji+'</div><b>'+v.nome+'</b>'+
+      '<span class="dif">'+v.dif+'</span>'+
+      '<small>'+v.desc+'</small>'+
+      '<small>'+ext.total.toFixed(1).replace('.',',')+' m de comprimento</small>'+
+      '<span class="vstars">⭐ '+vehicleStars(id)+'/30</span>';
+    b.onclick=function(){audio();selectVehicle(id);};
+    grid.appendChild(b);
+  });
+  $('vehChosen').textContent=curVeh.emoji+' '+curVeh.nome;
+}
+function selectVehicle(id){
+  if(!VEHICLES[id])return;
+  curVeh=VEHICLES[id];save.vehicle=id;persist();
+  buildVehicle(curVeh);
+  buildVehicleGrid();buildPhaseGrid();
+  // remonta a fase atual já adaptada ao novo veículo (vaga/partida)
+  effSpot=adaptSpot(phase,curVeh,ARENA);
+  rig=adaptStart(phase,curVeh,ARENA);
+  buildPhase(phase,effSpot);
+  $('phaseInfo').innerHTML='Fase '+(cur+1)+'/10<small>'+phase.name+' · '+curVeh.emoji+' '+curVeh.nome+'</small>';
+  $('articLbl').textContent=curVeh.segs.length>1?'articulação do 1º baú':'articulação do baú';
+  $('artic2').classList.toggle('hidden',curVeh.segs.length<2);
+  tone(660,0.12,'triangle',0.12);tone(880,0.16,'triangle',0.12,0.1);
+  snapCamera();updateHUD(null);
 }
 
 // ---------- entrada ----------
@@ -672,13 +948,14 @@ bindBtn('btnLeft','left');bindBtn('btnRight','right');
 bindBtn('btnGas','gas');bindBtn('btnRev','rev');
 addEventListener('wheel',function(e){camZoom=Math.max(0.65,Math.min(1.6,camZoom+(e.deltaY>0?0.08:-0.08)));},{passive:true});
 function showMenu(){
-  playing=false;buildPhaseGrid();
+  playing=false;buildPhaseGrid();buildVehicleGrid();
   $('menuOverlay').classList.remove('hidden');
   $('winOverlay').classList.add('hidden');$('failOverlay').classList.add('hidden');
   if(engGain)engGain.gain.value=0;
 }
 $('btnPlay').onclick=function(){audio();startPhase(cur);};
 $('btnMenu').onclick=showMenu;
+$('btnVehicle').onclick=showMenu;
 $('btnWinMenu').onclick=showMenu;
 $('btnFailMenu').onclick=showMenu;
 $('btnRestart').onclick=function(){if(phase)startPhase(cur);};
@@ -703,11 +980,20 @@ function updateHUD(check){
   $('stHits').textContent=hits+'/'+phase.hitsMax;
   $('stHitsBox').className='stat'+(hits>=phase.hitsMax-2?' bad':hits>=phase.hitsMax/2?' warn':'');
   $('stSpeed').textContent=Math.round(Math.abs(rig.v)*3.6);
-  var artic=normAngle(rig.h-rig.t),deg=Math.round(artic*180/PI);
-  $('articVal').textContent=Math.abs(deg)+'°'+(deg>3?' ▶':deg<-3?' ◀':'');
-  $('articMark').style.left=(50+Math.max(-48,Math.min(48,artic/RIG.maxArtic*48)))+'%';
-  $('tip').style.display=Math.abs(artic)>0.92&&playing?'block':'none';
-  var dx=phase.spot.x-rig.x,dz=phase.spot.z-rig.z;
+  var arts=articulations(rig,curVeh);
+  function showArtic(a,valEl,markEl){
+    var deg=Math.round(a*180/PI);
+    $(valEl).textContent=Math.abs(deg)+'°'+(deg>3?' ▶':deg<-3?' ◀':'');
+    $(markEl).style.left=(50+Math.max(-48,Math.min(48,a/RIG.maxArtic*48)))+'%';
+  }
+  showArtic(arts[0],'articVal','articMark');
+  if(arts.length>1)showArtic(arts[1],'articVal2','articMark2');
+  var maxArt=Math.max.apply(null,arts.map(Math.abs));
+  $('tip').style.display=maxArt>0.92&&playing?'block':'none';
+  $('tip').textContent=curVeh.id==='bitrem'
+    ?'⚠️ Um dos baús está dobrando demais! Ande pra frente pra endireitar.'
+    :'⚠️ O baú está dobrando demais! Ande pra frente pra endireitar.';
+  var dx=effSpot.x-rig.x,dz=effSpot.z-rig.z;
   var dist=Math.hypot(dx,dz);
   $('arrowGlyph').style.transform='rotate('+(Math.atan2(dx,-dz)*180/PI)+'deg)';
   $('spotDist').textContent=Math.round(dist)+' m';
@@ -716,8 +1002,8 @@ function updateHUD(check){
     var lbl;
     if(check.parked)lbl='✅ Parado na vaga! Segura aí…';
     else if(check.inside===check.total&&!check.aligned)lbl='Quase! Endireite a carreta dentro da vaga';
-    else if(check.inside>=5)lbl='Entrando… '+check.inside+'/'+check.total+' cantos dentro';
-    else lbl='Estacione a carreta inteira na vaga verde 🟩';
+    else if(check.inside>=Math.ceil(check.total/2))lbl='Entrando… '+check.inside+'/'+check.total+' cantos dentro';
+    else lbl='Estacione '+curVeh.nome+' inteira na vaga verde 🟩';
     $('parkLabel').textContent=lbl;
   }
 }
@@ -725,7 +1011,7 @@ function updateHUD(check){
 // ---------- câmera ----------
 var camPos=new THREE.Vector3(0,44,20),camTgt=new THREE.Vector3();
 function rigMid(){
-  var rc=rigCorners(rig);
+  var rc=rigCorners(rig,curVeh);
   return{x:(rc.tractorCenter.x+rc.trailerCenter.x)/2,z:(rc.tractorCenter.z+rc.trailerCenter.z)/2};
 }
 function snapCamera(){
@@ -755,11 +1041,11 @@ function frame(now){
     if(keys['arrowdown']||keys['s']||touch.rev)gas-=1;
     if(keys['arrowleft']||keys['a']||touch.left)steerT-=0.55;
     if(keys['arrowright']||keys['d']||touch.right)steerT+=0.55;
-    var prev={x:rig.x,z:rig.z,h:rig.h,t:rig.t,v:rig.v,steer:rig.steer};
-    stepRig(rig,{gas:gas,steerTarget:steerT,brake:!!keys[' ']},dt);
+    var prev={x:rig.x,z:rig.z,h:rig.h,t:rig.t,ts:rig.ts.slice(),v:rig.v,steer:rig.steer,vehId:rig.vehId};
+    stepRig(rig,{gas:gas,steerTarget:steerT,brake:!!keys[' ']},dt,curVeh);
     if(collides(rig)){
       var impact=Math.abs(prev.v);
-      rig.x=prev.x;rig.z=prev.z;rig.h=prev.h;rig.t=prev.t;rig.steer=prev.steer;
+      rig.x=prev.x;rig.z=prev.z;rig.h=prev.h;rig.t=prev.t;rig.ts=prev.ts;rig.steer=prev.steer;
       rig.v=-prev.v*0.12;
       if(impact>0.7&&hitCool<=0){
         hits++;hitCool=0.9;thud();
@@ -776,7 +1062,7 @@ function frame(now){
       engGain.gain.value=save.sound?0.028+Math.abs(rig.v)*0.006:0;
     }
     // estacionamento
-    var check=spotCheck(rig,phase.spot);
+    var check=spotCheck(rig,effSpot,curVeh);
     if(check.parked)parkProg=Math.min(1,parkProg+dt/1.15);
     else parkProg=Math.max(0,parkProg-dt*1.6);
     updateHUD(check);
@@ -784,8 +1070,11 @@ function frame(now){
   }
   if(rig){
     tractor.position.set(rig.x,0,rig.z);tractor.rotation.y=-rig.h;
-    var rc=rigCorners(rig);
-    trailer.position.set(rc.hitch.x,0,rc.hitch.z);trailer.rotation.y=-rig.t;
+    var rc=rigCorners(rig,curVeh);
+    segGroups.forEach(function(g,i){
+      g.position.set(rc.hitches[i].x,0,rc.hitches[i].z);
+      g.rotation.y=-rig.ts[i];
+    });
     wheelSpin+=rig.v*dt/0.52;
     allWheels.forEach(function(w){w.rotation.z=-wheelSpin;});
     frontWheels.forEach(function(w){w.rotation.y=-rig.steer;});
@@ -798,8 +1087,14 @@ function frame(now){
 }
 // fundo do menu: fase 1 montada atrás do cartão
 phase=PHASES[0];
-rig={x:phase.start.x,z:phase.start.z,h:phase.start.h,t:phase.start.h,v:0,steer:0};
-buildPhase(phase);buildPhaseGrid();snapCamera();updateHUD(null);
+buildVehicle(curVeh);
+effSpot=adaptSpot(phase,curVeh,ARENA);
+rig=adaptStart(phase,curVeh,ARENA);
+buildPhase(phase,effSpot);buildPhaseGrid();buildVehicleGrid();
+$('phaseInfo').innerHTML='Fase 1/10<small>'+phase.name+' · '+curVeh.emoji+' '+curVeh.nome+'</small>';
+$('articLbl').textContent=curVeh.segs.length>1?'articulação do 1º baú':'articulação do baú';
+$('artic2').classList.toggle('hidden',curVeh.segs.length<2);
+snapCamera();updateHUD(null);
 requestAnimationFrame(frame);
 </script>
 </body>
