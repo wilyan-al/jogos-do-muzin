@@ -73,6 +73,56 @@
       },
       "tipo": "web",
       "url": "jogos/rei-do-chopp-rpg/"
+    },
+    {
+      "id": "cidadezinha-pixel",
+      "titulo": "Cidadezinha Pixel",
+      "categoria": "Fazenda",
+      "descricao": "Cidadezinha 3D 16 bits: plante milho, cenoura e abóbora, tire leite das vaquinhas, dirija a carreta e venda na loja e no café.",
+      "capa": {
+        "emoji": "🌽",
+        "cor": "linear-gradient(135deg,#166534,#facc15)"
+      },
+      "tipo": "web",
+      "url": "jogos/cidadezinha-pixel/",
+      "destaque": true
+    },
+    {
+      "id": "reforma-entrega-3d",
+      "titulo": "Reforma & Entrega 3D",
+      "categoria": "Corrida",
+      "descricao": "Cidade aberta 3D: compre carros, van, caminhão e carreta, pinte e tune na oficina, abasteça, coma e faça entregas pra ganhar dinheiro.",
+      "capa": {
+        "emoji": "🚛",
+        "cor": "linear-gradient(135deg,#9a3412,#fb923c)"
+      },
+      "tipo": "web",
+      "url": "jogos/reforma-entrega-3d/",
+      "destaque": true
+    },
+    {
+      "id": "imperio-sobrevivencia",
+      "titulo": "Império da Sobrevivência",
+      "categoria": "Estratégia",
+      "descricao": "Comande sua aldeia: colete madeira, pedra e comida, construa casas, fazendas e torres e defenda tudo dos lobos à noite.",
+      "capa": {
+        "emoji": "🏰",
+        "cor": "linear-gradient(135deg,#713f12,#eab308)"
+      },
+      "tipo": "web",
+      "url": "jogos/imperio-sobrevivencia/"
+    },
+    {
+      "id": "desenho-do-muzin",
+      "titulo": "Desenho do Muzin",
+      "categoria": "Desenho",
+      "descricao": "Desenhe com pincéis, baldinho de tinta, carimbos e cores misturadas. Aprenda passo a passo com contorno-guia e guarde seus desenhos.",
+      "capa": {
+        "emoji": "🎨",
+        "cor": "linear-gradient(135deg,#be185d,#f472b6)"
+      },
+      "tipo": "web",
+      "url": "jogos/desenho-do-muzin/"
     }
   ]
 }

@@ -1,0 +1,1876 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>🏰 Império da Sobrevivência</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;overflow:hidden}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:#fff8e7;
+    background:#173d22;display:flex;flex-direction:column;height:100%;height:100dvh;
+    user-select:none;-webkit-user-select:none;
+  }
+  /* ---------- HUD superior ---------- */
+  header{
+    flex:0 0 auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+    padding:6px 8px;background:linear-gradient(180deg,#3d2a14,#2a1c0c);
+    border-bottom:3px solid #ffb703;z-index:5;
+  }
+  header h1{font-size:17px;margin:0 4px 0 2px;white-space:nowrap;text-shadow:0 2px 3px rgba(0,0,0,.5)}
+  .pill{
+    background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.25);
+    padding:4px 10px;border-radius:999px;font-weight:800;font-size:14px;white-space:nowrap;
+  }
+  .pill b{font-variant-numeric:tabular-nums}
+  .pill.falta{color:#ff9d9d;border-color:#ff6b6b}
+  #fasePill{background:linear-gradient(135deg,#ffb703,#ff8c42);color:#2a1600;border:0}
+  #fasePill.noite{background:linear-gradient(135deg,#1e2a6b,#4a3aff);color:#e6e9ff}
+  .tempoWrap{flex:1 1 90px;min-width:70px;height:12px;background:rgba(0,0,0,.45);border-radius:999px;overflow:hidden;border:1px solid rgba(255,255,255,.3)}
+  #tempoFill{height:100%;width:100%;background:linear-gradient(90deg,#ffd166,#ffb703);border-radius:999px;transition:width .25s linear}
+  #tempoFill.noite{background:linear-gradient(90deg,#8ea2ff,#4a3aff)}
+  .hudBtn{
+    border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:#fff;
+    font-size:16px;font-weight:800;border-radius:10px;padding:5px 10px;cursor:pointer;line-height:1.15;
+  }
+  .hudBtn:active{background:#ffb703;color:#2a1600}
+  /* ---------- Área do jogo ---------- */
+  main{position:relative;flex:1 1 auto;min-height:0;background:#5da24a}
+  #tela{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+  #minimapa{
+    position:absolute;top:8px;right:8px;width:136px;height:100px;border-radius:10px;
+    border:2px solid rgba(255,248,231,.85);box-shadow:0 6px 18px rgba(0,0,0,.45);
+    background:#3f7d33;touch-action:none;cursor:pointer;z-index:3;
+  }
+  .zoomBox{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;gap:6px;z-index:3}
+  .zoomBox button{
+    width:42px;height:42px;border-radius:12px;border:2px solid rgba(255,248,231,.8);
+    background:rgba(42,28,12,.78);color:#fff;font-size:20px;font-weight:900;cursor:pointer;line-height:1;
+  }
+  .zoomBox button:active{background:#ffb703;color:#2a1600}
+  #infoBar{
+    position:absolute;left:50%;transform:translateX(-50%);bottom:8px;z-index:3;
+    max-width:min(94%,640px);text-align:center;pointer-events:none;
+    background:rgba(28,18,6,.82);border:1px solid rgba(255,183,3,.65);border-radius:999px;
+    padding:6px 16px;font-size:14px;font-weight:700;line-height:1.3;
+  }
+  #toast{
+    position:absolute;left:50%;top:14px;transform:translate(-50%,-8px);z-index:4;
+    max-width:min(92%,560px);text-align:center;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;
+    background:linear-gradient(135deg,#ffb703,#ff8c42);color:#2a1600;border-radius:14px;
+    padding:9px 18px;font-size:16px;font-weight:900;box-shadow:0 10px 26px rgba(0,0,0,.45);
+  }
+  #toast.mostra{opacity:1;transform:translate(-50%,0)}
+  #btnCancelar{
+    position:absolute;right:8px;bottom:8px;z-index:4;display:none;
+    border:0;border-radius:999px;padding:11px 18px;font-size:15px;font-weight:900;cursor:pointer;
+    background:#e63946;color:#fff;box-shadow:0 8px 20px rgba(0,0,0,.4);
+  }
+  /* ---------- Barra de construir ---------- */
+  nav{
+    flex:0 0 auto;display:flex;gap:6px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));
+    background:linear-gradient(0deg,#241708,#3d2a14);border-top:3px solid #ffb703;z-index:5;
+    overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+  }
+  nav::-webkit-scrollbar{display:none}
+  .buildBtn{
+    flex:1 0 96px;border:2px solid rgba(255,255,255,.28);cursor:pointer;color:#fff8e7;
+    background:linear-gradient(180deg,#6b4a1f,#4c3312);border-radius:14px;padding:6px 4px 7px;
+    display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.15;font-family:inherit;
+  }
+  .buildBtn .ico{font-size:25px;line-height:1.1}
+  .buildBtn .nome{font-size:14px;font-weight:900;white-space:nowrap}
+  .buildBtn .custo{font-size:12px;font-weight:700;opacity:.92;white-space:nowrap}
+  .buildBtn:active{transform:translateY(1px)}
+  .buildBtn.ativo{border-color:#ffd166;background:linear-gradient(180deg,#a86e14,#7a4d08);box-shadow:0 0 0 2px #ffb703,0 6px 16px rgba(0,0,0,.4)}
+  .buildBtn:disabled{opacity:.42;filter:grayscale(.75);cursor:not-allowed}
+  .buildBtn .custo.falta{color:#ff9d9d}
+  /* ---------- Telas (inicial / pausa / fim) ---------- */
+  #overlay{
+    position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+    background:rgba(10,24,12,.55);backdrop-filter:blur(2px);padding:12px;
+  }
+  #overlay.oculto{display:none}
+  .card{
+    background:linear-gradient(180deg,#fff6df,#ffe3ae);color:#3a2405;border:4px solid #ffb703;
+    border-radius:22px;box-shadow:0 22px 55px rgba(0,0,0,.55);max-width:560px;width:100%;
+    max-height:100%;overflow-y:auto;padding:18px 22px;text-align:center;
+  }
+  .card h2{margin:2px 0 4px;font-size:clamp(24px,5.4vw,36px);line-height:1.1}
+  .card p{margin:7px 0;font-size:15px;line-height:1.45}
+  .card .regras{text-align:left;margin:10px auto 4px;max-width:470px;font-size:14.5px;line-height:1.5}
+  .card .regras li{margin:4px 0}
+  .card .recorde{font-weight:900;color:#8a5a00}
+  .btnGrande{
+    border:0;cursor:pointer;font-family:inherit;font-weight:900;border-radius:999px;
+    background:linear-gradient(135deg,#ffb703,#ff8c42);color:#2a1600;font-size:19px;
+    padding:13px 36px;margin:12px 4px 4px;box-shadow:0 9px 22px rgba(255,140,66,.5);
+  }
+  .btnGrande:active{transform:translateY(1px)}
+  .btnSec{
+    border:2px solid #b07d2b;cursor:pointer;font-family:inherit;font-weight:900;border-radius:999px;
+    background:#fff8e7;color:#6b4405;font-size:16px;padding:11px 24px;margin:12px 4px 4px;
+  }
+  .ocultoBtn{display:none!important}
+  @media (max-width:640px){
+    header h1{display:none}
+    .pill{font-size:13px;padding:3px 8px}
+    #minimapa{width:104px;height:76px}
+    .buildBtn{flex-basis:82px}
+    .buildBtn .ico{font-size:22px}
+    .buildBtn .nome{font-size:13px}
+    #infoBar{font-size:12.5px;bottom:6px;padding:5px 12px}
+    .card{padding:14px 15px}
+    .card .regras{font-size:13.5px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏰 Império da Sobrevivência</h1>
+  <span class="pill" id="pillMadeira">🪵 <b id="rMadeira">0</b></span>
+  <span class="pill" id="pillPedra">🪨 <b id="rPedra">0</b></span>
+  <span class="pill" id="pillComida">🍎 <b id="rComida">0</b></span>
+  <span class="pill" title="População / limite">👥 <b id="rPop">0/5</b></span>
+  <span class="pill" id="fasePill">🌞 Dia 1</span>
+  <span class="pill" title="Noites sobrevividas">🌙 <b id="rNoites">0</b></span>
+  <span class="pill" title="Recorde de noites">🏆 <b id="rRecorde">0</b></span>
+  <div class="tempoWrap" title="Tempo até a noite / até amanhecer"><div id="tempoFill"></div></div>
+  <button type="button" class="hudBtn" id="btnTodos" title="Selecionar todos os aldeões">👥 Todos</button>
+  <button type="button" class="hudBtn" id="btnSom" title="Ligar/desligar som">🔊</button>
+  <button type="button" class="hudBtn" id="btnPausa" title="Pausar (Espaço)">⏸️</button>
+  <button type="button" class="hudBtn" id="btnReiniciar" title="Reiniciar o jogo">↻</button>
+</header>
+
+<main id="area">
+  <canvas id="tela"></canvas>
+  <div class="zoomBox">
+    <button type="button" id="btnZoomMais" title="Aproximar">＋</button>
+    <button type="button" id="btnZoomMenos" title="Afastar">－</button>
+    <button type="button" id="btnCentro" title="Voltar para a aldeia">🏰</button>
+  </div>
+  <canvas id="minimapa" width="272" height="200" title="Minimapa: toque para mover a câmera"></canvas>
+  <div id="toast"></div>
+  <div id="infoBar">Toque num aldeão e depois numa árvore, pedra ou frutinha! 🌳</div>
+  <button type="button" id="btnCancelar">✖ Cancelar</button>
+
+  <div id="overlay">
+    <div class="card">
+      <h2 id="ovTitulo">🏰 Império da Sobrevivência</h2>
+      <div id="ovCorpo">
+        <p>Construa sua aldeia de dia… e defenda ela dos <b>lobos</b> à noite! 🐺🌙</p>
+        <ul class="regras">
+          <li>👆 <b>Toque num aldeão</b> para selecionar, depois toque numa 🌳 árvore, 🪨 pedra ou 🍓 frutinha: ele coleta e entrega no Centro da Aldeia. Toque duas vezes num aldeão para selecionar todos!</li>
+          <li>🏠 Construa <b>casas</b> (mais aldeões), 🌾 <b>fazendas</b> (comida) e 🗼 <b>torres</b> (atiram nos lobos). Treine aldeões e ⚔️ soldados no Centro.</li>
+          <li>🌞 De <b>dia</b> colete recursos. 🌙 À <b>noite</b> os lobos atacam — soldados perseguem os lobos sozinhos!</li>
+          <li>🗺️ Arraste o mapa para mover a câmera, use o minimapa e a pinça/rodinha para zoom.</li>
+          <li>💀 Se o Centro da Aldeia cair, acabou. Sobreviva o máximo de noites!</li>
+        </ul>
+        <p class="recorde" id="ovRecorde"></p>
+      </div>
+      <button type="button" class="btnGrande" id="btnPrimario">▶ Jogar</button>
+      <button type="button" class="btnSec ocultoBtn" id="btnSecundario">↻ Reiniciar</button>
+    </div>
+  </div>
+</main>
+
+<nav id="barraConstruir" aria-label="Construir e treinar">
+  <button type="button" class="buildBtn" data-acao="casa"><span class="ico">🏠</span><span class="nome">Casa</span><span class="custo">🪵 50 · +5 👥</span></button>
+  <button type="button" class="buildBtn" data-acao="fazenda"><span class="ico">🌾</span><span class="nome">Fazenda</span><span class="custo">🪵 40</span></button>
+  <button type="button" class="buildBtn" data-acao="torre"><span class="ico">🗼</span><span class="nome">Torre</span><span class="custo">🪵 60 · 🪨 40</span></button>
+  <button type="button" class="buildBtn" data-acao="aldeao"><span class="ico">🧑‍🌾</span><span class="nome">Aldeão</span><span class="custo">🍎 50</span></button>
+  <button type="button" class="buildBtn" data-acao="soldado"><span class="ico">⚔️</span><span class="nome">Soldado</span><span class="custo">🍎 60 · 🪨 10</span></button>
+  <button type="button" class="buildBtn" data-acao="auto"><span class="ico">✨</span><span class="nome">Coleta auto</span><span class="custo">aldeões livres</span></button>
+</nav>
+
+<script>
+'use strict';
+/* ============================================================
+   Império da Sobrevivência — versão web (canvas 2D, 1 arquivo)
+   Estratégia simplificada estilo Age of Empires:
+   coletar de dia, construir, e sobreviver aos lobos à noite.
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const tela = $('tela'), ctx = tela.getContext('2d');
+const minimapa = $('minimapa'), mctx = minimapa.getContext('2d');
+
+const MUNDO = { w: 1700, h: 1250 };
+const DIA_DUR = 75, NOITE_DUR = 50;          // segundos por fase
+const CAP_CARGA = 10;                        // quanto o aldeão carrega por viagem
+const CUSTOS = {
+  casa:    { madeira: 50 },
+  fazenda: { madeira: 40 },
+  torre:   { madeira: 60, pedra: 40 },
+  aldeao:  { comida: 50 },
+  soldado: { comida: 60, pedra: 10 }
+};
+const RAIO = { centro: 58, casa: 34, fazenda: 42, torre: 30 };
+const HP_PREDIO = { centro: 700, casa: 260, fazenda: 160, torre: 380 };
+const NOME_RECURSO = { madeira: 'madeira', pedra: 'pedra', comida: 'comida' };
+const ICO_RECURSO = { madeira: '🪵', pedra: '🪨', comida: '🍎' };
+const CORES_ALDEAO = ['#e63946', '#4361ee', '#2a9d8f', '#f4845f', '#9b5de5', '#ef476f', '#06d6a0', '#ff9f1c'];
+
+const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
+const alea = (a, b) => a + Math.random() * (b - a);
+function rr(c, x, y, w, h, r) { // retângulo arredondado (compatível)
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+function lerRecorde() {
+  try { return Math.max(0, parseInt(localStorage.getItem('imperio-sobrevivencia-recorde') || '0', 10) || 0); }
+  catch (e) { return 0; }
+}
+function salvarRecorde(v) {
+  try { localStorage.setItem('imperio-sobrevivencia-recorde', String(v)); } catch (e) { /* sem armazenamento */ }
+}
+
+/* ---------- somzinho simples (opcional, sem arquivos) ---------- */
+let audioCtx = null, somLigado = true;
+function tocarSom(freq, dur, tipo, vol) {
+  if (!somLigado) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = tipo || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.05, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (dur || 0.12));
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + (dur || 0.12));
+  } catch (e) { /* navegador sem áudio: segue o jogo */ }
+}
+const somClique = () => tocarSom(660, 0.06, 'triangle', 0.04);
+const somEntrega = () => tocarSom(880, 0.1, 'sine', 0.05);
+const somConstruir = () => { tocarSom(392, 0.12, 'triangle', 0.06); setTimeout(() => tocarSom(587, 0.14, 'triangle', 0.06), 90); };
+const somNoite = () => tocarSom(196, 0.5, 'sawtooth', 0.035);
+const somAmanhecer = () => { tocarSom(523, 0.16, 'sine', 0.06); setTimeout(() => tocarSom(784, 0.22, 'sine', 0.06), 130); };
+const somErro = () => tocarSom(160, 0.15, 'square', 0.04);
+
+/* ---------- estado do jogo ---------- */
+let G = null;                 // estado da partida
+let modo = 'menu';            // menu | jogando | pausado | fim
+let construindo = null;       // 'casa' | 'fazenda' | 'torre' | null (modo de posicionar)
+let selecionados = [];        // unidades selecionadas (referências)
+let predioSelecionado = null;
+let cam = { x: 0, y: 0, zoom: 1 };
+let ponteiroMundo = null;     // última posição do mouse/dedo no mundo (fantasma da construção)
+let marcadores = [];          // X de comando
+let textosFlutuantes = [];
+let particulas = [];
+let projeteis = [];
+let proximoId = 1;
+let ultimoToque = { id: 0, tempo: 0 };
+let teclas = {};
+let hudTimer = 0;
+
+function novoJogo() {
+  proximoId = 1;
+  selecionados = []; predioSelecionado = null; construindo = null;
+  marcadores = []; textosFlutuantes = []; particulas = []; projeteis = [];
+  G = {
+    recursos: { madeira: 140, pedra: 70, comida: 100 },
+    unidades: [], lobos: [], predios: [], nos: [], decor: [],
+    filaTreino: [],
+    fase: 'dia', faseT: DIA_DUR, dia: 1, noiteAtual: 0, noitesSobrevividas: 0,
+    recorde: lerRecorde(), escuridao: 0, lobosGerados: false, noiteLimpaT: 0,
+    tempo: 0, stats: { coletado: 0, lobosDerrotados: 0, construidos: 0 }
+  };
+  const cx = MUNDO.w / 2, cy = MUNDO.h / 2;
+  G.centro = criarPredio('centro', cx, cy);
+  G.predios.push(G.centro);
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.6;
+    G.unidades.push(criarUnidade('aldeao', cx + Math.cos(a) * 105, cy + Math.sin(a) * 92));
+  }
+  gerarMapa(cx, cy);
+  cam.zoom = 1;
+  centralizarCamera(cx, cy);
+  atualizarHUD(true);
+  setInfo('Toque num aldeão e depois numa árvore, pedra ou frutinha! 🌳');
+}
+
+function criarPredio(tipo, x, y) {
+  return {
+    id: proximoId++, tipo, x, y, raio: RAIO[tipo],
+    hp: HP_PREDIO[tipo], maxHp: HP_PREDIO[tipo],
+    crescimento: tipo === 'fazenda' ? 0.25 : 0,   // fazenda: 0..1 até ficar madura
+    recargaTiro: 0, variante: Math.floor(Math.random() * 4), fumacaT: Math.random() * 2
+  };
+}
+function criarUnidade(tipo, x, y) {
+  const aldeao = tipo === 'aldeao';
+  return {
+    id: proximoId++, tipo, x, y,
+    hp: aldeao ? 55 : 140, maxHp: aldeao ? 55 : 140,
+    velocidade: aldeao ? 102 : 118,
+    estado: 'parado', tx: x, ty: y, guardaX: x, guardaY: y,
+    trabalho: null,            // {tipo:'no', no} ou {tipo:'fazenda', predio}
+    carga: { recurso: null, qtd: 0 },
+    coletaT: 0, ataqueT: 0, fugindoT: 0, alvoLobo: null,
+    passo: Math.random() * 6.28, virado: 1, andando: false,
+    cor: CORES_ALDEAO[Math.floor(Math.random() * CORES_ALDEAO.length)],
+    flashT: 0
+  };
+}
+function gerarMapa(cx, cy) {
+  const longeDoCentro = (x, y, d) => dist(x, y, cx, cy) > d;
+  const livre = (x, y, d) => G.nos.every(n => dist(x, y, n.x, n.y) > d);
+  function espalhar(tipo, qtd, qtdRecurso, distCentro, distEntre) {
+    let colocados = 0, tentativas = 0;
+    while (colocados < qtd && tentativas < qtd * 60) {
+      tentativas++;
+      const x = alea(55, MUNDO.w - 55), y = alea(55, MUNDO.h - 55);
+      if (!longeDoCentro(x, y, distCentro) || !livre(x, y, distEntre)) continue;
+      G.nos.push({ id: proximoId++, tipo, x, y, qtd: qtdRecurso, maxQtd: qtdRecurso, balanco: Math.random() * 6.28, variante: Math.random() });
+      colocados++;
+    }
+  }
+  // florestas em grupinhos + árvores soltas
+  for (let c = 0; c < 9; c++) {
+    const gx = alea(120, MUNDO.w - 120), gy = alea(120, MUNDO.h - 120);
+    if (!longeDoCentro(gx, gy, 300)) continue;
+    for (let i = 0; i < 9; i++) {
+      const x = gx + alea(-110, 110), y = gy + alea(-90, 90);
+      if (x < 45 || y < 45 || x > MUNDO.w - 45 || y > MUNDO.h - 45) continue;
+      if (!longeDoCentro(x, y, 215) || !livre(x, y, 36)) continue;
+      G.nos.push({ id: proximoId++, tipo: 'arvore', x, y, qtd: 70, maxQtd: 70, balanco: Math.random() * 6.28, variante: Math.random() });
+    }
+  }
+  espalhar('arvore', 26, 70, 215, 40);
+  espalhar('pedra', 32, 90, 240, 52);
+  espalhar('arbusto', 28, 60, 205, 48);
+  // enfeites: flores e tufinhos de grama
+  for (let i = 0; i < 300; i++) {
+    G.decor.push({ x: alea(15, MUNDO.w - 15), y: alea(15, MUNDO.h - 15), tipo: Math.random() < 0.42 ? 'flor' : 'grama', variante: Math.random() });
+  }
+}
+
+/* ---------- câmera ---------- */
+function tamanhoTela() { return { w: tela.clientWidth || 800, h: tela.clientHeight || 500 }; }
+function limitarCamera() {
+  const t = tamanhoTela(), vw = t.w / cam.zoom, vh = t.h / cam.zoom;
+  cam.x = vw >= MUNDO.w ? (MUNDO.w - vw) / 2 : clamp(cam.x, 0, MUNDO.w - vw);
+  cam.y = vh >= MUNDO.h ? (MUNDO.h - vh) / 2 : clamp(cam.y, 0, MUNDO.h - vh);
+}
+function centralizarCamera(wx, wy) {
+  const t = tamanhoTela();
+  cam.x = wx - (t.w / cam.zoom) / 2;
+  cam.y = wy - (t.h / cam.zoom) / 2;
+  limitarCamera();
+}
+function telaParaMundo(sx, sy) { return { x: cam.x + sx / cam.zoom, y: cam.y + sy / cam.zoom }; }
+function aplicarZoom(novoZoom, sx, sy) {
+  const t = tamanhoTela();
+  if (sx === undefined) { sx = t.w / 2; sy = t.h / 2; }
+  const antes = telaParaMundo(sx, sy);
+  cam.zoom = clamp(novoZoom, 0.45, 1.6);
+  cam.x = antes.x - sx / cam.zoom;
+  cam.y = antes.y - sy / cam.zoom;
+  limitarCamera();
+}
+
+/* ---------- mensagens ---------- */
+let toastTimer = null;
+function toast(msg, ms) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('mostra');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('mostra'), ms || 2600);
+}
+function setInfo(msg) { $('infoBar').textContent = msg; }
+function textoFlutuante(x, y, texto, cor) {
+  textosFlutuantes.push({ x, y, texto, cor: cor || '#fff', t: 0, dur: 1.25 });
+}
+function explodirParticulas(x, y, cor, qtd, velocidade) {
+  for (let i = 0; i < qtd; i++) {
+    const a = Math.random() * 6.28, v = alea(0.3, 1) * (velocidade || 70);
+    particulas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 35, t: 0, dur: alea(0.35, 0.8), cor, r: alea(2, 4.5) });
+  }
+}
+
+/* ---------- economia / população ---------- */
+function populacao() { return G.unidades.length + G.filaTreino.length; }
+function limitePopulacao() { return 5 + G.predios.filter(p => p.tipo === 'casa').length * 5; }
+function podePagar(custo) { return Object.keys(custo).every(r => G.recursos[r] >= custo[r]); }
+function pagar(custo) { Object.keys(custo).forEach(r => { G.recursos[r] -= custo[r]; }); }
+function textoCusto(custo) {
+  return Object.keys(custo).map(r => ICO_RECURSO[r] + ' ' + custo[r]).join(' · ');
+}
+function recursoDoNo(no) { return no.tipo === 'arvore' ? 'madeira' : (no.tipo === 'pedra' ? 'pedra' : 'comida'); }
+
+/* ---------- ordens para unidades ---------- */
+function mandarColetar(unidade, no) {
+  unidade.trabalho = { tipo: 'no', no };
+  unidade.alvoLobo = null;
+  // se já está carregando algo, entrega primeiro e depois volta ao trabalho
+  unidade.estado = unidade.carga.qtd > 0 ? 'entregando' : 'indoColetar';
+}
+function mandarFazenda(unidade, fazenda) {
+  unidade.trabalho = { tipo: 'fazenda', predio: fazenda };
+  unidade.alvoLobo = null;
+  unidade.estado = unidade.carga.qtd > 0 ? 'entregando' : 'indoFazenda';
+}
+function mandarAndar(unidade, x, y) {
+  unidade.trabalho = null; unidade.alvoLobo = null;
+  unidade.tx = clamp(x, 25, MUNDO.w - 25);
+  unidade.ty = clamp(y, 25, MUNDO.h - 25);
+  unidade.guardaX = unidade.tx; unidade.guardaY = unidade.ty;
+  unidade.estado = 'andando';
+}
+function mandarVoltarPraCasa(unidade) {
+  unidade.trabalho = null;
+  unidade.estado = 'entregando'; // entrega (se tiver carga) e fica por perto do centro
+}
+function distribuirColeta(aldeoes, noAlvo) {
+  // grupo grande: espalha entre os nós vizinhos do mesmo tipo pra não formar fila
+  const vizinhos = G.nos
+    .filter(n => n.tipo === noAlvo.tipo && n.qtd > 0)
+    .sort((a, b) => dist(a.x, a.y, noAlvo.x, noAlvo.y) - dist(b.x, b.y, noAlvo.x, noAlvo.y))
+    .slice(0, Math.max(1, Math.ceil(aldeoes.length / 2)));
+  aldeoes.forEach((u, i) => mandarColetar(u, vizinhos[i % vizinhos.length]));
+}
+function coletaAutomatica() {
+  if (modo !== 'jogando') return;
+  let aldeoes = selecionados.filter(u => u.tipo === 'aldeao' && u.hp > 0);
+  if (!aldeoes.length) aldeoes = G.unidades.filter(u => u.tipo === 'aldeao' && u.estado === 'parado');
+  if (!aldeoes.length) { toast('Nenhum aldeão livre agora! 🧑‍🌾'); somErro(); return; }
+  // prioriza o recurso mais escasso, mas manda cada um pro nó mais perto dele
+  const ordem = ['madeira', 'comida', 'pedra'].sort((a, b) => G.recursos[a] - G.recursos[b]);
+  let mandados = 0;
+  aldeoes.forEach((u, i) => {
+    const recurso = ordem[i % ordem.length];
+    let melhor = null, melhorD = 1e9;
+    G.nos.forEach(n => {
+      if (recursoDoNo(n) !== recurso || n.qtd <= 0) return;
+      const d = dist(u.x, u.y, n.x, n.y);
+      if (d < melhorD) { melhorD = d; melhor = n; }
+    });
+    // fazenda madura também serve pra comida
+    if (recurso === 'comida') {
+      const faz = G.predios.filter(p => p.tipo === 'fazenda' && p.crescimento >= 1)
+        .sort((a, b) => dist(u.x, u.y, a.x, a.y) - dist(u.x, u.y, b.x, b.y))[0];
+      if (faz && dist(u.x, u.y, faz.x, faz.y) < melhorD) { mandarFazenda(u, faz); mandados++; return; }
+    }
+    if (melhor) { mandarColetar(u, melhor); mandados++; }
+  });
+  if (mandados) { toast('✨ ' + mandados + (mandados > 1 ? ' aldeões coletando!' : ' aldeão coletando!')); somClique(); }
+  else toast('Não achei recursos por perto 😢');
+}
+
+/* ---------- construir e treinar ---------- */
+function iniciarConstrucao(tipo) {
+  if (modo !== 'jogando') return;
+  if (construindo === tipo) { cancelarConstrucao(); return; }
+  if (!podePagar(CUSTOS[tipo])) {
+    toast('Faltam recursos! Precisa de ' + textoCusto(CUSTOS[tipo])); somErro(); return;
+  }
+  construindo = tipo;
+  $('btnCancelar').style.display = 'block';
+  const nomes = { casa: '🏠 Casa', fazenda: '🌾 Fazenda', torre: '🗼 Torre' };
+  setInfo('Toque no mapa onde quer construir: ' + nomes[tipo] + ' (' + textoCusto(CUSTOS[tipo]) + ')');
+  somClique(); atualizarHUD(true);
+}
+function cancelarConstrucao() {
+  construindo = null;
+  $('btnCancelar').style.display = 'none';
+  atualizarHUD(true);
+}
+function localValido(tipo, x, y) {
+  const r = RAIO[tipo];
+  if (x < r + 12 || y < r + 12 || x > MUNDO.w - r - 12 || y > MUNDO.h - r - 12) return false;
+  for (const p of G.predios) if (dist(x, y, p.x, p.y) < r + p.raio + 10) return false;
+  for (const n of G.nos) if (n.qtd > 0 && dist(x, y, n.x, n.y) < r + 20) return false;
+  return true;
+}
+function tentarConstruir(x, y) {
+  const tipo = construindo;
+  if (!podePagar(CUSTOS[tipo])) { toast('Faltam recursos! Precisa de ' + textoCusto(CUSTOS[tipo])); somErro(); cancelarConstrucao(); return; }
+  if (!localValido(tipo, x, y)) { toast('Aqui não dá! Escolha um lugar livre 🌿'); somErro(); return; }
+  pagar(CUSTOS[tipo]);
+  const predio = criarPredio(tipo, x, y);
+  G.predios.push(predio);
+  G.stats.construidos++;
+  explodirParticulas(x, y, '#ffd166', 22, 95);
+  explodirParticulas(x, y, '#c98f4e', 14, 65);
+  somConstruir();
+  cancelarConstrucao();
+  if (tipo === 'casa') toast('🏠 Casa pronta! Limite de aldeões: ' + limitePopulacao());
+  else if (tipo === 'torre') toast('🗼 Torre pronta! Ela atira nos lobos 🐺');
+  else {
+    toast('🌾 Fazenda plantada! Um aldeão vai cuidar e colher.');
+    // manda um aldeão (selecionado ou livre mais perto) trabalhar na fazenda
+    const candidatos = selecionados.filter(u => u.tipo === 'aldeao')
+      .concat(G.unidades.filter(u => u.tipo === 'aldeao' && u.estado === 'parado'));
+    if (candidatos.length) {
+      candidatos.sort((a, b) => dist(a.x, a.y, x, y) - dist(b.x, b.y, x, y));
+      mandarFazenda(candidatos[0], predio);
+    }
+  }
+  atualizarHUD(true);
+}
+function treinar(tipo) {
+  if (modo !== 'jogando') return;
+  if (!G.centro || G.centro.hp <= 0) { toast('O Centro da Aldeia caiu! 😢'); return; }
+  if (populacao() >= limitePopulacao()) {
+    toast('🏠 Aldeia cheia! Construa uma casa para ter mais gente.'); somErro(); return;
+  }
+  if (G.filaTreino.length >= 5) { toast('Fila cheia! Espera um pouquinho ⏳'); somErro(); return; }
+  if (!podePagar(CUSTOS[tipo])) {
+    toast('Faltam recursos! Precisa de ' + textoCusto(CUSTOS[tipo])); somErro(); return;
+  }
+  pagar(CUSTOS[tipo]);
+  G.filaTreino.push({ tipo, t: tipo === 'aldeao' ? 4 : 6, total: tipo === 'aldeao' ? 4 : 6 });
+  toast(tipo === 'aldeao' ? '🧑‍🌾 Treinando aldeão…' : '⚔️ Treinando soldado…');
+  somClique(); atualizarHUD(true);
+}
+function acaoBotao(acao) {
+  if (acao === 'auto') coletaAutomatica();
+  else if (acao === 'aldeao' || acao === 'soldado') treinar(acao);
+  else iniciarConstrucao(acao);
+}
+
+/* ---------- movimento com desvio simples ---------- */
+function moverPara(ent, tx, ty, dt, velocidade) {
+  const dx = tx - ent.x, dy = ty - ent.y, d = Math.hypot(dx, dy);
+  if (d < 3) { ent.andando = false; return true; }
+  const passo = Math.min(d, velocidade * dt);
+  ent.x += (dx / d) * passo;
+  ent.y += (dy / d) * passo;
+  ent.andando = true;
+  ent.virado = dx >= 0 ? 1 : -1;
+  ent.passo += dt * 11;
+  return d - passo < 4;
+}
+function empurrarPraForaDosPredios(ent, raioEnt) {
+  for (const p of G.predios) {
+    if (p.tipo === 'fazenda') continue; // dá pra pisar na beirinha da fazenda
+    const d = dist(ent.x, ent.y, p.x, p.y), min = p.raio * 0.82 + raioEnt;
+    if (d > 0.01 && d < min) {
+      ent.x = p.x + ((ent.x - p.x) / d) * min;
+      ent.y = p.y + ((ent.y - p.y) / d) * min;
+    }
+  }
+  ent.x = clamp(ent.x, 18, MUNDO.w - 18);
+  ent.y = clamp(ent.y, 18, MUNDO.h - 18);
+}
+function separarUnidades() {
+  const todos = G.unidades.concat(G.lobos);
+  for (let i = 0; i < todos.length; i++) {
+    for (let j = i + 1; j < todos.length; j++) {
+      const a = todos[i], b = todos[j];
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      if (d > 0.01 && d < 26) {
+        const empurra = (26 - d) / 2;
+        a.x -= (dx / d) * empurra; a.y -= (dy / d) * empurra;
+        b.x += (dx / d) * empurra; b.y += (dy / d) * empurra;
+      }
+    }
+  }
+}
+
+/* ---------- dano e morte ---------- */
+function machucarUnidade(u, dano) {
+  u.hp -= dano; u.flashT = 0.15;
+  explodirParticulas(u.x, u.y - 14, '#ff6b6b', 4, 55);
+  if (u.hp <= 0) {
+    explodirParticulas(u.x, u.y - 10, u.tipo === 'aldeao' ? '#ffd166' : '#adb5bd', 18, 85);
+    textoFlutuante(u.x, u.y - 42, u.tipo === 'aldeao' ? '😢 aldeão caiu!' : '😢 soldado caiu!', '#ffb3b3');
+    G.unidades = G.unidades.filter(x => x !== u);
+    selecionados = selecionados.filter(x => x !== u);
+    atualizarHUD(true);
+  } else if (u.tipo === 'aldeao' && G.fase === 'noite') {
+    u.fugindoT = 1.6; // aldeão mordido corre pro centro
+  }
+}
+function machucarPredio(p, dano) {
+  p.hp -= dano;
+  explodirParticulas(p.x + alea(-p.raio, p.raio) * 0.6, p.y - p.raio * 0.5, '#c98f4e', 3, 60);
+  if (p.hp > 0) return;
+  explodirParticulas(p.x, p.y - 20, '#ff8c42', 34, 130);
+  explodirParticulas(p.x, p.y - 10, '#6c757d', 24, 90);
+  if (p.tipo === 'centro') { fimDeJogo('O Centro da Aldeia foi destruído pelos lobos! 🐺💥'); return; }
+  const nomes = { casa: '🏠 Uma casa caiu!', fazenda: '🌾 Uma fazenda foi destruída!', torre: '🗼 Uma torre caiu!' };
+  toast(nomes[p.tipo] || 'Um prédio caiu!');
+  G.predios = G.predios.filter(x => x !== p);
+  if (predioSelecionado === p) predioSelecionado = null;
+  G.unidades.forEach(u => {
+    if (u.trabalho && u.trabalho.tipo === 'fazenda' && u.trabalho.predio === p) { u.trabalho = null; u.estado = 'parado'; }
+  });
+  atualizarHUD(true);
+}
+function machucarLobo(lobo, dano) {
+  lobo.hp -= dano; lobo.flashT = 0.15;
+  if (lobo.hp <= 0) {
+    G.lobos = G.lobos.filter(x => x !== lobo);
+    G.stats.lobosDerrotados++;
+    explodirParticulas(lobo.x, lobo.y - 8, '#ced4da', 16, 80);
+    textoFlutuante(lobo.x, lobo.y - 34, '🐺💨 lobo derrotado!', '#d3f9d8');
+    tocarSom(300, 0.12, 'triangle', 0.045);
+  }
+}
+
+/* ---------- ciclo dia / noite ---------- */
+function comecarNoite() {
+  G.fase = 'noite'; G.faseT = NOITE_DUR;
+  G.noiteAtual = G.dia; G.lobosGerados = true; G.noiteLimpaT = 0;
+  const qtd = 2 + G.noiteAtual; // noite 1: 3 lobos, e vai aumentando
+  for (let i = 0; i < qtd; i++) {
+    const lado = Math.floor(Math.random() * 4);
+    let x, y;
+    if (lado === 0) { x = alea(60, MUNDO.w - 60); y = 45; }
+    else if (lado === 1) { x = alea(60, MUNDO.w - 60); y = MUNDO.h - 45; }
+    else if (lado === 2) { x = 45; y = alea(60, MUNDO.h - 60); }
+    else { x = MUNDO.w - 45; y = alea(60, MUNDO.h - 60); }
+    G.lobos.push({
+      id: proximoId++, x, y,
+      hp: 48 + (G.noiteAtual - 1) * 14, maxHp: 48 + (G.noiteAtual - 1) * 14,
+      velocidade: alea(78, 92) + Math.min(22, G.noiteAtual * 2),
+      dano: 7 + Math.floor(G.noiteAtual * 0.8),
+      ataqueT: 0, pensarT: Math.random() * 0.4, alvo: null, alvoPredio: null,
+      passo: Math.random() * 6.28, virado: 1, andando: false, flashT: 0
+    });
+  }
+  toast('🌙 Noite ' + G.noiteAtual + '! ' + qtd + ' lobos vindo! 🐺🐺', 3400);
+  setInfo('🌙 Os lobos atacam! Soldados e torres defendem a aldeia ⚔️🗼');
+  somNoite();
+  atualizarHUD(true);
+}
+function amanhecer() {
+  G.noitesSobrevividas = Math.max(G.noitesSobrevividas, G.noiteAtual);
+  if (G.noitesSobrevividas > G.recorde) { G.recorde = G.noitesSobrevividas; salvarRecorde(G.recorde); }
+  G.lobos = []; // os que sobraram fogem com o sol
+  G.dia++; G.fase = 'dia'; G.faseT = DIA_DUR; G.lobosGerados = false;
+  G.recursos.comida += 20;
+  // a natureza se recupera um pouquinho
+  G.nos.forEach(n => {
+    if (n.tipo === 'arbusto') n.qtd = Math.min(n.maxQtd, n.qtd + 25);
+    if (n.tipo === 'arvore' && n.qtd > 0) n.qtd = Math.min(n.maxQtd, n.qtd + 8);
+  });
+  toast('🌞 Amanheceu! Você sobreviveu à noite ' + G.noitesSobrevividas + '! +20 🍎', 3600);
+  setInfo('🌞 Dia ' + G.dia + ': colete, construa e se prepare pra próxima noite!');
+  somAmanhecer();
+  atualizarHUD(true);
+}
+function atualizarFase(dt) {
+  G.faseT -= dt;
+  // escuridão suave no entardecer / amanhecer
+  let alvoEscuro = 0;
+  if (G.fase === 'noite') alvoEscuro = G.faseT < 7 ? 0.62 * (G.faseT / 7) : 0.62;
+  else if (G.faseT < 9) alvoEscuro = 0.5 * (1 - G.faseT / 9);
+  G.escuridao += (alvoEscuro - G.escuridao) * Math.min(1, dt * 1.6);
+  if (G.fase === 'dia' && G.faseT <= 0) comecarNoite();
+  else if (G.fase === 'noite') {
+    if (G.lobosGerados && G.lobos.length === 0) {
+      G.noiteLimpaT += dt;
+      if (G.noiteLimpaT > 1.6) { amanhecer(); return; }
+    }
+    if (G.faseT <= 0) amanhecer();
+  }
+}
+
+/* ---------- inteligência das unidades ---------- */
+function entregarCarga(u) {
+  if (u.carga.qtd > 0 && u.carga.recurso) {
+    G.recursos[u.carga.recurso] += u.carga.qtd;
+    G.stats.coletado += u.carga.qtd;
+    textoFlutuante(G.centro.x + alea(-24, 24), G.centro.y - 78,
+      '+' + u.carga.qtd + ' ' + ICO_RECURSO[u.carga.recurso], '#ffe066');
+    somEntrega();
+    u.carga = { recurso: null, qtd: 0 };
+    atualizarHUD(true);
+  }
+}
+function proximoTrabalho(u) {
+  // depois de entregar, volta ao mesmo trabalho (ou acha outro parecido)
+  const t = u.trabalho;
+  if (!t) { u.estado = 'parado'; return; }
+  if (t.tipo === 'no') {
+    if (t.no.qtd > 0) { u.estado = 'indoColetar'; return; }
+    let melhor = null, melhorD = 620;
+    G.nos.forEach(n => {
+      if (n.tipo !== t.no.tipo || n.qtd <= 0) return;
+      const d = dist(u.x, u.y, n.x, n.y);
+      if (d < melhorD) { melhorD = d; melhor = n; }
+    });
+    if (melhor) { t.no = melhor; u.estado = 'indoColetar'; }
+    else { u.trabalho = null; u.estado = 'parado'; }
+  } else if (t.tipo === 'fazenda') {
+    if (G.predios.indexOf(t.predio) >= 0) u.estado = 'indoFazenda';
+    else { u.trabalho = null; u.estado = 'parado'; }
+  }
+}
+function atualizarAldeao(u, dt) {
+  u.andando = false;
+  if (u.fugindoT > 0) {
+    u.fugindoT -= dt;
+    moverPara(u, G.centro.x + (u.id % 5 - 2) * 34, G.centro.y + 86, dt, u.velocidade * 1.25);
+    return;
+  }
+  const t = u.trabalho;
+  switch (u.estado) {
+    case 'parado': break;
+    case 'andando':
+      if (moverPara(u, u.tx, u.ty, dt, u.velocidade)) u.estado = 'parado';
+      break;
+    case 'indoColetar': {
+      if (!t || t.tipo !== 'no' || t.no.qtd <= 0) { proximoTrabalho(u); break; }
+      const n = t.no;
+      if (dist(u.x, u.y, n.x, n.y) > 36) moverPara(u, n.x, n.y + 14, dt, u.velocidade);
+      else { u.estado = 'coletando'; u.coletaT = 1.6; u.virado = n.x >= u.x ? 1 : -1; }
+      break;
+    }
+    case 'coletando': {
+      if (!t || t.tipo !== 'no' || t.no.qtd <= 0) { proximoTrabalho(u); break; }
+      u.coletaT -= dt;
+      u.passo += dt * 9; // bracinho trabalhando
+      if (Math.random() < dt * 5) {
+        const cor = t.no.tipo === 'arvore' ? '#69b455' : (t.no.tipo === 'pedra' ? '#adb5bd' : '#ff5d8f');
+        explodirParticulas(t.no.x + alea(-12, 12), t.no.y - 18, cor, 2, 42);
+      }
+      if (u.coletaT <= 0) {
+        const pego = Math.min(CAP_CARGA, t.no.qtd);
+        t.no.qtd -= pego;
+        u.carga = { recurso: recursoDoNo(t.no), qtd: pego };
+        if (t.no.qtd <= 0) {
+          explodirParticulas(t.no.x, t.no.y - 14, '#c98f4e', 12, 70);
+          G.nos = G.nos.filter(n => n !== t.no);
+        }
+        u.estado = 'entregando';
+      }
+      break;
+    }
+    case 'indoFazenda': {
+      if (!t || t.tipo !== 'fazenda' || G.predios.indexOf(t.predio) < 0) { proximoTrabalho(u); break; }
+      const f = t.predio;
+      if (dist(u.x, u.y, f.x, f.y) > 52) moverPara(u, f.x, f.y + 30, dt, u.velocidade);
+      else if (f.crescimento >= 1) { u.estado = 'colhendo'; u.coletaT = 1.6; }
+      else { u.estado = 'cuidandoFazenda'; }
+      break;
+    }
+    case 'cuidandoFazenda': {
+      if (!t || t.tipo !== 'fazenda' || G.predios.indexOf(t.predio) < 0) { proximoTrabalho(u); break; }
+      // fica pertinho cuidando: a fazenda cresce mais rápido
+      const f = t.predio;
+      const px = f.x + Math.sin(G.tempo * 0.7 + u.id) * 34, py = f.y + 34;
+      if (dist(u.x, u.y, px, py) > 8) moverPara(u, px, py, dt, u.velocidade * 0.55);
+      if (f.crescimento >= 1) { u.estado = 'colhendo'; u.coletaT = 1.6; }
+      break;
+    }
+    case 'colhendo': {
+      if (!t || t.tipo !== 'fazenda' || G.predios.indexOf(t.predio) < 0) { proximoTrabalho(u); break; }
+      u.coletaT -= dt; u.passo += dt * 9;
+      if (Math.random() < dt * 6) explodirParticulas(t.predio.x + alea(-30, 30), t.predio.y - 8, '#ffd166', 2, 40);
+      if (u.coletaT <= 0) {
+        t.predio.crescimento = 0; // replanta
+        u.carga = { recurso: 'comida', qtd: CAP_CARGA };
+        u.estado = 'entregando';
+      }
+      break;
+    }
+    case 'entregando': {
+      const destinoX = G.centro.x + (u.id % 5 - 2) * 30, destinoY = G.centro.y + G.centro.raio * 0.72;
+      if (dist(u.x, u.y, G.centro.x, G.centro.y) > G.centro.raio + 16) {
+        moverPara(u, destinoX, destinoY, dt, u.velocidade);
+      } else {
+        entregarCarga(u);
+        proximoTrabalho(u);
+      }
+      break;
+    }
+    default: u.estado = 'parado';
+  }
+}
+function atualizarSoldado(u, dt) {
+  u.andando = false;
+  u.ataqueT -= dt;
+  // alvo: o que o jogador mandou, ou o lobo mais perto (à noite, caça em qualquer lugar)
+  let alvo = (u.alvoLobo && G.lobos.indexOf(u.alvoLobo) >= 0) ? u.alvoLobo : null;
+  if (!alvo) {
+    u.alvoLobo = null;
+    let melhorD = G.fase === 'noite' ? 2600 : 430;
+    G.lobos.forEach(l => {
+      const d = dist(u.x, u.y, l.x, l.y);
+      if (d < melhorD) { melhorD = d; alvo = l; }
+    });
+  }
+  if (alvo) {
+    const d = dist(u.x, u.y, alvo.x, alvo.y);
+    if (d > 34) moverPara(u, alvo.x, alvo.y, dt, u.velocidade);
+    else {
+      u.virado = alvo.x >= u.x ? 1 : -1;
+      if (u.ataqueT <= 0) {
+        u.ataqueT = 0.7;
+        u.passo += 2.2; // golpe de espada
+        machucarLobo(alvo, 15);
+        explodirParticulas(alvo.x, alvo.y - 14, '#ffe066', 5, 70);
+        tocarSom(520, 0.07, 'square', 0.03);
+      }
+    }
+    return;
+  }
+  if (u.estado === 'andando') {
+    if (moverPara(u, u.tx, u.ty, dt, u.velocidade)) u.estado = 'parado';
+  } else if (dist(u.x, u.y, u.guardaX, u.guardaY) > 26) {
+    moverPara(u, u.guardaX, u.guardaY, dt, u.velocidade * 0.8); // volta pro posto de guarda
+  }
+}
+function atualizarLobo(lobo, dt) {
+  lobo.andando = false;
+  lobo.ataqueT -= dt;
+  lobo.pensarT -= dt;
+  if (lobo.pensarT <= 0) {
+    lobo.pensarT = 0.45;
+    // prefere gente por perto; senão vai pro prédio mais perto (geralmente o centro)
+    let melhor = null, melhorD = 460;
+    G.unidades.forEach(u => {
+      const d = dist(lobo.x, lobo.y, u.x, u.y);
+      if (d < melhorD) { melhorD = d; melhor = u; }
+    });
+    lobo.alvo = melhor;
+    if (!melhor) {
+      let melhorP = G.centro, melhorPD = 1e9;
+      G.predios.forEach(p => {
+        const d = dist(lobo.x, lobo.y, p.x, p.y) - p.raio;
+        if (d < melhorPD) { melhorPD = d; melhorP = p; }
+      });
+      lobo.alvoPredio = melhorP;
+    } else lobo.alvoPredio = null;
+  }
+  if (lobo.alvo && G.unidades.indexOf(lobo.alvo) >= 0) {
+    const u = lobo.alvo, d = dist(lobo.x, lobo.y, u.x, u.y);
+    if (d > 30) moverPara(lobo, u.x, u.y, dt, lobo.velocidade);
+    else if (lobo.ataqueT <= 0) {
+      lobo.ataqueT = 0.9;
+      lobo.passo += 2;
+      machucarUnidade(u, lobo.dano);
+      tocarSom(140, 0.12, 'sawtooth', 0.035);
+    }
+  } else if (lobo.alvoPredio && G.predios.indexOf(lobo.alvoPredio) >= 0) {
+    const p = lobo.alvoPredio, d = dist(lobo.x, lobo.y, p.x, p.y);
+    if (d > p.raio * 0.85 + 20) moverPara(lobo, p.x, p.y, dt, lobo.velocidade);
+    else if (lobo.ataqueT <= 0) {
+      lobo.ataqueT = 0.95;
+      lobo.passo += 2;
+      machucarPredio(p, lobo.dano + 2);
+      tocarSom(120, 0.12, 'sawtooth', 0.03);
+    }
+  } else { lobo.alvo = null; lobo.alvoPredio = null; lobo.pensarT = 0; }
+}
+function atualizarTorresEProjeteis(dt) {
+  G.predios.forEach(p => {
+    if (p.tipo === 'fazenda') {
+      // cresce sozinha devagar; com aldeão cuidando, bem mais rápido
+      const cuidada = G.unidades.some(u => u.trabalho && u.trabalho.tipo === 'fazenda' &&
+        u.trabalho.predio === p && (u.estado === 'cuidandoFazenda' || u.estado === 'indoFazenda'));
+      if (p.crescimento < 1) p.crescimento = Math.min(1, p.crescimento + dt / (cuidada ? 11 : 26));
+    }
+    if (p.tipo !== 'torre') return;
+    p.recargaTiro -= dt;
+    if (p.recargaTiro > 0) return;
+    let alvo = null, melhorD = 205;
+    G.lobos.forEach(l => {
+      const d = dist(p.x, p.y, l.x, l.y);
+      if (d < melhorD) { melhorD = d; alvo = l; }
+    });
+    if (alvo) {
+      p.recargaTiro = 0.9;
+      projeteis.push({ x: p.x, y: p.y - 74, alvo, velocidade: 460, dano: 16 });
+      tocarSom(980, 0.06, 'triangle', 0.025);
+    }
+  });
+  projeteis = projeteis.filter(pr => {
+    if (G.lobos.indexOf(pr.alvo) < 0) return false;
+    const tx = pr.alvo.x, ty = pr.alvo.y - 12;
+    const d = dist(pr.x, pr.y, tx, ty), passo = pr.velocidade * dt;
+    if (d <= Math.max(14, passo)) { machucarLobo(pr.alvo, pr.dano); return false; }
+    pr.x += ((tx - pr.x) / d) * passo;
+    pr.y += ((ty - pr.y) / d) * passo;
+    pr.angulo = Math.atan2(ty - pr.y, tx - pr.x);
+    return true;
+  });
+}
+function atualizarTreino(dt) {
+  if (!G.filaTreino.length) return;
+  const item = G.filaTreino[0];
+  item.t -= dt;
+  if (item.t > 0) return;
+  G.filaTreino.shift();
+  const a = Math.random() * 6.28;
+  const u = criarUnidade(item.tipo, G.centro.x + Math.cos(a) * 92, G.centro.y + Math.abs(Math.sin(a)) * 70 + 42);
+  u.guardaX = u.x; u.guardaY = u.y;
+  G.unidades.push(u);
+  explodirParticulas(u.x, u.y - 16, '#ffe066', 14, 70);
+  textoFlutuante(u.x, u.y - 46, item.tipo === 'aldeao' ? '🧑‍🌾 novo aldeão!' : '⚔️ novo soldado!', '#d3f9d8');
+  tocarSom(740, 0.12, 'sine', 0.05);
+  atualizarHUD(true);
+}
+
+/* ---------- atualização geral ---------- */
+function atualizar(dt) {
+  G.tempo += dt;
+  atualizarFase(dt);
+  if (modo !== 'jogando') return; // amanhecer/fim pode ter mudado o modo
+  atualizarTreino(dt);
+  // cópia da lista: unidades podem morrer durante a atualização
+  G.unidades.slice().forEach(u => {
+    if (G.unidades.indexOf(u) < 0) return;
+    u.flashT = Math.max(0, u.flashT - dt);
+    if (u.tipo === 'aldeao') atualizarAldeao(u, dt); else atualizarSoldado(u, dt);
+    empurrarPraForaDosPredios(u, 13);
+  });
+  G.lobos.slice().forEach(l => {
+    if (G.lobos.indexOf(l) < 0) return;
+    l.flashT = Math.max(0, l.flashT - dt);
+    atualizarLobo(l, dt);
+    empurrarPraForaDosPredios(l, 13);
+  });
+  separarUnidades();
+  atualizarTorresEProjeteis(dt);
+  // fumaça das chaminés
+  G.predios.forEach(p => {
+    if (p.tipo !== 'centro' && p.tipo !== 'casa') return;
+    p.fumacaT -= dt;
+    if (p.fumacaT <= 0) {
+      p.fumacaT = alea(0.5, 1.1);
+      particulas.push({ x: p.x + (p.tipo === 'centro' ? 34 : 20), y: p.y - (p.tipo === 'centro' ? 92 : 58),
+        vx: alea(4, 12), vy: alea(-26, -17), t: 0, dur: alea(1.4, 2.2), cor: 'rgba(255,255,255,0.55)', r: alea(4, 7), fumaca: true });
+    }
+  });
+  // câmera pelo teclado (setas / WASD)
+  const velCam = 560 * dt / cam.zoom;
+  if (teclas.ArrowLeft || teclas.KeyA) cam.x -= velCam;
+  if (teclas.ArrowRight || teclas.KeyD) cam.x += velCam;
+  if (teclas.ArrowUp || teclas.KeyW) cam.y -= velCam;
+  if (teclas.ArrowDown || teclas.KeyS) cam.y += velCam;
+  limitarCamera();
+  // derrota sem aldeões e sem comida pra treinar outro
+  const temAldeao = G.unidades.some(u => u.tipo === 'aldeao') || G.filaTreino.some(i => i.tipo === 'aldeao');
+  if (!temAldeao && G.recursos.comida < CUSTOS.aldeao.comida) {
+    fimDeJogo('Ficou sem aldeões e sem comida para treinar outro… 😢');
+    return;
+  }
+  hudTimer -= dt;
+  if (hudTimer <= 0) { hudTimer = 0.2; atualizarHUD(false); }
+}
+function atualizarEfeitos(dt) {
+  marcadores = marcadores.filter(m => (m.t += dt) < 0.55);
+  textosFlutuantes = textosFlutuantes.filter(t => { t.t += dt; t.y -= dt * 34; return t.t < t.dur; });
+  particulas = particulas.filter(p => {
+    p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    if (!p.fumaca) p.vy += 190 * dt;
+    return p.t < p.dur;
+  });
+}
+
+/* ---------- fim de jogo / pausa / começar ---------- */
+function fimDeJogo(motivo) {
+  if (modo === 'fim') return;
+  modo = 'fim';
+  cancelarConstrucao();
+  const sobreviveu = G.noitesSobrevividas;
+  if (sobreviveu > G.recorde) { G.recorde = sobreviveu; salvarRecorde(G.recorde); }
+  $('ovTitulo').textContent = '💀 A aldeia caiu…';
+  $('ovCorpo').innerHTML =
+    '<p>' + motivo + '</p>' +
+    '<p>🌙 Noites sobrevividas: <b>' + sobreviveu + '</b>' +
+    (sobreviveu >= G.recorde && sobreviveu > 0 ? ' — novo recorde! 🏆' : ' &nbsp;·&nbsp; 🏆 Recorde: <b>' + G.recorde + '</b>') + '</p>' +
+    '<p>🐺 Lobos derrotados: <b>' + G.stats.lobosDerrotados + '</b> &nbsp;·&nbsp; 🏠 Construções: <b>' + G.stats.construidos +
+    '</b> &nbsp;·&nbsp; 📦 Recursos coletados: <b>' + G.stats.coletado + '</b></p>' +
+    '<p>Dica: treine soldados e levante torres antes da noite cair! 🗼⚔️</p>';
+  $('btnPrimario').textContent = '↻ Jogar de novo';
+  $('btnSecundario').classList.add('ocultoBtn');
+  $('overlay').classList.remove('oculto');
+  tocarSom(220, 0.5, 'sawtooth', 0.04);
+  atualizarHUD(true);
+}
+function comecarPartida() {
+  novoJogo();
+  modo = 'jogando';
+  $('overlay').classList.add('oculto');
+  $('btnPausa').textContent = '⏸️';
+  atualizarHUD(true);
+  toast('🌞 Dia 1! Colete recursos e prepare a aldeia!', 3200);
+  somAmanhecer();
+}
+function alternarPausa() {
+  if (modo === 'jogando') {
+    modo = 'pausado';
+    $('btnPausa').textContent = '▶️';
+    $('ovTitulo').textContent = '⏸️ Pausado';
+    $('ovCorpo').innerHTML = '<p>Respire, comandante! 🌿<br>🌙 Noites sobrevividas: <b>' + G.noitesSobrevividas +
+      '</b> &nbsp;·&nbsp; 🏆 Recorde: <b>' + G.recorde + '</b></p>';
+    $('btnPrimario').textContent = '▶ Continuar';
+    $('btnSecundario').classList.remove('ocultoBtn');
+    $('overlay').classList.remove('oculto');
+    atualizarHUD(true);
+  } else if (modo === 'pausado') {
+    modo = 'jogando';
+    $('btnPausa').textContent = '⏸️';
+    $('overlay').classList.add('oculto');
+    atualizarHUD(true);
+  }
+}
+
+/* ---------- HUD ---------- */
+function atualizarHUD(forcar) {
+  if (!G) return;
+  $('rMadeira').textContent = G.recursos.madeira;
+  $('rPedra').textContent = G.recursos.pedra;
+  $('rComida').textContent = G.recursos.comida;
+  $('rPop').textContent = populacao() + '/' + limitePopulacao();
+  $('rNoites').textContent = G.noitesSobrevividas;
+  $('rRecorde').textContent = G.recorde;
+  const fasePill = $('fasePill'), fill = $('tempoFill');
+  if (G.fase === 'dia') {
+    fasePill.textContent = '🌞 Dia ' + G.dia;
+    fasePill.classList.remove('noite'); fill.classList.remove('noite');
+    fill.style.width = clamp(G.faseT / DIA_DUR * 100, 0, 100) + '%';
+  } else {
+    fasePill.textContent = '🌙 Noite ' + G.noiteAtual + ' · 🐺 ' + G.lobos.length;
+    fasePill.classList.add('noite'); fill.classList.add('noite');
+    fill.style.width = clamp(G.faseT / NOITE_DUR * 100, 0, 100) + '%';
+  }
+  // botões de construir/treinar: acende só o que dá pra pagar
+  document.querySelectorAll('.buildBtn').forEach(btn => {
+    const acao = btn.dataset.acao;
+    btn.classList.toggle('ativo', construindo === acao);
+    if (acao === 'auto') { btn.disabled = modo !== 'jogando'; return; }
+    const custo = CUSTOS[acao];
+    let ok = modo === 'jogando' && podePagar(custo);
+    if ((acao === 'aldeao' || acao === 'soldado') &&
+        (populacao() >= limitePopulacao() || G.filaTreino.length >= 5)) ok = false;
+    btn.disabled = !ok;
+    const custoEl = btn.querySelector('.custo');
+    if (custoEl && acao !== 'casa') custoEl.classList.toggle('falta', !podePagar(custo));
+    // mostra a fila de treino no botão
+    if (acao === 'aldeao' || acao === 'soldado') {
+      const naFila = G.filaTreino.filter(i => i.tipo === acao).length;
+      btn.querySelector('.nome').textContent =
+        (acao === 'aldeao' ? 'Aldeão' : 'Soldado') + (naFila ? ' (' + naFila + '⏳)' : '');
+    }
+  });
+}
+
+/* ============================================================
+   DESENHO (tudo em canvas, sem imagens)
+   ============================================================ */
+function sombra(x, y, rx, ry) {
+  ctx.fillStyle = 'rgba(20,50,20,0.28)';
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 6.29); ctx.fill();
+}
+function barraVida(x, y, w, frac, cor) {
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  rr(ctx, x - w / 2, y, w, 6, 3); ctx.fill();
+  ctx.fillStyle = cor || (frac > 0.45 ? '#51cf66' : (frac > 0.22 ? '#ffd43b' : '#ff6b6b'));
+  if (frac > 0) { rr(ctx, x - w / 2 + 1, y + 1, (w - 2) * clamp(frac, 0, 1), 4, 2); ctx.fill(); }
+}
+function desenharChao(vx, vy, vw, vh) {
+  ctx.fillStyle = '#5da24a';
+  ctx.fillRect(vx - 4, vy - 4, vw + 8, vh + 8);
+  const cel = 64;
+  const x0 = Math.floor(vx / cel) * cel, y0 = Math.floor(vy / cel) * cel;
+  for (let x = x0; x < vx + vw + cel; x += cel) {
+    for (let y = y0; y < vy + vh + cel; y += cel) {
+      if (((x / cel) + (y / cel)) % 2 === 0) {
+        ctx.fillStyle = 'rgba(255,255,255,0.055)';
+        ctx.fillRect(x, y, cel, cel);
+      }
+    }
+  }
+  // clareira de terra em volta do centro
+  ctx.fillStyle = '#c9a86a';
+  ctx.beginPath(); ctx.ellipse(G.centro.x, G.centro.y + 16, 168, 128, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#dcbd85';
+  ctx.beginPath(); ctx.ellipse(G.centro.x, G.centro.y + 12, 138, 102, 0, 0, 6.29); ctx.fill();
+  // enfeites
+  const coresFlor = ['#ff8fab', '#ffd166', '#ffffff', '#c77dff'];
+  G.decor.forEach(d => {
+    if (d.x < vx - 20 || d.y < vy - 20 || d.x > vx + vw + 20 || d.y > vy + vh + 20) return;
+    if (d.tipo === 'grama') {
+      ctx.strokeStyle = 'rgba(38,110,46,0.75)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath(); ctx.moveTo(d.x + i * 4, d.y);
+        ctx.quadraticCurveTo(d.x + i * 6, d.y - 7, d.x + i * 8, d.y - 11 - d.variante * 4); ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = coresFlor[Math.floor(d.variante * 4) % 4];
+      for (let i = 0; i < 5; i++) {
+        const a = i / 5 * 6.28;
+        ctx.beginPath(); ctx.arc(d.x + Math.cos(a) * 3.4, d.y + Math.sin(a) * 3.4, 2.8, 0, 6.29); ctx.fill();
+      }
+      ctx.fillStyle = '#ffdf6b';
+      ctx.beginPath(); ctx.arc(d.x, d.y, 2.2, 0, 6.29); ctx.fill();
+    }
+  });
+  // borda do mundo (cerquinha de floresta)
+  ctx.strokeStyle = 'rgba(27,77,35,0.9)'; ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, MUNDO.w - 10, MUNDO.h - 10);
+}
+function desenharNo(n) {
+  const balanco = Math.sin(G.tempo * 1.4 + n.balanco) * 1.6;
+  if (n.tipo === 'arvore') {
+    sombra(n.x, n.y + 8, 26, 9);
+    ctx.fillStyle = '#7a4a21';
+    rr(ctx, n.x - 5, n.y - 16, 10, 26, 4); ctx.fill();
+    const frac = n.qtd / n.maxQtd, esc = 0.72 + frac * 0.38;
+    const verdes = ['#2f7d32', '#43a047', '#66bb4a'];
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = verdes[i];
+      ctx.beginPath();
+      ctx.arc(n.x + balanco * (i * 0.5) + (i - 1) * 13 * esc, n.y - 30 - i * 13 * esc, (27 - i * 5) * esc, 0, 6.29);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.20)';
+    ctx.beginPath(); ctx.arc(n.x - 10 * esc + balanco, n.y - 52 * esc, 9 * esc, 0, 6.29); ctx.fill();
+    if (n.variante > 0.55) { // macieira fofa
+      ctx.fillStyle = '#e63946';
+      [[-14, -34], [12, -44], [2, -24], [16, -28]].forEach(p => {
+        ctx.beginPath(); ctx.arc(n.x + p[0] * esc + balanco, n.y + p[1] * esc, 3.4, 0, 6.29); ctx.fill();
+      });
+    }
+  } else if (n.tipo === 'pedra') {
+    sombra(n.x, n.y + 9, 27, 9);
+    const frac = n.qtd / n.maxQtd, esc = 0.7 + frac * 0.4;
+    ctx.fillStyle = '#8d99ae';
+    ctx.beginPath();
+    ctx.moveTo(n.x - 26 * esc, n.y + 8);
+    ctx.lineTo(n.x - 18 * esc, n.y - 16 * esc);
+    ctx.lineTo(n.x - 2 * esc, n.y - 27 * esc);
+    ctx.lineTo(n.x + 17 * esc, n.y - 19 * esc);
+    ctx.lineTo(n.x + 26 * esc, n.y + 8);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#aebacd';
+    ctx.beginPath();
+    ctx.moveTo(n.x - 18 * esc, n.y - 16 * esc);
+    ctx.lineTo(n.x - 2 * esc, n.y - 27 * esc);
+    ctx.lineTo(n.x + 8 * esc, n.y - 8 * esc);
+    ctx.lineTo(n.x - 8 * esc, n.y + 6);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath(); ctx.arc(n.x - 7 * esc, n.y - 18 * esc, 3.4, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#6c7a8d';
+    ctx.beginPath(); ctx.ellipse(n.x + 24 * esc, n.y + 7, 10 * esc, 7 * esc, 0, 0, 6.29); ctx.fill();
+  } else { // arbusto de frutinhas
+    sombra(n.x, n.y + 8, 24, 8);
+    const frac = n.qtd / n.maxQtd;
+    ctx.fillStyle = '#2e7d46';
+    [[-14, -8, 16], [13, -9, 17], [0, -19, 19]].forEach(p => {
+      ctx.beginPath(); ctx.arc(n.x + p[0] + balanco * 0.4, n.y + p[1], p[2], 0, 6.29); ctx.fill();
+    });
+    ctx.fillStyle = '#43a85e';
+    ctx.beginPath(); ctx.arc(n.x - 5 + balanco * 0.4, n.y - 24, 11, 0, 6.29); ctx.fill();
+    const frutinhas = Math.round(frac * 9);
+    ctx.fillStyle = '#ff2e63';
+    for (let i = 0; i < frutinhas; i++) {
+      const a = i * 2.4 + n.variante * 6, r = 7 + (i % 3) * 6;
+      ctx.beginPath();
+      ctx.arc(n.x + Math.cos(a) * r * 1.25 + balanco * 0.4, n.y - 14 + Math.sin(a) * r * 0.7, 3.2, 0, 6.29);
+      ctx.fill();
+    }
+  }
+}
+function telhado(x, y, w, h, cor) {
+  ctx.fillStyle = cor;
+  ctx.beginPath();
+  ctx.moveTo(x - w / 2 - 8, y);
+  ctx.lineTo(x, y - h);
+  ctx.lineTo(x + w / 2 + 8, y);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.beginPath();
+  ctx.moveTo(x - w / 2 - 8, y); ctx.lineTo(x, y - h); ctx.lineTo(x, y); ctx.closePath(); ctx.fill();
+}
+function janela(x, y, w, h) {
+  const acesa = G.escuridao > 0.18;
+  ctx.fillStyle = acesa ? '#ffd93b' : '#a8dadc';
+  rr(ctx, x - w / 2, y - h / 2, w, h, 3); ctx.fill();
+  ctx.strokeStyle = '#7a4a21'; ctx.lineWidth = 2;
+  rr(ctx, x - w / 2, y - h / 2, w, h, 3); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, y - h / 2); ctx.lineTo(x, y + h / 2); ctx.stroke();
+}
+function desenharPredio(p) {
+  sombra(p.x, p.y + p.raio * 0.62, p.raio * 1.02, p.raio * 0.34);
+  if (p.tipo === 'centro') {
+    ctx.fillStyle = '#b8a88f'; // base de pedra
+    rr(ctx, p.x - 56, p.y - 8, 112, 52, 9); ctx.fill();
+    ctx.fillStyle = '#fff3d6'; // parede
+    rr(ctx, p.x - 50, p.y - 52, 100, 52, 8); ctx.fill();
+    ctx.strokeStyle = '#c98f4e'; ctx.lineWidth = 5; // vigas de madeira
+    [-50, -17, 17, 50].forEach(dx => {
+      ctx.beginPath(); ctx.moveTo(p.x + dx, p.y - 50); ctx.lineTo(p.x + dx, p.y); ctx.stroke();
+    });
+    ctx.fillStyle = '#8a8d93'; // chaminé
+    rr(ctx, p.x + 27, p.y - 96, 15, 30, 3); ctx.fill();
+    telhado(p.x, p.y - 50, 112, 46, '#c93b3b');
+    // bandeirinha
+    ctx.strokeStyle = '#7a4a21'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y - 96); ctx.lineTo(p.x, p.y - 122); ctx.stroke();
+    const onda = Math.sin(G.tempo * 5) * 3;
+    ctx.fillStyle = '#ffb703';
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y - 122); ctx.lineTo(p.x + 26, p.y - 116 + onda); ctx.lineTo(p.x, p.y - 108);
+    ctx.closePath(); ctx.fill();
+    // porta e janelas
+    ctx.fillStyle = '#7a4a21';
+    rr(ctx, p.x - 13, p.y - 34, 26, 38, 10); ctx.fill();
+    ctx.fillStyle = '#ffd93b';
+    ctx.beginPath(); ctx.arc(p.x + 7, p.y - 15, 2.6, 0, 6.29); ctx.fill();
+    janela(p.x - 33, p.y - 30, 17, 19);
+    janela(p.x + 33, p.y - 30, 17, 19);
+    // fila de treino: barrinha em cima
+    if (G.filaTreino.length) {
+      const item = G.filaTreino[0];
+      barraVida(p.x, p.y - 140, 64, 1 - item.t / item.total, '#ffd43b');
+      ctx.font = '17px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(item.tipo === 'aldeao' ? '🧑‍🌾' : '⚔️', p.x, p.y - 152);
+    }
+  } else if (p.tipo === 'casa') {
+    const telhados = ['#4361ee', '#e07a2f', '#9b5de5', '#2a9d8f'];
+    ctx.fillStyle = '#fff3d6';
+    rr(ctx, p.x - 32, p.y - 34, 64, 56, 8); ctx.fill();
+    ctx.fillStyle = '#8a8d93';
+    rr(ctx, p.x + 14, p.y - 66, 11, 22, 3); ctx.fill();
+    telhado(p.x, p.y - 32, 70, 32, telhados[p.variante % 4]);
+    ctx.fillStyle = '#7a4a21';
+    rr(ctx, p.x - 9, p.y - 12, 18, 34, 7); ctx.fill();
+    janela(p.x - 19, p.y - 16, 13, 14);
+    janela(p.x + 19, p.y - 16, 13, 14);
+  } else if (p.tipo === 'fazenda') {
+    // terra arada
+    ctx.fillStyle = '#8a5a2b';
+    rr(ctx, p.x - 44, p.y - 32, 88, 64, 10); ctx.fill();
+    ctx.fillStyle = '#a06a33';
+    for (let i = 0; i < 4; i++) { rr(ctx, p.x - 40, p.y - 26 + i * 15, 80, 8, 4); ctx.fill(); }
+    // cerquinha
+    ctx.fillStyle = '#c98f4e';
+    for (let i = 0; i < 5; i++) {
+      rr(ctx, p.x - 46 + i * 21, p.y + 26, 5, 13, 2); ctx.fill();
+      rr(ctx, p.x - 46 + i * 21, p.y - 38, 5, 13, 2); ctx.fill();
+    }
+    // plantinhas crescendo
+    const g = p.crescimento;
+    for (let linha = 0; linha < 4; linha++) {
+      for (let col = 0; col < 6; col++) {
+        const px = p.x - 34 + col * 14, py = p.y - 22 + linha * 15;
+        if (g < 0.12) {
+          ctx.fillStyle = '#69b455';
+          ctx.beginPath(); ctx.arc(px, py, 2.4, 0, 6.29); ctx.fill();
+        } else {
+          const h = 6 + g * 17, maduro = g >= 1;
+          ctx.strokeStyle = maduro ? '#e3a008' : '#43a047';
+          ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - h); ctx.stroke();
+          ctx.fillStyle = maduro ? '#ffd43b' : '#66bb4a';
+          ctx.beginPath(); ctx.ellipse(px, py - h - 3, 3.6, 6 + g * 3, 0, 0, 6.29); ctx.fill();
+          if (maduro && Math.sin(G.tempo * 4 + col + linha) > 0.72) {
+            ctx.fillStyle = '#fff3bf';
+            ctx.beginPath(); ctx.arc(px + 5, py - h - 8, 2.2, 0, 6.29); ctx.fill();
+          }
+        }
+      }
+    }
+    if (g >= 1) { // aviso de colheita
+      const pulo = Math.abs(Math.sin(G.tempo * 3.4)) * 5;
+      ctx.font = '19px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🌾', p.x, p.y - 52 - pulo);
+    } else {
+      barraVida(p.x, p.y - 50, 52, g, '#a3d65c');
+    }
+  } else if (p.tipo === 'torre') {
+    ctx.fillStyle = '#9aa5b1'; // corpo de pedra
+    rr(ctx, p.x - 21, p.y - 62, 42, 86, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.13)';
+    [-38, -14, 10].forEach(dy => ctx.fillRect(p.x - 21, p.y + dy, 42, 4));
+    ctx.fillStyle = '#7a4a21'; // plataforma de madeira
+    rr(ctx, p.x - 29, p.y - 76, 58, 17, 5); ctx.fill();
+    // arqueirozinho
+    ctx.fillStyle = '#f2c99a';
+    ctx.beginPath(); ctx.arc(p.x, p.y - 84, 7.5, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#4361ee';
+    rr(ctx, p.x - 7, p.y - 78, 14, 13, 4); ctx.fill();
+    ctx.strokeStyle = '#7a4a21'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(p.x + 11, p.y - 80, 9, -1.25, 1.25); ctx.stroke();
+    telhado(p.x, p.y - 92, 52, 28, '#c93b3b');
+    janela(p.x, p.y - 34, 12, 15);
+    ctx.fillStyle = '#5b4632';
+    rr(ctx, p.x - 8, p.y + 2, 16, 22, 6); ctx.fill();
+  }
+  if (p.hp < p.maxHp) barraVida(p.x, p.y - p.raio - 26, Math.max(46, p.raio * 1.5), p.hp / p.maxHp);
+  if (predioSelecionado === p) {
+    ctx.strokeStyle = 'rgba(255,209,102,' + (0.65 + Math.sin(G.tempo * 6) * 0.3) + ')';
+    ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
+    ctx.beginPath(); ctx.ellipse(p.x, p.y + 8, p.raio + 13, (p.raio + 13) * 0.52, 0, 0, 6.29); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+function desenharUnidade(u) {
+  const pulo = u.andando ? Math.abs(Math.sin(u.passo)) * 3.4 : Math.sin(G.tempo * 2.2 + u.id) * 0.8;
+  const y = u.y - pulo;
+  sombra(u.x, u.y + 7, 15, 5.5);
+  if (selecionados.indexOf(u) >= 0) {
+    ctx.strokeStyle = 'rgba(255,209,102,' + (0.7 + Math.sin(G.tempo * 7) * 0.3) + ')';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(u.x, u.y + 7, 20, 8.5, 0, 0, 6.29); ctx.stroke();
+  }
+  const perna = u.andando ? Math.sin(u.passo) * 6 : 0;
+  ctx.strokeStyle = '#4a3621'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(u.x - 4, y - 8); ctx.lineTo(u.x - 4 + perna, y + 5); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(u.x + 4, y - 8); ctx.lineTo(u.x + 4 - perna, y + 5); ctx.stroke();
+  if (u.tipo === 'aldeao') {
+    ctx.fillStyle = u.flashT > 0 ? '#ffffff' : u.cor; // túnica colorida
+    rr(ctx, u.x - 10, y - 27, 20, 21, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; // aventalzinho
+    rr(ctx, u.x - 6, y - 19, 12, 13, 4); ctx.fill();
+    // bracinhos (trabalhando = balançando)
+    const trabalhando = u.estado === 'coletando' || u.estado === 'colhendo';
+    const balancoBraco = trabalhando ? Math.sin(u.passo * 1.6) * 0.9 : (u.andando ? Math.sin(u.passo) * 0.55 : 0.12);
+    ctx.strokeStyle = '#f2c99a'; ctx.lineWidth = 4.6;
+    ctx.beginPath(); ctx.moveTo(u.x - 9, y - 23);
+    ctx.lineTo(u.x - 14, y - 13 + Math.sin(balancoBraco) * 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(u.x + 9, y - 23);
+    ctx.lineTo(u.x + 14 + u.virado * 2, y - 13 - Math.sin(balancoBraco) * (trabalhando ? 8 : 5)); ctx.stroke();
+    if (trabalhando) { // ferramentinha
+      ctx.strokeStyle = '#7a4a21'; ctx.lineWidth = 3;
+      const hx = u.x + 14 + u.virado * 2, hy = y - 13 - Math.sin(balancoBraco) * 8;
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + u.virado * 9, hy - 9); ctx.stroke();
+      ctx.fillStyle = '#adb5bd';
+      ctx.beginPath(); ctx.arc(hx + u.virado * 10, hy - 10, 4.4, 0, 6.29); ctx.fill();
+    }
+    // cabecinha + chapéu de palha
+    ctx.fillStyle = u.flashT > 0 ? '#ffffff' : '#f2c99a';
+    ctx.beginPath(); ctx.arc(u.x, y - 35, 9.5, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#f4d35e';
+    ctx.beginPath(); ctx.ellipse(u.x, y - 41, 13.5, 4.6, 0, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(u.x, y - 42, 7.6, 3.14, 6.29); ctx.fill();
+    ctx.fillStyle = '#333';
+    ctx.beginPath(); ctx.arc(u.x + u.virado * 3.6, y - 35, 1.5, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#b5651d'; ctx.lineWidth = 1.7;
+    ctx.beginPath(); ctx.arc(u.x + u.virado * 2.5, y - 31.5, 3, 0.25, 2.4); ctx.stroke();
+    if (u.carga.qtd > 0) { // carregando recurso na cabeça
+      ctx.font = '17px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(ICO_RECURSO[u.carga.recurso], u.x, y - 56 + Math.sin(G.tempo * 5 + u.id) * 1.6);
+    }
+  } else { // soldado
+    ctx.fillStyle = u.flashT > 0 ? '#ffffff' : '#8d99ae'; // armadura
+    rr(ctx, u.x - 11, y - 28, 22, 22, 7); ctx.fill();
+    ctx.fillStyle = '#4361ee'; // faixa azul
+    rr(ctx, u.x - 11, y - 20, 22, 6, 3); ctx.fill();
+    // escudo
+    ctx.fillStyle = '#c93b3b';
+    ctx.beginPath();
+    ctx.moveTo(u.x - u.virado * 15, y - 27);
+    ctx.lineTo(u.x - u.virado * 7, y - 27);
+    ctx.lineTo(u.x - u.virado * 7, y - 12);
+    ctx.quadraticCurveTo(u.x - u.virado * 11, y - 5, u.x - u.virado * 15, y - 12);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd93b';
+    ctx.beginPath(); ctx.arc(u.x - u.virado * 11, y - 18, 3, 0, 6.29); ctx.fill();
+    // espada
+    const golpe = u.ataqueT > 0.45 ? -0.9 : 0.25;
+    ctx.strokeStyle = '#f2c99a'; ctx.lineWidth = 4.6;
+    ctx.beginPath(); ctx.moveTo(u.x + u.virado * 10, y - 24);
+    ctx.lineTo(u.x + u.virado * 16, y - 16); ctx.stroke();
+    ctx.strokeStyle = '#dee2e6'; ctx.lineWidth = 3.6;
+    ctx.beginPath(); ctx.moveTo(u.x + u.virado * 16, y - 16);
+    ctx.lineTo(u.x + u.virado * (16 + Math.cos(golpe) * 15), y - 16 + Math.sin(golpe) * 15 - 7); ctx.stroke();
+    ctx.strokeStyle = '#7a4a21'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(u.x + u.virado * 13.5, y - 13.5);
+    ctx.lineTo(u.x + u.virado * 18.5, y - 18.5); ctx.stroke();
+    // cabeça + elmo com pluma
+    ctx.fillStyle = u.flashT > 0 ? '#ffffff' : '#f2c99a';
+    ctx.beginPath(); ctx.arc(u.x, y - 36, 9.5, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#aebacd';
+    ctx.beginPath(); ctx.arc(u.x, y - 38, 10.4, 3.05, 6.35); ctx.fill();
+    rr(ctx, u.x - 10.4, y - 40, 20.8, 4.6, 2); ctx.fill();
+    ctx.strokeStyle = '#e63946'; ctx.lineWidth = 4.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(u.x - 2, y - 48);
+    ctx.quadraticCurveTo(u.x - u.virado * 8, y - 56, u.x - u.virado * 13, y - 49); ctx.stroke();
+    ctx.fillStyle = '#333';
+    ctx.beginPath(); ctx.arc(u.x + u.virado * 3.8, y - 35, 1.6, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(u.x + u.virado * 1, y - 30.5); ctx.lineTo(u.x + u.virado * 6, y - 30.5); ctx.stroke();
+  }
+  if (u.hp < u.maxHp) barraVida(u.x, y - 64, 34, u.hp / u.maxHp);
+}
+function desenharLobo(l) {
+  const pulo = l.andando ? Math.abs(Math.sin(l.passo)) * 2.6 : 0;
+  const y = l.y - pulo, v = l.virado;
+  sombra(l.x, l.y + 7, 20, 6.5);
+  const pelo = l.flashT > 0 ? '#ffffff' : '#6c757d';
+  const peloEscuro = l.flashT > 0 ? '#ffffff' : '#495057';
+  // rabo
+  ctx.strokeStyle = peloEscuro; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(l.x - v * 19, y - 16);
+  ctx.quadraticCurveTo(l.x - v * 29, y - 22 + Math.sin(G.tempo * 6 + l.id) * 3, l.x - v * 31, y - 12);
+  ctx.stroke();
+  // pernas
+  const perna = l.andando ? Math.sin(l.passo) * 7 : 0;
+  ctx.strokeStyle = peloEscuro; ctx.lineWidth = 5;
+  [[-12, perna], [-6, -perna], [9, -perna], [15, perna]].forEach(p => {
+    ctx.beginPath(); ctx.moveTo(l.x + p[0], y - 9); ctx.lineTo(l.x + p[0] + p[1] * 0.7, y + 5); ctx.stroke();
+  });
+  // corpo
+  ctx.fillStyle = pelo;
+  ctx.beginPath(); ctx.ellipse(l.x, y - 16, 22, 12.5, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = peloEscuro; // dorso
+  ctx.beginPath(); ctx.ellipse(l.x - v * 2, y - 22, 17, 8, 0, 3.14, 6.29); ctx.fill();
+  // cabeça
+  const hx = l.x + v * 21, hy = y - 23;
+  ctx.fillStyle = pelo;
+  ctx.beginPath(); ctx.arc(hx, hy, 10.5, 0, 6.29); ctx.fill();
+  ctx.beginPath(); // focinho
+  ctx.moveTo(hx + v * 4, hy - 4); ctx.lineTo(hx + v * 17, hy + 1); ctx.lineTo(hx + v * 4, hy + 6);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#212529'; // nariz
+  ctx.beginPath(); ctx.arc(hx + v * 16.5, hy + 0.5, 2.7, 0, 6.29); ctx.fill();
+  // orelhas
+  ctx.fillStyle = peloEscuro;
+  [[-5, -8], [4, -9]].forEach(p => {
+    ctx.beginPath();
+    ctx.moveTo(hx + p[0] - 4, hy + p[1] + 5);
+    ctx.lineTo(hx + p[0], hy + p[1] - 5);
+    ctx.lineTo(hx + p[0] + 4.6, hy + p[1] + 5);
+    ctx.closePath(); ctx.fill();
+  });
+  // olho (brilha no escuro!)
+  ctx.fillStyle = G.escuridao > 0.2 ? '#ff2e2e' : '#212529';
+  ctx.beginPath(); ctx.arc(hx + v * 4.5, hy - 2.5, 2.1, 0, 6.29); ctx.fill();
+  // dentinhos
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.moveTo(hx + v * 11, hy + 4.4); ctx.lineTo(hx + v * 13, hy + 4.4); ctx.lineTo(hx + v * 12, hy + 8);
+  ctx.closePath(); ctx.fill();
+  if (l.hp < l.maxHp) barraVida(l.x, y - 48, 38, l.hp / l.maxHp, '#ff6b6b');
+}
+
+function desenhar() {
+  const t = tamanhoTela();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const larguraPx = Math.round(t.w * dpr), alturaPx = Math.round(t.h * dpr);
+  if (tela.width !== larguraPx || tela.height !== alturaPx) {
+    tela.width = larguraPx; tela.height = alturaPx;
+  }
+  limitarCamera();
+  const vx = cam.x, vy = cam.y, vw = t.w / cam.zoom, vh = t.h / cam.zoom;
+  ctx.setTransform(dpr * cam.zoom, 0, 0, dpr * cam.zoom, -vx * dpr * cam.zoom, -vy * dpr * cam.zoom);
+  desenharChao(vx, vy, vw, vh);
+
+  // fantasma da construção
+  if (construindo && ponteiroMundo && modo === 'jogando') {
+    const ok = localValido(construindo, ponteiroMundo.x, ponteiroMundo.y);
+    if (construindo === 'torre') { // alcance da torre
+      ctx.fillStyle = 'rgba(255,209,102,0.13)';
+      ctx.strokeStyle = 'rgba(255,209,102,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([7, 7]);
+      ctx.beginPath(); ctx.arc(ponteiroMundo.x, ponteiroMundo.y, 205, 0, 6.29); ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.globalAlpha = 0.72;
+    desenharPredio({ tipo: construindo, x: ponteiroMundo.x, y: ponteiroMundo.y, raio: RAIO[construindo],
+      hp: HP_PREDIO[construindo], maxHp: HP_PREDIO[construindo], crescimento: 0.35, variante: 0 });
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = ok ? '#51cf66' : '#ff2e2e'; ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.ellipse(ponteiroMundo.x, ponteiroMundo.y + 8, RAIO[construindo] + 9, (RAIO[construindo] + 9) * 0.52, 0, 0, 6.29); ctx.stroke();
+  }
+
+  // tudo ordenado por Y pra dar profundidade
+  const cena = [];
+  G.nos.forEach(n => { if (n.x > vx - 70 && n.y > vy - 90 && n.x < vx + vw + 70 && n.y < vy + vh + 70) cena.push({ y: n.y, f: () => desenharNo(n) }); });
+  G.predios.forEach(p => cena.push({ y: p.y + p.raio * 0.4, f: () => desenharPredio(p) }));
+  G.unidades.forEach(u => cena.push({ y: u.y, f: () => desenharUnidade(u) }));
+  G.lobos.forEach(l => cena.push({ y: l.y, f: () => desenharLobo(l) }));
+  cena.sort((a, b) => a.y - b.y).forEach(item => item.f());
+
+  // marcadores de comando
+  marcadores.forEach(m => {
+    const k = m.t / 0.55;
+    ctx.strokeStyle = 'rgba(255,209,102,' + (1 - k) + ')'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(m.x, m.y, 8 + k * 20, (8 + k * 20) * 0.45, 0, 0, 6.29); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(m.x - 6, m.y - 6); ctx.lineTo(m.x + 6, m.y + 6);
+    ctx.moveTo(m.x + 6, m.y - 6); ctx.lineTo(m.x - 6, m.y + 6);
+    ctx.stroke();
+  });
+  // flechas das torres
+  projeteis.forEach(pr => {
+    ctx.save(); ctx.translate(pr.x, pr.y); ctx.rotate(pr.angulo || 0);
+    ctx.strokeStyle = '#7a4a21'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.stroke();
+    ctx.fillStyle = '#dee2e6';
+    ctx.beginPath(); ctx.moveTo(9, -3.4); ctx.lineTo(15, 0); ctx.lineTo(9, 3.4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e63946';
+    ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-14, -4); ctx.lineTo(-12, 0); ctx.lineTo(-14, 4); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  });
+  // partículas
+  particulas.forEach(p => {
+    const k = 1 - p.t / p.dur;
+    ctx.globalAlpha = p.fumaca ? k * 0.55 : k;
+    ctx.fillStyle = p.cor;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.fumaca ? p.r + p.t * 7 : p.r, 0, 6.29); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  // textos flutuantes
+  ctx.font = '900 16px "Segoe UI",system-ui,sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  textosFlutuantes.forEach(tf => {
+    ctx.globalAlpha = clamp(1 - tf.t / tf.dur + 0.25, 0, 1);
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(40,25,5,0.75)';
+    ctx.strokeText(tf.texto, tf.x, tf.y);
+    ctx.fillStyle = tf.cor;
+    ctx.fillText(tf.texto, tf.x, tf.y);
+  });
+  ctx.globalAlpha = 1;
+
+  // ----- noite: escurece, acende janelas e mostra estrelas/lua -----
+  if (G.escuridao > 0.015) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = 'rgba(8,12,52,' + G.escuridao + ')';
+    ctx.fillRect(0, 0, t.w, t.h);
+    // estrelinhas (posições fixas pseudo-aleatórias)
+    ctx.fillStyle = 'rgba(255,255,255,' + clamp(G.escuridao, 0, 0.85) + ')';
+    for (let i = 0; i < 70; i++) {
+      const sx = ((i * 137.5) % 997) / 997 * t.w, sy = ((i * 89.3) % 613) / 613 * t.h * 0.55;
+      const brilho = 0.6 + Math.sin(G.tempo * 2.4 + i * 1.7) * 0.4;
+      ctx.globalAlpha = brilho * clamp(G.escuridao * 1.5, 0, 1);
+      ctx.beginPath(); ctx.arc(sx, sy, i % 5 === 0 ? 2 : 1.25, 0, 6.29); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // lua
+    ctx.globalAlpha = clamp(G.escuridao * 1.6, 0, 1);
+    ctx.fillStyle = '#f8f3d8';
+    ctx.beginPath(); ctx.arc(t.w - 58, 148, 21, 0, 6.29); ctx.fill();
+    ctx.fillStyle = 'rgba(8,12,52,' + Math.min(1, G.escuridao + 0.25) + ')';
+    ctx.beginPath(); ctx.arc(t.w - 48, 141, 18, 0, 6.29); ctx.fill();
+    ctx.globalAlpha = 1;
+    // luz quentinha dos prédios
+    ctx.globalCompositeOperation = 'lighter';
+    G.predios.forEach(p => {
+      const sx = (p.x - vx) * cam.zoom, sy = (p.y - 26 - vy) * cam.zoom;
+      if (sx < -180 || sy < -180 || sx > t.w + 180 || sy > t.h + 180) return;
+      const raioLuz = (p.tipo === 'centro' ? 165 : 105) * cam.zoom;
+      const grad = ctx.createRadialGradient(sx, sy, 6, sx, sy, raioLuz);
+      grad.addColorStop(0, 'rgba(255,183,71,' + (0.34 * G.escuridao + 0.05) + ')');
+      grad.addColorStop(1, 'rgba(255,183,71,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(sx, sy, raioLuz, 0, 6.29); ctx.fill();
+    });
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  desenharMinimapa(vx, vy, vw, vh);
+}
+function desenharMinimapa(vx, vy, vw, vh) {
+  const mw = minimapa.width, mh = minimapa.height;
+  const ex = mw / MUNDO.w, ey = mh / MUNDO.h;
+  mctx.fillStyle = G.fase === 'noite' ? '#1d3a2a' : '#4c8a3f';
+  mctx.fillRect(0, 0, mw, mh);
+  G.nos.forEach(n => {
+    mctx.fillStyle = n.tipo === 'arvore' ? '#2f7d32' : (n.tipo === 'pedra' ? '#adb5bd' : '#ff5d8f');
+    mctx.fillRect(n.x * ex - 2, n.y * ey - 2, 4, 4);
+  });
+  G.predios.forEach(p => {
+    mctx.fillStyle = p.tipo === 'centro' ? '#ffb703' : (p.tipo === 'torre' ? '#e63946' : '#ffe3ae');
+    const s = p.tipo === 'centro' ? 11 : 7;
+    mctx.fillRect(p.x * ex - s / 2, p.y * ey - s / 2, s, s);
+  });
+  G.unidades.forEach(u => {
+    mctx.fillStyle = u.tipo === 'soldado' ? '#74c0fc' : '#ffffff';
+    mctx.beginPath(); mctx.arc(u.x * ex, u.y * ey, 3.2, 0, 6.29); mctx.fill();
+  });
+  G.lobos.forEach(l => {
+    mctx.fillStyle = '#ff2e2e';
+    mctx.beginPath(); mctx.arc(l.x * ex, l.y * ey, 3.8, 0, 6.29); mctx.fill();
+  });
+  mctx.strokeStyle = 'rgba(255,255,255,0.95)'; mctx.lineWidth = 2.4;
+  mctx.strokeRect(vx * ex, vy * ey, vw * ex, vh * ey);
+}
+
+/* ============================================================
+   ENTRADA: mouse + toque (selecionar, mandar, arrastar câmera)
+   ============================================================ */
+function descreverSelecao() {
+  if (predioSelecionado) {
+    const p = predioSelecionado;
+    const nomes = { centro: '🏰 Centro da Aldeia', casa: '🏠 Casa (+5 de limite)', fazenda: '🌾 Fazenda', torre: '🗼 Torre' };
+    let extra = ' · ❤️ ' + Math.ceil(p.hp) + '/' + p.maxHp;
+    if (p.tipo === 'centro') extra += ' — treine aldeões e soldados nos botões abaixo!';
+    if (p.tipo === 'fazenda') extra += p.crescimento >= 1 ? ' — madura! Mande um aldeão colher 🌾' : ' — crescendo… ' + Math.round(p.crescimento * 100) + '%';
+    if (p.tipo === 'torre') extra += ' — atira nos lobos que chegam perto 🐺';
+    setInfo(nomes[p.tipo] + extra);
+    return;
+  }
+  if (!selecionados.length) {
+    setInfo(G.fase === 'noite'
+      ? '🌙 Noite ' + G.noiteAtual + ': proteja a aldeia dos lobos! 🐺'
+      : 'Toque num aldeão e depois numa árvore, pedra ou frutinha! 🌳');
+    return;
+  }
+  const aldeoes = selecionados.filter(u => u.tipo === 'aldeao').length;
+  const soldados = selecionados.length - aldeoes;
+  let quem = '';
+  if (aldeoes) quem += aldeoes + (aldeoes > 1 ? ' aldeões' : ' aldeão');
+  if (soldados) quem += (quem ? ' + ' : '') + soldados + (soldados > 1 ? ' soldados' : ' soldado');
+  setInfo('✅ ' + quem + ' selecionado' + (selecionados.length > 1 ? 's' : '') +
+    ' — toque num recurso pra coletar, ou no chão pra andar.');
+}
+function selecionarUnidades(lista) {
+  selecionados = lista.slice();
+  predioSelecionado = null;
+  descreverSelecao();
+}
+function tratarToque(mundo) {
+  if (modo !== 'jogando') return;
+  if (construindo) { tentarConstruir(mundo.x, mundo.y); return; }
+  const tolerancia = 34 / Math.max(0.75, cam.zoom);
+  // lobo tocado: soldados atacam
+  const lobo = G.lobos.filter(l => dist(mundo.x, mundo.y, l.x, l.y) < tolerancia + 8)
+    .sort((a, b) => dist(mundo.x, mundo.y, a.x, a.y) - dist(mundo.x, mundo.y, b.x, b.y))[0];
+  if (lobo) {
+    const soldados = selecionados.filter(u => u.tipo === 'soldado');
+    if (soldados.length) {
+      soldados.forEach(s => { s.alvoLobo = lobo; s.estado = 'parado'; });
+      marcadores.push({ x: lobo.x, y: lobo.y, t: 0 });
+      setInfo('⚔️ Soldados, ataquem o lobo! 🐺');
+      somClique();
+    } else {
+      setInfo('🐺 Lobo! ❤️ ' + Math.ceil(lobo.hp) + ' — selecione um soldado e toque nele pra atacar.');
+    }
+    return;
+  }
+  // unidade tocada: seleciona (toque duplo = todos do mesmo tipo)
+  const unidade = G.unidades.filter(u => dist(mundo.x, mundo.y, u.x, u.y - 16) < tolerancia)
+    .sort((a, b) => dist(mundo.x, mundo.y, a.x, a.y) - dist(mundo.x, mundo.y, b.x, b.y))[0];
+  if (unidade) {
+    const agora = performance.now();
+    if (ultimoToque.id === unidade.id && agora - ultimoToque.tempo < 380) {
+      selecionarUnidades(G.unidades.filter(u => u.tipo === unidade.tipo));
+      toast(unidade.tipo === 'aldeao' ? '👥 Todos os aldeões selecionados!' : '⚔️ Todos os soldados selecionados!');
+    } else {
+      selecionarUnidades([unidade]);
+    }
+    ultimoToque = { id: unidade.id, tempo: agora };
+    somClique();
+    return;
+  }
+  const aldeoesSel = selecionados.filter(u => u.tipo === 'aldeao');
+  // recurso tocado
+  const no = G.nos.filter(n => n.qtd > 0 && dist(mundo.x, mundo.y, n.x, n.y - 10) < tolerancia + 14)
+    .sort((a, b) => dist(mundo.x, mundo.y, a.x, a.y) - dist(mundo.x, mundo.y, b.x, b.y))[0];
+  if (no) {
+    if (aldeoesSel.length) {
+      distribuirColeta(aldeoesSel, no);
+      marcadores.push({ x: no.x, y: no.y, t: 0 });
+      const nomes = { arvore: '🌳 Cortando madeira!', pedra: '🪨 Quebrando pedra!', arbusto: '🍓 Colhendo frutinhas!' };
+      setInfo(nomes[no.tipo] + ' Eles entregam no Centro sozinhos. 🏰');
+      somClique();
+    } else if (selecionados.length) {
+      selecionados.forEach((u, i) => mandarAndar(u, no.x + (i % 3 - 1) * 36, no.y + 30 + Math.floor(i / 3) * 30));
+      marcadores.push({ x: no.x, y: no.y, t: 0 });
+    } else {
+      const nomes = { arvore: '🌳 Árvore (madeira 🪵)', pedra: '🪨 Pedra (pedra 🪨)', arbusto: '🍓 Arbusto (comida 🍎)' };
+      setInfo(nomes[no.tipo] + ' · resta ' + no.qtd + ' — selecione um aldeão e toque aqui pra coletar!');
+    }
+    return;
+  }
+  // prédio tocado
+  const predio = G.predios.filter(p => dist(mundo.x, mundo.y, p.x, p.y - 14) < p.raio + 16)
+    .sort((a, b) => dist(mundo.x, mundo.y, a.x, a.y) - dist(mundo.x, mundo.y, b.x, b.y))[0];
+  if (predio) {
+    if (predio.tipo === 'fazenda' && aldeoesSel.length) {
+      aldeoesSel.forEach(u => mandarFazenda(u, predio));
+      marcadores.push({ x: predio.x, y: predio.y, t: 0 });
+      setInfo('🌾 Aldeões cuidando da fazenda: plantam, colhem e entregam comida! 🍎');
+      somClique();
+    } else if (predio.tipo === 'centro' && selecionados.length) {
+      selecionados.forEach(u => {
+        if (u.tipo === 'aldeao') mandarVoltarPraCasa(u);
+        else mandarAndar(u, predio.x + alea(-90, 90), predio.y + 105);
+      });
+      marcadores.push({ x: predio.x, y: predio.y + 60, t: 0 });
+      setInfo('🏰 Voltando pra aldeia!');
+      somClique();
+    } else if (selecionados.length) {
+      selecionados.forEach((u, i) => mandarAndar(u, predio.x + (i % 3 - 1) * 38, predio.y + predio.raio + 34));
+      marcadores.push({ x: predio.x, y: predio.y + predio.raio, t: 0 });
+    } else {
+      selecionados = [];
+      predioSelecionado = predio;
+      descreverSelecao();
+      somClique();
+    }
+    return;
+  }
+  // chão: andar em formação, ou desselecionar
+  if (selecionados.length) {
+    selecionados.forEach((u, i) => {
+      const col = i % 4, linha = Math.floor(i / 4);
+      mandarAndar(u, mundo.x + (col - Math.min(3, selecionados.length - 1) / 2) * 38, mundo.y + linha * 36);
+    });
+    marcadores.push({ x: mundo.x, y: mundo.y, t: 0 });
+    somClique();
+  } else {
+    predioSelecionado = null;
+    descreverSelecao();
+  }
+}
+
+/* ponteiros: 1 dedo/clique = tocar ou arrastar câmera; 2 dedos = pinça (zoom) */
+const ponteiros = new Map();
+let arrasto = null, pinca = null;
+function posicaoNoCanvas(e) {
+  const r = tela.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+tela.addEventListener('pointerdown', e => {
+  try { tela.setPointerCapture(e.pointerId); } catch (err) { /* sem captura: tudo bem */ }
+  const p = posicaoNoCanvas(e);
+  ponteiros.set(e.pointerId, p);
+  ponteiroMundo = telaParaMundo(p.x, p.y);
+  if (ponteiros.size === 2) {
+    const pts = Array.from(ponteiros.values());
+    pinca = { dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y), zoom: cam.zoom };
+    arrasto = null;
+  } else if (ponteiros.size === 1) {
+    arrasto = { inicioX: p.x, inicioY: p.y, camX: cam.x, camY: cam.y, moveu: false, botao: e.button };
+  }
+});
+tela.addEventListener('pointermove', e => {
+  const p = posicaoNoCanvas(e);
+  ponteiroMundo = telaParaMundo(p.x, p.y);
+  if (!ponteiros.has(e.pointerId)) return;
+  ponteiros.set(e.pointerId, p);
+  if (pinca && ponteiros.size >= 2) {
+    const pts = Array.from(ponteiros.values());
+    const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    const meio = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+    if (pinca.dist > 10) aplicarZoom(pinca.zoom * (d / pinca.dist), meio.x, meio.y);
+    return;
+  }
+  if (arrasto) {
+    const dx = p.x - arrasto.inicioX, dy = p.y - arrasto.inicioY;
+    if (!arrasto.moveu && Math.hypot(dx, dy) > 9) arrasto.moveu = true;
+    if (arrasto.moveu) {
+      cam.x = arrasto.camX - dx / cam.zoom;
+      cam.y = arrasto.camY - dy / cam.zoom;
+      limitarCamera();
+    }
+  }
+});
+function fimPonteiro(e) {
+  const p = posicaoNoCanvas(e);
+  const eraPinca = !!pinca;
+  ponteiros.delete(e.pointerId);
+  if (ponteiros.size < 2) pinca = null;
+  if (!eraPinca && arrasto && !arrasto.moveu && ponteiros.size === 0) {
+    tratarToque(telaParaMundo(p.x, p.y));
+  }
+  if (ponteiros.size === 0) arrasto = null;
+}
+tela.addEventListener('pointerup', fimPonteiro);
+tela.addEventListener('pointercancel', fimPonteiro);
+tela.addEventListener('contextmenu', e => e.preventDefault());
+tela.addEventListener('wheel', e => {
+  e.preventDefault();
+  const p = posicaoNoCanvas(e);
+  aplicarZoom(cam.zoom * (e.deltaY < 0 ? 1.13 : 0.885), p.x, p.y);
+}, { passive: false });
+
+/* minimapa: tocar/arrastar move a câmera */
+let minimapaArrastando = false;
+function moverCameraPeloMinimapa(e) {
+  const r = minimapa.getBoundingClientRect();
+  const wx = (e.clientX - r.left) / r.width * MUNDO.w;
+  const wy = (e.clientY - r.top) / r.height * MUNDO.h;
+  centralizarCamera(wx, wy);
+}
+minimapa.addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation();
+  minimapaArrastando = true;
+  try { minimapa.setPointerCapture(e.pointerId); } catch (err) { /* idem */ }
+  moverCameraPeloMinimapa(e);
+});
+minimapa.addEventListener('pointermove', e => { if (minimapaArrastando) moverCameraPeloMinimapa(e); });
+minimapa.addEventListener('pointerup', () => { minimapaArrastando = false; });
+minimapa.addEventListener('pointercancel', () => { minimapaArrastando = false; });
+
+/* botões e teclado */
+document.querySelectorAll('.buildBtn').forEach(btn => {
+  btn.addEventListener('click', () => acaoBotao(btn.dataset.acao));
+});
+document.querySelectorAll('button').forEach(btn => {
+  btn.addEventListener('click', () => btn.blur());
+});
+$('btnCancelar').addEventListener('click', cancelarConstrucao);
+$('btnPausa').addEventListener('click', alternarPausa);
+$('btnReiniciar').addEventListener('click', () => { if (modo !== 'menu') comecarPartida(); });
+$('btnSom').addEventListener('click', () => {
+  somLigado = !somLigado;
+  $('btnSom').textContent = somLigado ? '🔊' : '🔇';
+  if (somLigado) somClique();
+});
+$('btnTodos').addEventListener('click', () => {
+  if (modo !== 'jogando') return;
+  const aldeoes = G.unidades.filter(u => u.tipo === 'aldeao');
+  if (aldeoes.length) { selecionarUnidades(aldeoes); toast('👥 ' + aldeoes.length + ' aldeões selecionados! Toque num recurso.'); somClique(); }
+});
+$('btnZoomMais').addEventListener('click', () => aplicarZoom(cam.zoom * 1.25));
+$('btnZoomMenos').addEventListener('click', () => aplicarZoom(cam.zoom * 0.8));
+$('btnCentro').addEventListener('click', () => centralizarCamera(G.centro.x, G.centro.y));
+$('btnPrimario').addEventListener('click', () => {
+  if (modo === 'pausado') alternarPausa();
+  else comecarPartida();
+});
+$('btnSecundario').addEventListener('click', comecarPartida);
+window.addEventListener('keydown', e => {
+  teclas[e.code] = true;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (modo === 'menu' || modo === 'fim') comecarPartida();
+    else alternarPausa();
+  } else if (e.code === 'Escape') {
+    if (construindo) cancelarConstrucao();
+    else { selecionados = []; predioSelecionado = null; descreverSelecao(); }
+  } else if (modo === 'jogando') {
+    const atalhos = { Digit1: 'casa', Digit2: 'fazenda', Digit3: 'torre', Digit4: 'aldeao', Digit5: 'soldado', Digit6: 'auto' };
+    if (atalhos[e.code]) acaoBotao(atalhos[e.code]);
+    if (e.code === 'KeyF') centralizarCamera(G.centro.x, G.centro.y);
+  }
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].indexOf(e.code) >= 0) e.preventDefault();
+});
+window.addEventListener('keyup', e => { teclas[e.code] = false; });
+window.addEventListener('resize', limitarCamera);
+
+/* ---------- laço principal ---------- */
+let ultimoTempo = performance.now();
+function laco(agora) {
+  requestAnimationFrame(laco);
+  let dt = (agora - ultimoTempo) / 1000;
+  ultimoTempo = agora;
+  dt = clamp(dt, 0, 0.05);
+  if (modo === 'jogando') atualizar(dt);
+  else if (G) { G.tempo += dt; } // menu/pausa: mundo vivo ao fundo, sem jogar
+  atualizarEfeitos(dt);
+  desenhar();
+}
+
+/* início: monta a aldeia atrás da tela inicial */
+novoJogo();
+(function mostrarRecordeInicial() {
+  if (G.recorde > 0) $('ovRecorde').textContent = '🏆 Seu recorde: ' + G.recorde + (G.recorde > 1 ? ' noites' : ' noite') + ' sobrevividas!';
+})();
+atualizarHUD(true);
+requestAnimationFrame(laco);
+
+/* gancho discreto pra testes automatizados */
+window.__imperio = {
+  estado: () => G, modo: () => modo, comecar: comecarPartida,
+  atualizar, tratarToque, acaoBotao, selecionar: selecionarUnidades
+};
+</script>
+</body>
+</html>

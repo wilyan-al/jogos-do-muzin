@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Reforma &amp; Entrega 3D</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;position:fixed;inset:0;background:#87ceeb;
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;touch-action:none;
+    -webkit-user-select:none;user-select:none;color:#263238}
+  #cena{position:absolute;inset:0}
+  #cena canvas{display:block}
+
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;z-index:10;
+    background:rgba(255,255,255,.88);border-radius:16px;padding:8px 12px;min-width:168px;
+    box-shadow:0 4px 14px rgba(0,0,0,.25);backdrop-filter:blur(4px)}
+  #dinheiro{font-size:22px;font-weight:800;color:#1b7a43;line-height:1.1}
+  #veiculoNome{font-size:12px;font-weight:700;color:#546e7a;margin-bottom:5px}
+  .barraLinha{display:flex;align-items:center;gap:6px;font-size:13px;margin:3px 0}
+  .barraLinha .rot{width:18px;text-align:center}
+  .barra{flex:1;height:11px;background:#cfd8dc;border-radius:6px;overflow:hidden}
+  .barra>div{height:100%;border-radius:6px;transition:width .25s}
+  #barraComb{background:linear-gradient(90deg,#fb8c00,#ffb300)}
+  #barraFome{background:linear-gradient(90deg,#e53935,#ff7043)}
+  #barraDano{background:linear-gradient(90deg,#6a1b9a,#ab47bc)}
+  .barraLinha .val{width:38px;font-size:11px;font-weight:700;color:#455a64;text-align:right}
+  .alerta{animation:pulsa .6s infinite alternate}
+  @keyframes pulsa{from{opacity:1}to{opacity:.35}}
+
+  #miniMapa{position:absolute;top:calc(8px + env(safe-area-inset-top));right:8px;z-index:10;
+    width:132px;height:132px;border-radius:16px;border:3px solid rgba(255,255,255,.9);
+    box-shadow:0 4px 14px rgba(0,0,0,.3);background:#a5d6a7}
+  #botoesTopo{position:absolute;top:calc(148px + env(safe-area-inset-top));right:8px;z-index:10;display:flex;gap:6px}
+  .botaoRedondo{width:44px;height:44px;border-radius:50%;border:none;background:rgba(255,255,255,.9);
+    font-size:20px;box-shadow:0 3px 10px rgba(0,0,0,.25);cursor:pointer}
+  .botaoRedondo:active{transform:scale(.92)}
+
+  #setaDestino{position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+    z-index:10;background:rgba(255,255,255,.9);border-radius:999px;padding:5px 14px 5px 8px;
+    display:none;align-items:center;gap:7px;font-weight:800;font-size:15px;color:#6a1b9a;
+    box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  #seta{font-size:24px;display:inline-block;line-height:1;color:#8e24aa}
+
+  #toast{position:absolute;left:50%;bottom:31%;transform:translateX(-50%) translateY(10px);z-index:30;
+    background:rgba(38,50,56,.93);color:#fff;font-size:17px;font-weight:700;text-align:center;
+    padding:12px 20px;border-radius:16px;max-width:88vw;opacity:0;pointer-events:none;
+    transition:opacity .25s,transform .25s;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+  #toast.mostra{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ---------- Controles touch ---------- */
+  #controles{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));z-index:10;
+    display:flex;justify-content:space-between;align-items:flex-end;padding:0 12px;pointer-events:none}
+  .grupo{display:flex;gap:10px;align-items:flex-end;pointer-events:none}
+  .botaoControle{pointer-events:auto;width:74px;height:74px;border-radius:22px;border:none;cursor:pointer;
+    background:rgba(255,255,255,.82);font-size:32px;color:#37474f;box-shadow:0 5px 0 rgba(0,0,0,.22);
+    display:flex;align-items:center;justify-content:center;touch-action:none}
+  .botaoControle.pressionado{background:#ffd54f;transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.22)}
+  #btnAcelerar{background:rgba(102,187,106,.9);color:#fff;width:84px;height:96px;font-size:40px}
+  #btnFrear{background:rgba(239,83,80,.9);color:#fff;height:96px}
+  #btnAcelerar.pressionado{background:#43a047}
+  #btnFrear.pressionado{background:#c62828}
+
+  #acoes{position:absolute;left:50%;transform:translateX(-50%);
+    bottom:calc(118px + env(safe-area-inset-bottom));z-index:11;display:flex;flex-direction:column;
+    align-items:center;gap:8px}
+  .botaoAcao{display:none;border:none;cursor:pointer;border-radius:999px;padding:14px 24px;
+    font-size:17px;font-weight:800;color:#fff;background:linear-gradient(180deg,#ab47bc,#7b1fa2);
+    box-shadow:0 5px 0 rgba(0,0,0,.3);touch-action:none;max-width:92vw}
+  .botaoAcao:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.3)}
+  #btnEntrarSair{background:linear-gradient(180deg,#42a5f5,#1565c0)}
+  #btnGuincho{background:linear-gradient(180deg,#ffa726,#e65100)}
+
+  /* ---------- Telas / menus ---------- */
+  .tela{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
+    background:rgba(20,40,60,.55);padding:14px}
+  .cartao{background:#fffdf5;border-radius:26px;padding:22px;max-width:520px;width:100%;
+    max-height:92dvh;overflow-y:auto;box-shadow:0 14px 44px rgba(0,0,0,.4);text-align:center;
+    touch-action:pan-y}
+  .cartao h1{font-size:34px;color:#1565c0;line-height:1.05}
+  .cartao h1 .laranja{color:#ef6c00}
+  .cartao h2{font-size:25px;color:#1565c0;margin-bottom:4px}
+  .cartao p{font-size:15px;line-height:1.45;color:#455a64;margin:8px 0}
+  .instrucoes{text-align:left;background:#e3f2fd;border-radius:16px;padding:12px 16px;margin:12px 0;
+    font-size:14.5px;line-height:1.55;color:#37474f}
+  .botaoGrande{display:block;width:100%;border:none;cursor:pointer;border-radius:18px;padding:16px;
+    font-size:21px;font-weight:800;color:#fff;background:linear-gradient(180deg,#66bb6a,#2e7d32);
+    box-shadow:0 5px 0 rgba(0,0,0,.25);margin-top:10px}
+  .botaoGrande:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+  .botaoSecundario{display:block;width:100%;border:2px solid #b0bec5;cursor:pointer;border-radius:16px;
+    padding:11px;font-size:15px;font-weight:700;color:#546e7a;background:#fff;margin-top:9px}
+  .itemLoja{display:flex;align-items:center;gap:10px;background:#f1f8e9;border:2px solid #dcedc8;
+    border-radius:18px;padding:10px 12px;margin:9px 0;text-align:left}
+  .itemLoja .emoji{font-size:34px;line-height:1}
+  .itemLoja .info{flex:1;min-width:0}
+  .itemLoja .nome{font-weight:800;font-size:16px;color:#263238}
+  .itemLoja .desc{font-size:12.5px;color:#607d8b;line-height:1.35}
+  .itemLoja button{border:none;cursor:pointer;border-radius:14px;padding:11px 13px;font-size:14px;
+    font-weight:800;color:#fff;background:linear-gradient(180deg,#66bb6a,#2e7d32);white-space:nowrap;
+    box-shadow:0 3px 0 rgba(0,0,0,.25)}
+  .itemLoja button:disabled{background:#b0bec5;box-shadow:none;cursor:default}
+  .itemLoja button.azul{background:linear-gradient(180deg,#42a5f5,#1565c0)}
+  .itemLoja button.laranja{background:linear-gradient(180deg,#ffa726,#e65100)}
+  .cores{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:12px 0}
+  .corBotao{width:52px;height:52px;border-radius:50%;border:4px solid #eceff1;cursor:pointer;
+    box-shadow:0 3px 8px rgba(0,0,0,.25)}
+  .corBotao.atual{border-color:#263238;transform:scale(1.12)}
+  .saldoMenu{font-size:18px;font-weight:800;color:#1b7a43}
+  .oculto{display:none !important}
+
+  @media (max-width:560px){
+    #hud{min-width:138px;padding:6px 9px}
+    #dinheiro{font-size:18px}
+    #miniMapa{width:96px;height:96px}
+    #botoesTopo{top:calc(112px + env(safe-area-inset-top))}
+    .botaoControle{width:64px;height:64px;font-size:27px;border-radius:19px}
+    #btnAcelerar{width:72px;height:86px}
+    #btnFrear{height:86px}
+    #acoes{bottom:calc(104px + env(safe-area-inset-bottom))}
+    .botaoAcao{font-size:15px;padding:12px 18px}
+    .cartao h1{font-size:27px}
+    #setaDestino{font-size:13px;top:auto;bottom:calc(196px + env(safe-area-inset-bottom))}
+  }
+</style>
+</head>
+<body>
+<div id="cena"></div>
+
+<div id="hud">
+  <div id="dinheiro">R$ 500</div>
+  <div id="veiculoNome">🚗 Hatch Gastinho</div>
+  <div class="barraLinha"><span class="rot">⛽</span><div class="barra"><div id="barraComb" style="width:70%"></div></div><span class="val" id="valComb">70%</span></div>
+  <div class="barraLinha"><span class="rot">🍔</span><div class="barra"><div id="barraFome" style="width:85%"></div></div><span class="val" id="valFome">85%</span></div>
+  <div class="barraLinha"><span class="rot">🔧</span><div class="barra"><div id="barraDano" style="width:25%"></div></div><span class="val" id="valDano">25%</span></div>
+</div>
+
+<canvas id="miniMapa" width="264" height="264"></canvas>
+<div id="botoesTopo">
+  <button class="botaoRedondo" id="btnSom" title="Som">🔊</button>
+  <button class="botaoRedondo" id="btnAjuda" title="Ajuda">❓</button>
+</div>
+
+<div id="setaDestino"><span id="seta">⬆️</span><span id="textoDestino">📦 Entrega: 0 m</span></div>
+<div id="toast"></div>
+
+<div id="acoes">
+  <button class="botaoAcao" id="btnAcao"></button>
+  <button class="botaoAcao" id="btnGuincho">🛻 Chamar guincho (R$ 150)</button>
+  <button class="botaoAcao" id="btnEntrarSair">🚪 Sair do carro</button>
+</div>
+
+<div id="controles">
+  <div class="grupo">
+    <button class="botaoControle" id="btnEsquerda">⬅️</button>
+    <button class="botaoControle" id="btnDireita">➡️</button>
+  </div>
+  <div class="grupo">
+    <button class="botaoControle" id="btnFrear">⬇️</button>
+    <button class="botaoControle" id="btnAcelerar">⬆️</button>
+  </div>
+</div>
+
+<div class="tela" id="telaInicial">
+  <div class="cartao">
+    <h1>🔧 Reforma &amp;<br><span class="laranja">Entrega 3D</span> 🚚</h1>
+    <p>Você começa com um <b>hatch gastinho</b> e <b>R$ 500</b>. Faça entregas pela cidade,
+       ganhe dinheiro e compre veículos maiores: van, caminhão e até carreta!</p>
+    <div class="instrucoes">
+      🚗 <b>Dirigir:</b> WASD ou setas do teclado, ou os botões na tela.<br>
+      🚶 <b>A pé:</b> botão “Sair do carro” (tecla <b>E</b>) e ande com as setinhas.<br>
+      📦 <b>Entregas:</b> pegue a encomenda no galpão <b>ENTREGAS</b> e siga a seta roxa e o mini-mapa.<br>
+      🏪 <b>Na cidade:</b> concessionária, garagem, oficina (pintura, rodas e conserto),
+      posto de combustível e lanchonete. Chegue perto e aperte o botão roxo (tecla <b>F</b>).<br>
+      ⛽ Fique de olho no combustível, na fome e no dano do carro!
+    </div>
+    <button class="botaoGrande" id="btnJogar">▶️ Jogar</button>
+    <button class="botaoSecundario oculto" id="btnApagar">🗑️ Apagar progresso e recomeçar</button>
+    <p id="avisoErro" style="color:#c62828;font-weight:700"></p>
+  </div>
+</div>
+
+<div class="tela oculto" id="telaMenu">
+  <div class="cartao" id="cartaoMenu"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   Reforma & Entrega 3D — versão web (arquivo único)
+   Cidade aberta 3D com Three.js: dirigir, andar a pé,
+   concessionária, garagem, oficina, posto, lanchonete e entregas.
+   ============================================================ */
+if (typeof THREE === "undefined") {
+  document.getElementById("avisoErro").textContent =
+    "⚠️ Não consegui carregar o motor 3D. Verifique a internet e recarregue a página.";
+  document.getElementById("btnJogar").disabled = true;
+  throw new Error("Three.js não carregou");
+}
+
+var $ = function (id) { return document.getElementById(id); };
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function dist2d(ax, az, bx, bz) { var dx = ax - bx, dz = az - bz; return Math.sqrt(dx * dx + dz * dz); }
+function reais(v) { return "R$ " + Math.round(v).toLocaleString("pt-BR"); }
+/* aleatório com semente: a cidade é sempre igual */
+var semente = 1234567;
+function rand() { semente = (semente * 1103515245 + 12345) % 2147483648; return semente / 2147483648; }
+function escolha(arr) { return arr[Math.floor(rand() * arr.length)]; }
+
+/* ---------------- Catálogo de veículos ---------------- */
+var VEICULOS = [
+  { id:"hatch",    nome:"Hatch Gastinho",        emoji:"🚗", preco:0,    mult:1,   velMax:27, acel:15, tanque:35,
+    corPadrao:0x90a4ae, desc:"Seu carrinho fiel (e meio amassado). Entrega paga ×1." },
+  { id:"palio",    nome:"Hatchzinho Palio",      emoji:"🚙", preco:900,  mult:1.3, velMax:31, acel:17, tanque:40,
+    corPadrao:0xe53935, desc:"Redondinho e esperto. Entrega paga ×1,3." },
+  { id:"van",      nome:"Van Verde",             emoji:"🚐", preco:2400, mult:2,   velMax:29, acel:14, tanque:55,
+    corPadrao:0x43a047, desc:"Cabe muita encomenda! Entrega paga ×2." },
+  { id:"caminhao", nome:"Caminhão Baú",          emoji:"🚚", preco:5200, mult:3.2, velMax:26, acel:11, tanque:80,
+    corPadrao:0xfb8c00, desc:"Baú gigante pra entrega pesada. Entrega paga ×3,2." },
+  { id:"carreta",  nome:"Carreta Cavalo Mecânico", emoji:"🚛", preco:9500, mult:5, velMax:24, acel:9, tanque:110,
+    corPadrao:0x1e88e5, desc:"O rei da estrada, com baú articulado! Entrega paga ×5." }
+];
+function veiculoDef(id) { for (var i = 0; i < VEICULOS.length; i++) if (VEICULOS[i].id === id) return VEICULOS[i]; return VEICULOS[0]; }
+
+var CORES = [
+  { nome:"Vermelho", hex:0xe53935, css:"#e53935" }, { nome:"Azul",     hex:0x1e88e5, css:"#1e88e5" },
+  { nome:"Verde",    hex:0x43a047, css:"#43a047" }, { nome:"Amarelo",  hex:0xfdd835, css:"#fdd835" },
+  { nome:"Rosa",     hex:0xec407a, css:"#ec407a" }, { nome:"Roxo",     hex:0x8e24aa, css:"#8e24aa" },
+  { nome:"Laranja",  hex:0xfb8c00, css:"#fb8c00" }, { nome:"Preto",    hex:0x263238, css:"#263238" },
+  { nome:"Branco",   hex:0xf5f5f5, css:"#f5f5f5" }, { nome:"Cinza",    hex:0x90a4ae, css:"#90a4ae" }
+];
+var RODAS = [
+  { nome:"Rodas normais", emoji:"⚫", preco:0,   desc:"As de fábrica, sem graça mas funcionam." },
+  { nome:"Rodas esportivas", emoji:"🌟", preco:250, desc:"Brilhantes e estilosas, aro grande." },
+  { nome:"Rodas trilha", emoji:"🛞", preco:400, desc:"Grandonas e parrudas, estilo off-road." }
+];
+var PRECO_PINTURA = 80, PRECO_LITRO = 5.5, PRECO_GUINCHO = 150;
+
+/* ---------------- Estado / progresso ---------------- */
+var CHAVE_SAVE = "reforma-entrega-3d-v1";
+function estadoNovo() {
+  var vs = {};
+  VEICULOS.forEach(function (v) {
+    vs[v.id] = { comprado: v.id === "hatch", cor: v.corPadrao, roda: 0, rodasCompradas: [0],
+                 combustivel: v.id === "hatch" ? 70 : 100, dano: v.id === "hatch" ? 25 : 0 };
+  });
+  return { dinheiro: 500, fome: 85, atual: "hatch", veiculos: vs,
+           carroX: 3.5, carroZ: 86, carroAng: Math.PI, entrega: null, som: true };
+}
+var S = estadoNovo();
+var tinhaSave = false;
+try {
+  var bruto = localStorage.getItem(CHAVE_SAVE);
+  if (bruto) {
+    var lido = JSON.parse(bruto);
+    if (lido && lido.veiculos && typeof lido.dinheiro === "number") {
+      var base = estadoNovo();
+      S = Object.assign(base, lido);
+      VEICULOS.forEach(function (v) { S.veiculos[v.id] = Object.assign(base.veiculos[v.id], (lido.veiculos || {})[v.id] || {}); });
+      tinhaSave = true;
+    }
+  }
+} catch (e) { /* localStorage indisponível: joga sem salvar */ }
+function salvar() { try { localStorage.setItem(CHAVE_SAVE, JSON.stringify(S)); } catch (e) {} }
+function meuVeiculo() { return S.veiculos[S.atual]; }
+function minhaDef() { return veiculoDef(S.atual); }
+
+/* ---------------- Lugares da cidade ---------------- */
+var LUGARES = [
+  { id:"concessionaria", nome:"CONCESSIONÁRIA", emoji:"🏪", x:-90, z:-30, cor:0x42a5f5, css:"#42a5f5", rotulo:"🏪 Abrir a concessionária" },
+  { id:"garagem",        nome:"GARAGEM",        emoji:"🅿️", x:-90, z:30,  cor:0x78909c, css:"#78909c", rotulo:"🅿️ Abrir a garagem" },
+  { id:"oficina",        nome:"OFICINA",        emoji:"🔧", x:90,  z:-30, cor:0xfb8c00, css:"#fb8c00", rotulo:"🔧 Abrir a oficina" },
+  { id:"posto",          nome:"POSTO",          emoji:"⛽", x:30,  z:-90, cor:0xe53935, css:"#e53935", rotulo:"⛽ Abastecer no posto" },
+  { id:"lanchonete",     nome:"LANCHONETE",     emoji:"🍔", x:90,  z:30,  cor:0xec407a, css:"#ec407a", rotulo:"🍔 Comer na lanchonete" },
+  { id:"entregas",       nome:"ENTREGAS",       emoji:"📦", x:30,  z:90,  cor:0x8e24aa, css:"#8e24aa", rotulo:"📦 Pegar uma encomenda" }
+];
+var DESTINOS = [
+  { x:-52, z:-30, nome:"Casa da Dona Rosa" }, { x:52, z:-30, nome:"Mercadinho do Zé" },
+  { x:-52, z:30,  nome:"Escolinha Arco-Íris" }, { x:52, z:52, nome:"Padaria Pão Quente" },
+  { x:-30, z:-52, nome:"Farmácia Saúde" },    { x:-30, z:52, nome:"Casa do Seu Jorge" },
+  { x:90,  z:-84, nome:"Hotel Estrela" },     { x:-90, z:84, nome:"Sítio da Vovó" },
+  { x:84,  z:90,  nome:"Loja de Brinquedos" },{ x:-84, z:-90, nome:"Clínica do Bairro" },
+  { x:8,   z:-30, nome:"Papelaria Central" }, { x:-8,  z:30, nome:"Casa da Tia Marta" }
+];
+var LIMITE = 112;
+
+/* ---------------- Cena 3D ---------------- */
+var renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$("cena").appendChild(renderer.domElement);
+
+var cena = new THREE.Scene();
+cena.background = new THREE.Color(0x87ceeb);
+cena.fog = new THREE.Fog(0x87ceeb, 130, 260);
+var camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 400);
+camera.position.set(0, 14, 104);
+
+cena.add(new THREE.HemisphereLight(0xcfefff, 0x8bc34a, 0.85));
+var sol = new THREE.DirectionalLight(0xfff6d8, 0.95);
+sol.position.set(70, 110, 40);
+sol.castShadow = true;
+sol.shadow.mapSize.set(2048, 2048);
+sol.shadow.camera.left = -90; sol.shadow.camera.right = 90;
+sol.shadow.camera.top = 90; sol.shadow.camera.bottom = -90;
+sol.shadow.camera.far = 300;
+cena.add(sol); cena.add(sol.target);
+
+window.addEventListener("resize", function () {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+function mat(cor) { return new THREE.MeshLambertMaterial({ color: cor }); }
+function caixa(w, h, d, cor, x, y, z) {
+  var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(cor));
+  m.position.set(x || 0, y || 0, z || 0);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function esfera(r, cor, x, y, z, sx, sy, sz) {
+  var m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), mat(cor));
+  m.position.set(x || 0, y || 0, z || 0);
+  m.scale.set(sx || 1, sy || 1, sz || 1);
+  m.castShadow = true;
+  return m;
+}
+function cilindro(rTopo, rBase, h, cor, x, y, z, seg) {
+  var m = new THREE.Mesh(new THREE.CylinderGeometry(rTopo, rBase, h, seg || 16), mat(cor));
+  m.position.set(x || 0, y || 0, z || 0);
+  m.castShadow = true;
+  return m;
+}
+function rotulo3D(texto, corFundo) {
+  var cv = document.createElement("canvas"); cv.width = 640; cv.height = 128;
+  var g = cv.getContext("2d");
+  g.fillStyle = corFundo;
+  var r = 44;
+  g.beginPath();
+  g.moveTo(r, 6); g.lineTo(640 - r, 6); g.quadraticCurveTo(634, 6, 634, r);
+  g.lineTo(634, 128 - r); g.quadraticCurveTo(634, 122, 640 - r, 122);
+  g.lineTo(r, 122); g.quadraticCurveTo(6, 122, 6, 128 - r);
+  g.lineTo(6, r); g.quadraticCurveTo(6, 6, r, 6); g.fill();
+  g.strokeStyle = "rgba(255,255,255,.95)"; g.lineWidth = 7; g.stroke();
+  g.fillStyle = "#ffffff"; g.font = "800 52px 'Segoe UI', Arial, sans-serif";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(texto, 320, 68);
+  var tex = new THREE.CanvasTexture(cv);
+  var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  sp.scale.set(21, 4.2, 1);
+  return sp;
+}
+
+/* colisores: caixas {x,z,hw,hd} e círculos {x,z,r} */
+var colisoresCaixa = [], colisoresCirculo = [];
+
+/* ---------------- Cidade ---------------- */
+var RUAS = [-60, 0, 60];
+(function construirCidade() {
+  var chao = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), mat(0x7ec850));
+  chao.rotation.x = -Math.PI / 2; chao.receiveShadow = true;
+  cena.add(chao);
+
+  RUAS.forEach(function (p) {
+    [[p, 0, 15, 240], [0, p, 240, 15]].forEach(function (r) {
+      var calcada = new THREE.Mesh(new THREE.PlaneGeometry(r[2] + 5, r[3] === 240 ? 240 : r[3] + 5), mat(0xd7ccc8));
+      if (r[2] !== 15) calcada.geometry = new THREE.PlaneGeometry(240, 20);
+      calcada.rotation.x = -Math.PI / 2; calcada.position.set(r[0], 0.02, r[1]);
+      calcada.receiveShadow = true; cena.add(calcada);
+      var asfalto = new THREE.Mesh(new THREE.PlaneGeometry(r[2], r[3]), mat(0x546e7a));
+      asfalto.rotation.x = -Math.PI / 2; asfalto.position.set(r[0], 0.05, r[1]);
+      asfalto.receiveShadow = true; cena.add(asfalto);
+    });
+    for (var d = -114; d <= 114; d += 8) {
+      if (RUAS.some(function (q) { return Math.abs(d - q) < 9; })) continue;
+      var faixaV = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 3.4), mat(0xfff9c4));
+      faixaV.rotation.x = -Math.PI / 2; faixaV.position.set(p, 0.08, d); cena.add(faixaV);
+      var faixaH = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.5), mat(0xfff9c4));
+      faixaH.rotation.x = -Math.PI / 2; faixaH.position.set(d, 0.08, p); cena.add(faixaH);
+    }
+  });
+
+  /* nuvens fofinhas */
+  for (var n = 0; n < 14; n++) {
+    var nuvem = new THREE.Group();
+    var nx = -130 + rand() * 260, nz = -130 + rand() * 260, ny = 42 + rand() * 22;
+    for (var b = 0; b < 4; b++) {
+      var bolha = esfera(3.2 + rand() * 2.6, 0xffffff, b * 3.6 - 5, rand() * 1.4, rand() * 2 - 1, 1, 0.62, 1);
+      bolha.castShadow = false;
+      nuvem.add(bolha);
+    }
+    nuvem.position.set(nx, ny, nz);
+    cena.add(nuvem);
+  }
+
+  /* prédios e casinhas nos quarteirões */
+  var coresPredio = [0xffccbc, 0xffe0b2, 0xc5e1a5, 0xb3e5fc, 0xf8bbd0, 0xd1c4e9, 0xfff9c4, 0xffecb3];
+  var coresTelhado = [0xe53935, 0xfb8c00, 0x8e24aa, 0x00897b, 0x5e35b1, 0xd81b60];
+  var centros = [-90, -30, 30, 90];
+  var blocosOcupados = {};
+  LUGARES.forEach(function (l) { blocosOcupados[l.x + "," + l.z] = true; });
+
+  centros.forEach(function (cx) {
+    centros.forEach(function (cz) {
+      if (blocosOcupados[cx + "," + cz]) return;
+      if (cx === -30 && cz === -30) { construirParque(cx, cz); return; }
+      var qtd = 2 + Math.floor(rand() * 2);
+      for (var i = 0; i < qtd; i++) {
+        var bx = cx + (i % 2 === 0 ? -11 : 11) + (rand() * 4 - 2);
+        var bz = cz + (i < 2 ? -11 : 11) + (rand() * 4 - 2);
+        var w = 13 + rand() * 5, d = 13 + rand() * 5;
+        var alto = rand() < 0.45;
+        var h = alto ? 13 + rand() * 13 : 6 + rand() * 3;
+        var cor = escolha(coresPredio);
+        var predio = new THREE.Group();
+        predio.add(caixa(w, h, d, cor, 0, h / 2, 0));
+        var telhado = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.72, alto ? 3.4 : 4.6, 4), mat(escolha(coresTelhado)));
+        telhado.position.y = h + (alto ? 1.7 : 2.3);
+        telhado.rotation.y = Math.PI / 4;
+        telhado.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d));
+        telhado.castShadow = true;
+        predio.add(telhado);
+        /* janelinhas na frente e atrás */
+        var andares = Math.max(1, Math.floor(h / 4));
+        for (var a = 0; a < andares; a++) {
+          for (var j = -1; j <= 1; j++) {
+            [d / 2 + 0.06, -d / 2 - 0.06].forEach(function (fz) {
+              var jan = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.1), mat(0xb3e5fc));
+              jan.position.set(j * w / 3.4, 2.6 + a * 4, fz);
+              if (fz < 0) jan.rotation.y = Math.PI;
+              predio.add(jan);
+            });
+          }
+        }
+        var porta = caixa(2.2, 3.4, 0.25, 0x6d4c41, 0, 1.7, d / 2 + 0.1);
+        predio.add(porta);
+        predio.position.set(bx, 0, bz);
+        cena.add(predio);
+        colisoresCaixa.push({ x: bx, z: bz, hw: w / 2, hd: d / 2 });
+      }
+    });
+  });
+
+  /* árvores e postes nas calçadas */
+  RUAS.forEach(function (p) {
+    for (var d = -104; d <= 104; d += 16) {
+      if (RUAS.some(function (q) { return Math.abs(d - q) < 11; })) continue;
+      if (rand() < 0.75) arvore(p + (rand() < 0.5 ? -10.5 : 10.5), d + rand() * 4 - 2);
+      if (rand() < 0.75) arvore(d + rand() * 4 - 2, p + (rand() < 0.5 ? -10.5 : 10.5));
+      if (d % 32 === 8) poste(p + 8.6, d);
+    }
+  });
+
+  /* lugares especiais: pátio colorido + prédio + placa flutuante */
+  LUGARES.forEach(function (l) {
+    var patio = new THREE.Mesh(new THREE.CircleGeometry(12.5, 36),
+      new THREE.MeshLambertMaterial({ color: l.cor, transparent: true, opacity: 0.4 }));
+    patio.rotation.x = -Math.PI / 2; patio.position.set(l.x, 0.1, l.z);
+    patio.receiveShadow = true; cena.add(patio);
+    var anel = new THREE.Mesh(new THREE.RingGeometry(11.8, 12.5, 36), mat(0xffffff));
+    anel.rotation.x = -Math.PI / 2; anel.position.set(l.x, 0.12, l.z); cena.add(anel);
+
+    /* prédio do lugar, encostado na borda do quarteirão (longe do centro do pátio) */
+    var dirX = l.x === 0 ? 0 : (l.x > 0 ? 1 : -1);
+    var dirZ = l.z > 0 ? 1 : -1;
+    var bx = l.x + dirX * 15, bz = l.z + dirZ * 6;
+    if (l.id === "posto") { bx = l.x + 13; bz = l.z - 13; }
+    if (l.id === "entregas") { bx = l.x + 13; bz = l.z + 13; }
+    var grupo = new THREE.Group();
+    var altura = l.id === "entregas" ? 8 : 9;
+    grupo.add(caixa(17, altura, 13, 0xffffff, 0, altura / 2, 0));
+    grupo.add(caixa(18.4, 1.4, 14.4, l.cor, 0, altura + 0.7, 0));
+    grupo.add(esfera(2.6, l.cor, 0, altura + 3.2, 0, 1, 0.8, 1));
+    for (var j = -2; j <= 2; j++) {
+      var vitrine = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.6), mat(0xb3e5fc));
+      vitrine.position.set(j * 3.3, 2.4, 6.56);
+      grupo.add(vitrine);
+    }
+    grupo.position.set(bx, 0, bz);
+    grupo.lookAt(l.x, 0, l.z);
+    cena.add(grupo);
+    colisoresCaixa.push({ x: bx, z: bz, hw: 8.6, hd: 8.6 });
+
+    if (l.id === "posto") {
+      [-5, 0, 5].forEach(function (off) {
+        var bomba = caixa(1.1, 2.2, 0.8, 0xe53935, l.x + off, 1.1, l.z - 7);
+        cena.add(bomba);
+        cena.add(caixa(0.8, 0.7, 0.1, 0xffffff, l.x + off, 1.55, l.z - 6.55));
+        colisoresCirculo.push({ x: l.x + off, z: l.z - 7, r: 0.8 });
+      });
+      var cobertura = caixa(17, 0.6, 9, 0xe53935, l.x, 5.6, l.z - 7);
+      cena.add(cobertura);
+      [[-7.5, -10.5], [7.5, -10.5], [-7.5, -3.5], [7.5, -3.5]].forEach(function (p) {
+        cena.add(cilindro(0.28, 0.28, 5.6, 0x90a4ae, l.x + p[0], 2.8, l.z + p[1]));
+        colisoresCirculo.push({ x: l.x + p[0], z: l.z + p[1], r: 0.45 });
+      });
+    }
+    if (l.id === "entregas") {
+      [[-6, 6], [6, 6], [-6, -6], [7, -4]].forEach(function (p, i) {
+        var cx2 = caixa(2.4, 2.4, 2.4, 0xd7a86e, l.x + p[0], 1.2, l.z + p[1]);
+        cx2.rotation.y = i * 0.5; cena.add(cx2);
+        var fita = caixa(2.5, 0.5, 2.5, 0x8e24aa, l.x + p[0], 1.9, l.z + p[1]);
+        fita.rotation.y = i * 0.5; cena.add(fita);
+        colisoresCirculo.push({ x: l.x + p[0], z: l.z + p[1], r: 1.7 });
+      });
+    }
+    if (l.id === "concessionaria") {
+      [0xe53935, 0x1e88e5, 0xfdd835].forEach(function (cor, i) {
+        var vitrineCarro = montarVeiculo(i === 1 ? "van" : "palio", cor, 1).grupo;
+        vitrineCarro.position.set(l.x - 3 + i * 0.1, 0, l.z - 8 + i * 8);
+        vitrineCarro.rotation.y = Math.PI / 2;
+        cena.add(vitrineCarro);
+        colisoresCirculo.push({ x: l.x - 3, z: l.z - 8 + i * 8, r: 2.6 });
+      });
+    }
+    var placa = rotulo3D(l.emoji + " " + l.nome, l.css);
+    placa.position.set(l.x, 13.5, l.z);
+    cena.add(placa);
+  });
+})();
+
+function arvore(x, z) {
+  var g = new THREE.Group();
+  g.add(cilindro(0.32, 0.45, 2.2, 0x8d6e63, 0, 1.1, 0));
+  var verde = escolha([0x43a047, 0x66bb6a, 0x2e7d32, 0x9ccc65]);
+  g.add(esfera(1.9, verde, 0, 3.6, 0));
+  g.add(esfera(1.35, verde, 1.15, 2.9, 0.4));
+  g.add(esfera(1.25, verde, -1.1, 3.0, -0.35));
+  g.position.set(x, 0, z);
+  cena.add(g);
+  colisoresCirculo.push({ x: x, z: z, r: 0.75 });
+}
+function poste(x, z) {
+  var g = new THREE.Group();
+  g.add(cilindro(0.16, 0.2, 6, 0x78909c, 0, 3, 0));
+  var lampada = esfera(0.5, 0xfff59d, 0, 6.2, 0);
+  lampada.material = new THREE.MeshBasicMaterial({ color: 0xfff59d });
+  g.add(lampada);
+  g.position.set(x, 0, z);
+  cena.add(g);
+  colisoresCirculo.push({ x: x, z: z, r: 0.4 });
+}
+function construirParque(cx, cz) {
+  var grama = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), mat(0x66bb6a));
+  grama.rotation.x = -Math.PI / 2; grama.position.set(cx, 0.04, cz);
+  grama.receiveShadow = true; cena.add(grama);
+  var lago = new THREE.Mesh(new THREE.CircleGeometry(8, 28), mat(0x4fc3f7));
+  lago.rotation.x = -Math.PI / 2; lago.position.set(cx - 8, 0.09, cz + 7); cena.add(lago);
+  for (var i = 0; i < 9; i++) arvore(cx - 19 + rand() * 38, cz - 19 + rand() * 38);
+  var placa = rotulo3D("🌳 PARQUE", "#43a047");
+  placa.position.set(cx, 11, cz);
+  cena.add(placa);
+}
+
+/* ---------------- Modelos dos veículos (frente = +Z) ---------------- */
+function montarRoda(tipo) {
+  var raio = tipo === 2 ? 0.62 : (tipo === 1 ? 0.55 : 0.5);
+  var largura = tipo === 2 ? 0.55 : 0.38;
+  var pivo = new THREE.Group();          /* vira com a direção */
+  var girador = new THREE.Group();       /* gira com a velocidade */
+  var pneu = new THREE.Mesh(new THREE.CylinderGeometry(raio, raio, largura, 20), mat(0x263238));
+  pneu.rotation.z = Math.PI / 2; pneu.castShadow = true;
+  girador.add(pneu);
+  var calotaCor = tipo === 1 ? 0xffd54f : (tipo === 2 ? 0x8d6e63 : 0xb0bec5);
+  var calota = new THREE.Mesh(new THREE.CylinderGeometry(raio * 0.55, raio * 0.55, largura + 0.06, 14), mat(calotaCor));
+  calota.rotation.z = Math.PI / 2;
+  girador.add(calota);
+  if (tipo === 1) {
+    for (var i = 0; i < 3; i++) {
+      var raioEstrela = caixa(largura + 0.1, raio * 1.7, 0.16, 0xfff8e1, 0, 0, 0);
+      raioEstrela.rotation.x = i * Math.PI / 3;
+      girador.add(raioEstrela);
+    }
+  }
+  pivo.add(girador);
+  pivo.userData.girador = girador;
+  pivo.userData.raio = raio;
+  return pivo;
+}
+function porRodas(grupo, tipo, posicoes, rodas) {
+  posicoes.forEach(function (p) {
+    var roda = montarRoda(tipo);
+    roda.position.set(p[0], roda.userData.raio, p[1]);
+    grupo.add(roda);
+    rodas.push({ pivo: roda, dianteira: !!p[2] });
+  });
+}
+function farois(grupo, largura, y, z) {
+  [-1, 1].forEach(function (lado) {
+    var f = esfera(0.21, 0xfff59d, lado * largura, y, z, 1, 1, 0.55);
+    f.material = new THREE.MeshBasicMaterial({ color: 0xfff59d });
+    grupo.add(f);
+    grupo.add(esfera(0.16, 0xe53935, lado * largura, y, -z, 1, 1, 0.55));
+  });
+}
+
+/* Devolve {grupo, rodas, bau} — bau só existe na carreta (grupo articulado à parte) */
+function montarVeiculo(id, cor, tipoRoda) {
+  var g = new THREE.Group();
+  var rodas = [];
+  var vidro = 0xb3e5fc;
+
+  if (id === "hatch" || id === "palio") {
+    var gasto = id === "hatch";
+    g.add(caixa(2.1, 0.85, 4.1, cor, 0, 0.85, 0));                       /* carroceria */
+    g.add(esfera(1.05, cor, 0, 0.85, 2.0, 1, 0.42, 0.55));               /* focinho redondo */
+    g.add(esfera(1.05, cor, 0, 0.85, -2.0, 1, 0.42, 0.55));              /* traseira redonda */
+    g.add(caixa(1.85, 0.95, 2.1, vidro, 0, 1.68, -0.25));                /* cabine de vidro */
+    g.add(caixa(1.95, 0.22, 2.25, cor, 0, 2.22, -0.25));                 /* teto */
+    g.add(caixa(2.16, 0.4, 0.35, 0x455a64, 0, 0.5, 2.1));                /* para-choques */
+    g.add(caixa(2.16, 0.4, 0.35, 0x455a64, 0, 0.5, -2.1));
+    if (gasto) {                                                          /* ferrugem do gastinho */
+      g.add(esfera(0.34, 0x8d6e63, 1.02, 0.95, 1.1, 0.25, 0.7, 1));
+      g.add(esfera(0.28, 0xa1887f, -1.02, 0.8, -1.3, 0.25, 0.6, 1));
+      g.add(caixa(1.2, 0.1, 0.7, 0x78909c, 0.3, 2.36, -0.6));
+    }
+    farois(g, 0.72, 0.95, 2.32);
+    porRodas(g, tipoRoda, [[-1.02, 1.35, 1], [1.02, 1.35, 1], [-1.02, -1.35], [1.02, -1.35]], rodas);
+  } else if (id === "van") {
+    g.add(caixa(2.35, 2.15, 5.2, cor, 0, 1.55, -0.3));                   /* baú da van */
+    g.add(esfera(1.18, cor, 0, 1.55, -2.9, 1, 0.92, 0.4));
+    g.add(caixa(2.2, 1.15, 1.5, cor, 0, 1.05, 2.55));                    /* focinho */
+    g.add(esfera(1.1, cor, 0, 1.05, 3.25, 1, 0.55, 0.5));
+    var parabrisa = caixa(2.0, 1.05, 0.18, vidro, 0, 2.05, 2.32);
+    parabrisa.rotation.x = -0.28; g.add(parabrisa);
+    g.add(caixa(2.42, 0.5, 5.0, 0xffffff, 0, 2.42, -0.35));              /* faixa branca */
+    g.add(caixa(2.4, 0.45, 0.35, 0x455a64, 0, 0.5, 3.45));
+    g.add(caixa(2.4, 0.45, 0.35, 0x455a64, 0, 0.5, -3.2));
+    farois(g, 0.8, 1.05, 3.68);
+    porRodas(g, tipoRoda, [[-1.12, 2.15, 1], [1.12, 2.15, 1], [-1.12, -2.15], [1.12, -2.15]], rodas);
+  } else if (id === "caminhao") {
+    g.add(caixa(2.5, 2.9, 5.6, 0xffffff, 0, 2.15, -1.5));                /* baú */
+    g.add(caixa(2.56, 0.7, 5.66, cor, 0, 3.35, -1.5));
+    g.add(caixa(2.56, 0.55, 5.66, cor, 0, 1.0, -1.5));
+    g.add(caixa(2.35, 1.9, 2.0, cor, 0, 1.55, 2.55));                    /* cabine */
+    g.add(esfera(1.18, cor, 0, 1.15, 3.5, 1, 0.6, 0.5));
+    g.add(caixa(2.1, 0.95, 0.16, vidro, 0, 2.1, 3.56));
+    g.add(caixa(2.45, 0.5, 0.35, 0x455a64, 0, 0.55, 3.85));
+    farois(g, 0.85, 1.1, 3.95);
+    porRodas(g, tipoRoda, [[-1.18, 2.6, 1], [1.18, 2.6, 1], [-1.18, -2.2], [1.18, -2.2], [-1.18, -3.7], [1.18, -3.7]], rodas);
+  } else { /* carreta: cavalo mecânico + baú articulado separado */
+    g.add(caixa(2.4, 2.1, 2.3, cor, 0, 1.75, 1.6));                      /* cabine */
+    g.add(esfera(1.2, cor, 0, 1.25, 2.7, 1, 0.62, 0.5));
+    g.add(caixa(2.15, 1.0, 0.16, vidro, 0, 2.3, 2.76));
+    g.add(caixa(2.5, 0.55, 0.35, 0x455a64, 0, 0.6, 3.15));
+    g.add(caixa(2.1, 0.5, 4.4, 0x37474f, 0, 0.95, -1.1));                /* chassi */
+    var chamine = cilindro(0.17, 0.17, 2.6, 0xb0bec5, -1.05, 2.6, 0.35);
+    g.add(chamine);
+    farois(g, 0.88, 1.25, 3.28);
+    porRodas(g, tipoRoda, [[-1.15, 2.0, 1], [1.15, 2.0, 1], [-1.15, -1.7], [1.15, -1.7], [-1.15, -3.0], [1.15, -3.0]], rodas);
+
+    var bau = new THREE.Group();
+    bau.add(caixa(2.6, 3.0, 8.6, 0xffffff, 0, 2.35, 0));
+    bau.add(caixa(2.66, 0.75, 8.66, cor, 0, 3.6, 0));
+    bau.add(caixa(2.66, 0.6, 8.66, cor, 0, 1.05, 0));
+    bau.add(caixa(2.2, 0.45, 7.6, 0x37474f, 0, 0.8, 0));
+    var rodasBau = [];
+    porRodas(bau, tipoRoda, [[-1.22, -2.9], [1.22, -2.9], [-1.22, -4.1], [1.22, -4.1]], rodasBau);
+    return { grupo: g, rodas: rodas, bau: bau, rodasBau: rodasBau };
+  }
+  return { grupo: g, rodas: rodas, bau: null, rodasBau: [] };
+}
+
+/* ---------------- Personagem a pé ---------------- */
+var personagem = new THREE.Group();
+var pernaEsq, pernaDir, bracoEsq, bracoDir;
+(function montarPersonagem() {
+  var corpo = cilindro(0.42, 0.52, 1.05, 0xfb8c00, 0, 1.15, 0);
+  personagem.add(corpo);
+  personagem.add(esfera(0.46, 0xffcc80, 0, 2.05, 0));                    /* cabeça */
+  personagem.add(esfera(0.48, 0x1e88e5, 0, 2.28, -0.05, 1, 0.55, 1));    /* boné */
+  personagem.add(caixa(0.62, 0.1, 0.5, 0x1e88e5, 0, 2.22, 0.48));
+  personagem.add(esfera(0.07, 0x263238, -0.16, 2.1, 0.42));
+  personagem.add(esfera(0.07, 0x263238, 0.16, 2.1, 0.42));
+  function membro(cor, x, y, comp) {
+    var pivo = new THREE.Group();
+    pivo.position.set(x, y, 0);
+    pivo.add(caixa(0.26, comp, 0.3, cor, 0, -comp / 2, 0));
+    personagem.add(pivo);
+    return pivo;
+  }
+  pernaEsq = membro(0x3949ab, -0.24, 0.68, 0.68);
+  pernaDir = membro(0x3949ab, 0.24, 0.68, 0.68);
+  bracoEsq = membro(0xffcc80, -0.58, 1.55, 0.75);
+  bracoDir = membro(0xffcc80, 0.58, 1.55, 0.75);
+  personagem.visible = false;
+  cena.add(personagem);
+})();
+
+/* ---------------- Marcador da entrega ---------------- */
+var marcador = new THREE.Group();
+(function montarMarcador() {
+  var feixe = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 26, 24, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xab47bc, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }));
+  feixe.position.y = 13;
+  marcador.add(feixe);
+  var anel = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.1, 32), new THREE.MeshBasicMaterial({ color: 0xab47bc, side: THREE.DoubleSide }));
+  anel.rotation.x = -Math.PI / 2; anel.position.y = 0.15;
+  marcador.add(anel);
+  var pacote = caixa(1.7, 1.7, 1.7, 0xd7a86e, 0, 4.6, 0);
+  pacote.name = "pacote";
+  marcador.add(pacote);
+  var fita = caixa(1.8, 0.45, 1.8, 0x8e24aa, 0, 4.6, 0);
+  fita.name = "fita";
+  marcador.add(fita);
+  marcador.visible = false;
+  cena.add(marcador);
+})();
+
+/* ---------------- Estado da partida ---------------- */
+var jogando = false;          /* saiu da tela inicial */
+var menuAberto = false;
+var dirigindo = true;
+var carro = { x: S.carroX, z: S.carroZ, ang: S.carroAng, vel: 0, raio: 1.9 };
+var bauEstado = { x: carro.x, z: carro.z + 9, ang: carro.ang };
+var jogador = { x: carro.x + 3, z: carro.z, ang: carro.ang, andando: 0 };
+var modeloAtual = null;       /* {grupo, rodas, bau, rodasBau} */
+var lugarPerto = null;
+var tremida = 0, tempoDano = 0, tempoSalvar = 0, tempoMapa = 0;
+var entrada = { cima: false, baixo: false, esquerda: false, direita: false };
+
+function colocarVeiculoNoMundo() {
+  if (modeloAtual) {
+    cena.remove(modeloAtual.grupo);
+    if (modeloAtual.bau) cena.remove(modeloAtual.bau);
+  }
+  var v = meuVeiculo();
+  modeloAtual = montarVeiculo(S.atual, v.cor, v.roda);
+  cena.add(modeloAtual.grupo);
+  if (modeloAtual.bau) cena.add(modeloAtual.bau);
+  carro.raio = S.atual === "carreta" || S.atual === "caminhao" ? 2.5 : (S.atual === "van" ? 2.2 : 1.9);
+  posicionarBauAtras();
+  atualizarTransformacoes(0);
+}
+function posicionarBauAtras() {
+  bauEstado.ang = carro.ang;
+  bauEstado.x = carro.x - Math.sin(carro.ang) * 9.4;
+  bauEstado.z = carro.z - Math.cos(carro.ang) * 9.4;
+}
+function atualizarTransformacoes(dt) {
+  if (!modeloAtual) return;
+  modeloAtual.grupo.position.set(carro.x, 0, carro.z);
+  modeloAtual.grupo.rotation.y = carro.ang;
+  if (modeloAtual.bau) {
+    modeloAtual.bau.position.set(bauEstado.x, 0, bauEstado.z);
+    modeloAtual.bau.rotation.y = bauEstado.ang;
+  }
+  var giro = dirigindo ? carro.vel * dt : 0;
+  var direcaoVisual = (entrada.esquerda ? 0.5 : 0) + (entrada.direita ? -0.5 : 0);
+  modeloAtual.rodas.concat(modeloAtual.rodasBau).forEach(function (r) {
+    r.pivo.userData.girador.rotation.x += giro / r.pivo.userData.raio;
+    if (r.dianteira) r.pivo.rotation.y += (direcaoVisual - r.pivo.rotation.y) * Math.min(1, dt * 10);
+  });
+  personagem.position.set(jogador.x, 0, jogador.z);
+  personagem.rotation.y = jogador.ang;
+}
+
+/* ---------------- Som (bipzinhos via WebAudio) ---------------- */
+var audioCtx = null, motorOsc = null, motorGain = null;
+function iniciarAudio() {
+  if (audioCtx) { if (audioCtx.state === "suspended") audioCtx.resume(); return; }
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    motorOsc = audioCtx.createOscillator();
+    motorGain = audioCtx.createGain();
+    motorOsc.type = "sawtooth";
+    motorOsc.frequency.value = 55;
+    motorGain.gain.value = 0;
+    var filtro = audioCtx.createBiquadFilter();
+    filtro.type = "lowpass"; filtro.frequency.value = 420;
+    motorOsc.connect(filtro); filtro.connect(motorGain); motorGain.connect(audioCtx.destination);
+    motorOsc.start();
+  } catch (e) { audioCtx = null; }
+}
+function bip(freq, dur, tipo, vol) {
+  if (!audioCtx || !S.som) return;
+  var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = tipo || "sine"; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol || 0.14, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(); o.stop(audioCtx.currentTime + dur);
+}
+function somMoeda() { bip(880, 0.12); setTimeout(function () { bip(1320, 0.2); }, 90); }
+function somClique() { bip(620, 0.07, "triangle", 0.1); }
+function somBatida() { bip(90, 0.25, "square", 0.2); }
+function somErro() { bip(200, 0.22, "square", 0.1); }
+
+/* ---------------- Avisos e HUD ---------------- */
+var toastTimer = null;
+function toast(msg, ms) {
+  var t = $("toast");
+  t.textContent = msg;
+  t.classList.add("mostra");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove("mostra"); }, ms || 3200);
+}
+function atualizarHUD() {
+  var v = meuVeiculo(), def = minhaDef();
+  $("dinheiro").textContent = reais(S.dinheiro);
+  $("veiculoNome").textContent = def.emoji + " " + def.nome + (dirigindo ? "" : " (estacionado)");
+  $("barraComb").style.width = clamp(v.combustivel, 0, 100) + "%";
+  $("barraFome").style.width = clamp(S.fome, 0, 100) + "%";
+  $("barraDano").style.width = clamp(v.dano, 0, 100) + "%";
+  $("valComb").textContent = Math.round(v.combustivel) + "%";
+  $("valFome").textContent = Math.round(S.fome) + "%";
+  $("valDano").textContent = Math.round(v.dano) + "%";
+  $("barraComb").className = v.combustivel < 18 ? "alerta" : "";
+  $("barraFome").className = S.fome < 20 ? "alerta" : "";
+  $("barraDano").className = v.dano > 70 ? "alerta" : "";
+  $("btnSom").textContent = S.som ? "🔊" : "🔇";
+}
+
+/* ---------------- Entrada: teclado e toque ---------------- */
+var TECLAS = { KeyW: "cima", ArrowUp: "cima", KeyS: "baixo", ArrowDown: "baixo",
+               KeyA: "esquerda", ArrowLeft: "esquerda", KeyD: "direita", ArrowRight: "direita" };
+window.addEventListener("keydown", function (ev) {
+  if (TECLAS[ev.code]) { entrada[TECLAS[ev.code]] = true; ev.preventDefault(); }
+  if (ev.code === "KeyE" && jogando && !menuAberto) alternarEntrarSair();
+  if ((ev.code === "KeyF" || ev.code === "Enter") && jogando && !menuAberto) acaoContextual();
+  if (ev.code === "Escape" && menuAberto) fecharMenu();
+});
+window.addEventListener("keyup", function (ev) {
+  if (TECLAS[ev.code]) entrada[TECLAS[ev.code]] = false;
+});
+function ligarBotao(id, campo) {
+  var el = $(id);
+  function liga(ev) { ev.preventDefault(); entrada[campo] = true; el.classList.add("pressionado"); }
+  function desliga(ev) { ev.preventDefault(); entrada[campo] = false; el.classList.remove("pressionado"); }
+  el.addEventListener("pointerdown", liga);
+  el.addEventListener("pointerup", desliga);
+  el.addEventListener("pointercancel", desliga);
+  el.addEventListener("pointerleave", desliga);
+  el.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+}
+ligarBotao("btnAcelerar", "cima");
+ligarBotao("btnFrear", "baixo");
+ligarBotao("btnEsquerda", "esquerda");
+ligarBotao("btnDireita", "direita");
+document.addEventListener("touchmove", function (ev) { if (!menuAberto) ev.preventDefault(); }, { passive: false });
+
+/* ---------------- Entrar / sair do carro ---------------- */
+function alternarEntrarSair() {
+  if (dirigindo) {
+    if (Math.abs(carro.vel) > 3) { toast("🛑 Pare o carro antes de sair!"); somErro(); return; }
+    carro.vel = 0;
+    dirigindo = false;
+    jogador.x = carro.x + Math.cos(carro.ang) * 3.2;
+    jogador.z = carro.z - Math.sin(carro.ang) * 3.2;
+    jogador.ang = carro.ang;
+    personagem.visible = true;
+    toast("🚶 Você desceu do carro. Ande com as setinhas!");
+  } else {
+    if (dist2d(jogador.x, jogador.z, carro.x, carro.z) > 7) {
+      toast("🚗 Chegue perto do seu veículo pra entrar."); somErro(); return;
+    }
+    dirigindo = true;
+    personagem.visible = false;
+    toast("🚗 Bora dirigir!");
+  }
+  somClique(); atualizarHUD(); atualizarBotoesAcao();
+}
+
+/* ---------------- Dinheiro ---------------- */
+function gastar(valor, oQue) {
+  if (S.dinheiro < valor) {
+    toast("💸 Dinheiro insuficiente! Precisa de " + reais(valor) + " pra " + oQue + ". Faça mais entregas 📦");
+    somErro();
+    return false;
+  }
+  S.dinheiro -= valor;
+  return true;
+}
+
+/* ---------------- Menus dos lugares ---------------- */
+function abrirMenu(html) {
+  menuAberto = true;
+  $("cartaoMenu").innerHTML = html +
+    '<button class="botaoSecundario" data-acao="fechar">✖️ Fechar (Esc)</button>';
+  $("telaMenu").classList.remove("oculto");
+}
+function fecharMenu() {
+  menuAberto = false;
+  $("telaMenu").classList.add("oculto");
+  atualizarHUD(); salvar();
+}
+function cabecalhoMenu(titulo, sub) {
+  return "<h2>" + titulo + "</h2><p>" + sub + '</p><p class="saldoMenu">💰 ' + reais(S.dinheiro) + "</p>";
+}
+
+function menuConcessionaria() {
+  var html = cabecalhoMenu("🏪 Concessionária", "Compre veículos maiores pra ganhar mais em cada entrega!");
+  VEICULOS.forEach(function (v) {
+    var st = S.veiculos[v.id];
+    var botao;
+    if (S.atual === v.id) botao = '<button disabled>✅ É o seu atual</button>';
+    else if (st.comprado) botao = '<button class="azul" data-acao="usar" data-id="' + v.id + '">Usar este</button>';
+    else botao = '<button data-acao="comprar" data-id="' + v.id + '"' +
+      (S.dinheiro < v.preco ? " disabled" : "") + ">Comprar<br>" + reais(v.preco) + "</button>";
+    html += '<div class="itemLoja"><div class="emoji">' + v.emoji + '</div><div class="info">' +
+      '<div class="nome">' + v.nome + '</div><div class="desc">' + v.desc + "</div></div>" + botao + "</div>";
+  });
+  abrirMenu(html);
+}
+function menuGaragem() {
+  var html = cabecalhoMenu("🅿️ Garagem", "Troque entre os veículos que você já comprou.");
+  VEICULOS.forEach(function (v) {
+    var st = S.veiculos[v.id];
+    if (!st.comprado) {
+      html += '<div class="itemLoja"><div class="emoji">🔒</div><div class="info"><div class="nome">' + v.nome +
+        '</div><div class="desc">Ainda não é seu. Passe na concessionária! (' + reais(v.preco) + ')</div></div></div>';
+      return;
+    }
+    var botao = S.atual === v.id ? '<button disabled>✅ Em uso</button>'
+      : '<button class="azul" data-acao="usar" data-id="' + v.id + '">Pegar este</button>';
+    html += '<div class="itemLoja"><div class="emoji">' + v.emoji + '</div><div class="info">' +
+      '<div class="nome">' + v.nome + '</div><div class="desc">⛽ ' + Math.round(st.combustivel) +
+      "% · 🔧 dano " + Math.round(st.dano) + "% · entrega ×" + String(v.mult).replace(".", ",") + "</div></div>" + botao + "</div>";
+  });
+  abrirMenu(html);
+}
+function menuOficina() {
+  var v = meuVeiculo(), def = minhaDef();
+  var custoConserto = Math.ceil(v.dano * 4);
+  var html = cabecalhoMenu("🔧 Oficina", "Deixe seu <b>" + def.nome + "</b> novinho e do seu jeito!");
+  html += '<p style="font-weight:800;margin-top:10px">🎨 Pintura — ' + reais(PRECO_PINTURA) + " cada cor</p><div class='cores'>";
+  CORES.forEach(function (c) {
+    html += '<button class="corBotao' + (v.cor === c.hex ? " atual" : "") + '" title="' + c.nome +
+      '" style="background:' + c.css + '" data-acao="pintar" data-cor="' + c.hex + '" data-nome="' + c.nome + '"></button>';
+  });
+  html += "</div>";
+  RODAS.forEach(function (r, i) {
+    var tem = v.rodasCompradas.indexOf(i) >= 0;
+    var botao;
+    if (v.roda === i) botao = '<button disabled>✅ Instaladas</button>';
+    else if (tem) botao = '<button class="azul" data-acao="roda" data-id="' + i + '">Instalar</button>';
+    else botao = '<button data-acao="roda" data-id="' + i + '"' + (S.dinheiro < r.preco ? " disabled" : "") +
+      ">Comprar<br>" + reais(r.preco) + "</button>";
+    html += '<div class="itemLoja"><div class="emoji">' + r.emoji + '</div><div class="info">' +
+      '<div class="nome">' + r.nome + '</div><div class="desc">' + r.desc + "</div></div>" + botao + "</div>";
+  });
+  html += '<div class="itemLoja"><div class="emoji">🛠️</div><div class="info">' +
+    '<div class="nome">Consertar o dano (' + Math.round(v.dano) + '%)</div>' +
+    '<div class="desc">' + (v.dano < 1 ? "Seu veículo está inteirinho!" : "Funilaria completa, volta a 0% de dano.") + "</div></div>" +
+    (v.dano < 1 ? '<button disabled>Sem dano 🎉</button>'
+      : '<button class="laranja" data-acao="consertar"' + (S.dinheiro < custoConserto ? " disabled" : "") +
+        ">Consertar<br>" + reais(custoConserto) + "</button>") + "</div>";
+  abrirMenu(html);
+}
+function custoCombustivel(percentual) {
+  var def = minhaDef();
+  return Math.ceil(def.tanque * percentual / 100 * PRECO_LITRO);
+}
+function menuPosto() {
+  var v = meuVeiculo(), def = minhaDef();
+  var falta = 100 - v.combustivel;
+  var html = cabecalhoMenu("⛽ Posto de combustível",
+    "Tanque do <b>" + def.nome + "</b>: <b>" + Math.round(v.combustivel) + "%</b> · gasolina a " +
+    reais(PRECO_LITRO) + " o litro.");
+  if (falta < 1) {
+    html += "<p>🎉 Tanque cheio! Pé na estrada!</p>";
+  } else {
+    var parcial = Math.min(25, falta);
+    html += '<div class="itemLoja"><div class="emoji">🪣</div><div class="info"><div class="nome">Colocar um pouco (+' +
+      Math.round(parcial) + '%)</div><div class="desc">Pra não ficar a pé no meio da entrega.</div></div>' +
+      '<button data-acao="abastecer" data-qtd="' + parcial + '"' +
+      (S.dinheiro < custoCombustivel(parcial) ? " disabled" : "") + ">Abastecer<br>" + reais(custoCombustivel(parcial)) + "</button></div>";
+    html += '<div class="itemLoja"><div class="emoji">⛽</div><div class="info"><div class="nome">Encher o tanque (100%)</div>' +
+      '<div class="desc">Sai daqui pronto pra rodar a cidade inteira.</div></div>' +
+      '<button data-acao="abastecer" data-qtd="' + falta + '"' +
+      (S.dinheiro < custoCombustivel(falta) ? " disabled" : "") + ">Encher<br>" + reais(custoCombustivel(falta)) + "</button></div>";
+  }
+  abrirMenu(html);
+}
+var COMIDAS = [
+  { nome: "Suco de laranja", emoji: "🧃", preco: 12, fome: 18, desc: "Refresca e engana a fome." },
+  { nome: "Lanche caprichado", emoji: "🍔", preco: 25, fome: 40, desc: "O clássico da casa, com fritas." },
+  { nome: "Marmita completa", emoji: "🍱", preco: 45, fome: 75, desc: "Arroz, feijão e tudo que tem direito." }
+];
+function menuLanchonete() {
+  var html = cabecalhoMenu("🍔 Lanchonete",
+    "Sua barriga está em <b>" + Math.round(S.fome) + "%</b>. Barriga vazia deixa você lento!");
+  COMIDAS.forEach(function (c, i) {
+    html += '<div class="itemLoja"><div class="emoji">' + c.emoji + '</div><div class="info">' +
+      '<div class="nome">' + c.nome + " (+" + c.fome + '% 🍔)</div><div class="desc">' + c.desc + "</div></div>" +
+      '<button data-acao="comer" data-id="' + i + '"' + (S.dinheiro < c.preco ? " disabled" : "") +
+      ">Comer<br>" + reais(c.preco) + "</button></div>";
+  });
+  abrirMenu(html);
+}
+
+function trocarVeiculo(id, onde) {
+  S.atual = id;
+  if (onde) { carro.x = onde.x; carro.z = onde.z; carro.ang = onde.ang; }
+  carro.vel = 0;
+  dirigindo = true;
+  personagem.visible = false;
+  colocarVeiculoNoMundo();
+  atualizarHUD(); atualizarBotoesAcao(); salvar();
+}
+
+$("cartaoMenu").addEventListener("click", function (ev) {
+  var btn = ev.target.closest("button[data-acao]");
+  if (!btn || btn.disabled) return;
+  var acao = btn.getAttribute("data-acao");
+  var v = meuVeiculo();
+
+  if (acao === "fechar") { fecharMenu(); somClique(); return; }
+
+  if (acao === "comprar") {
+    var def = veiculoDef(btn.getAttribute("data-id"));
+    if (!gastar(def.preco, "comprar o " + def.nome)) return;
+    S.veiculos[def.id].comprado = true;
+    var loja = LUGARES[0];
+    trocarVeiculo(def.id, { x: loja.x + 6, z: loja.z, ang: Math.PI / 2 });
+    fecharMenu(); somMoeda();
+    toast("🎉 Você comprou o " + def.nome + "! Agora cada entrega paga ×" + String(def.mult).replace(".", ",") + ".", 4500);
+    return;
+  }
+  if (acao === "usar") {
+    var idUso = btn.getAttribute("data-id");
+    var lugar = lugarPerto || LUGARES[1];
+    trocarVeiculo(idUso, { x: lugar.x + 5, z: lugar.z, ang: Math.PI / 2 });
+    fecharMenu(); somClique();
+    toast("🔑 Você pegou o " + veiculoDef(idUso).nome + ". Bora rodar!");
+    return;
+  }
+  if (acao === "pintar") {
+    var cor = parseInt(btn.getAttribute("data-cor"), 10);
+    if (v.cor === cor) { toast("🎨 Seu veículo já é " + btn.getAttribute("data-nome") + "!"); return; }
+    if (!gastar(PRECO_PINTURA, "pintar o carro")) return;
+    v.cor = cor;
+    colocarVeiculoNoMundo(); somMoeda(); atualizarHUD(); salvar();
+    toast("🎨 Pintura nova: " + btn.getAttribute("data-nome") + "! Ficou lindo!");
+    menuOficina();
+    return;
+  }
+  if (acao === "roda") {
+    var idx = parseInt(btn.getAttribute("data-id"), 10);
+    if (v.rodasCompradas.indexOf(idx) < 0) {
+      if (!gastar(RODAS[idx].preco, "comprar as rodas")) return;
+      v.rodasCompradas.push(idx);
+    }
+    v.roda = idx;
+    colocarVeiculoNoMundo(); somMoeda(); atualizarHUD(); salvar();
+    toast("🛞 " + RODAS[idx].nome + " instaladas!");
+    menuOficina();
+    return;
+  }
+  if (acao === "consertar") {
+    var custo = Math.ceil(v.dano * 4);
+    if (!gastar(custo, "consertar o veículo")) return;
+    v.dano = 0;
+    somMoeda(); atualizarHUD(); salvar();
+    toast("🛠️ Consertado! Seu veículo está novinho em folha.");
+    menuOficina();
+    return;
+  }
+  if (acao === "abastecer") {
+    var qtd = parseFloat(btn.getAttribute("data-qtd"));
+    var preco = custoCombustivel(qtd);
+    if (!gastar(preco, "abastecer")) return;
+    v.combustivel = clamp(v.combustivel + qtd, 0, 100);
+    somMoeda(); atualizarHUD(); salvar();
+    toast("⛽ Abastecido! Tanque em " + Math.round(v.combustivel) + "%.");
+    menuPosto();
+    return;
+  }
+  if (acao === "comer") {
+    var comida = COMIDAS[parseInt(btn.getAttribute("data-id"), 10)];
+    if (!gastar(comida.preco, "comer")) return;
+    S.fome = clamp(S.fome + comida.fome, 0, 100);
+    somMoeda(); atualizarHUD(); salvar();
+    toast(comida.emoji + " Hmm, que delícia! Barriga em " + Math.round(S.fome) + "%.");
+    menuLanchonete();
+    return;
+  }
+});
+
+/* ---------------- Entregas ---------------- */
+function pegarEncomenda() {
+  if (!dirigindo) { toast("🚗 Entre no veículo pra pegar a encomenda!"); somErro(); return; }
+  if (S.entrega) {
+    toast("📦 Você já tem uma encomenda! Entregue em " + S.entrega.nome + " seguindo a seta roxa.");
+    return;
+  }
+  var def = minhaDef();
+  var candidatos = DESTINOS.filter(function (d) { return dist2d(carro.x, carro.z, d.x, d.z) > 65; });
+  var destino = candidatos[Math.floor(Math.random() * candidatos.length)] || DESTINOS[0];
+  var distancia = dist2d(carro.x, carro.z, destino.x, destino.z);
+  var pagamento = Math.round((50 + distancia * 1.1) * def.mult / 5) * 5;
+  S.entrega = { x: destino.x, z: destino.z, nome: destino.nome, pagamento: pagamento };
+  marcador.position.set(destino.x, 0, destino.z);
+  marcador.visible = true;
+  somClique(); salvar(); atualizarBotoesAcao();
+  toast("📦 Encomenda pega! Entregue em " + destino.nome + " e ganhe " + reais(pagamento) + ". Siga a seta roxa! ⬆️", 5000);
+}
+function concluirEntrega() {
+  var pag = S.entrega.pagamento;
+  S.dinheiro += pag;
+  toast("🎉 Entrega feita em " + S.entrega.nome + "! Você ganhou " + reais(pag) + " 💰", 4500);
+  S.entrega = null;
+  marcador.visible = false;
+  somMoeda(); atualizarHUD(); salvar(); atualizarBotoesAcao();
+}
+
+/* ---------------- Ação contextual / guincho ---------------- */
+function acaoContextual() {
+  if (!jogando || menuAberto || !lugarPerto) return;
+  somClique();
+  if (lugarPerto.id === "concessionaria") menuConcessionaria();
+  else if (lugarPerto.id === "garagem") menuGaragem();
+  else if (lugarPerto.id === "oficina") menuOficina();
+  else if (lugarPerto.id === "posto") menuPosto();
+  else if (lugarPerto.id === "lanchonete") menuLanchonete();
+  else if (lugarPerto.id === "entregas") pegarEncomenda();
+}
+function chamarGuincho() {
+  var v = meuVeiculo();
+  if (S.dinheiro >= PRECO_GUINCHO) S.dinheiro -= PRECO_GUINCHO;
+  else S.dinheiro = 0;
+  var posto = LUGARES[3];
+  carro.x = posto.x; carro.z = posto.z + 2; carro.ang = Math.PI; carro.vel = 0;
+  dirigindo = true; personagem.visible = false;
+  v.combustivel = Math.max(v.combustivel, 20);
+  posicionarBauAtras();
+  toast("🛻 O guincho te levou pro posto e colocou um galãozinho (20%). Abasteça mais aí!", 5000);
+  somMoeda(); atualizarHUD(); salvar(); atualizarBotoesAcao();
+}
+function atualizarBotoesAcao() {
+  var btnAcao = $("btnAcao"), btnES = $("btnEntrarSair"), btnG = $("btnGuincho");
+  if (!jogando || menuAberto) {
+    btnAcao.style.display = "none"; btnES.style.display = "none"; btnG.style.display = "none";
+    return;
+  }
+  if (lugarPerto) {
+    btnAcao.textContent = (lugarPerto.id === "entregas" && S.entrega)
+      ? "📦 Entrega em andamento: " + S.entrega.nome
+      : lugarPerto.rotulo;
+    btnAcao.style.display = "block";
+  } else btnAcao.style.display = "none";
+
+  var semCombustivel = dirigindo && meuVeiculo().combustivel <= 0.5;
+  btnG.style.display = semCombustivel && (!lugarPerto || lugarPerto.id !== "posto") ? "block" : "none";
+
+  if (dirigindo) {
+    btnES.textContent = "🚪 Sair do carro";
+    btnES.style.display = "block";
+  } else if (dist2d(jogador.x, jogador.z, carro.x, carro.z) < 7) {
+    btnES.textContent = "🚗 Entrar no veículo";
+    btnES.style.display = "block";
+  } else btnES.style.display = "none";
+}
+$("btnAcao").addEventListener("click", acaoContextual);
+$("btnEntrarSair").addEventListener("click", alternarEntrarSair);
+$("btnGuincho").addEventListener("click", chamarGuincho);
+
+/* ---------------- Física e colisões ---------------- */
+function colidir(px, pz, raio) {
+  /* devolve posição corrigida e se bateu */
+  var bateu = false;
+  px = clamp(px, -LIMITE, LIMITE);
+  pz = clamp(pz, -LIMITE, LIMITE);
+  for (var i = 0; i < colisoresCaixa.length; i++) {
+    var c = colisoresCaixa[i];
+    var pertoX = clamp(px, c.x - c.hw, c.x + c.hw);
+    var pertoZ = clamp(pz, c.z - c.hd, c.z + c.hd);
+    var dx = px - pertoX, dz = pz - pertoZ;
+    var d2 = dx * dx + dz * dz;
+    if (d2 < raio * raio) {
+      bateu = true;
+      if (d2 > 0.0001) {
+        var d = Math.sqrt(d2);
+        px = pertoX + dx / d * raio;
+        pz = pertoZ + dz / d * raio;
+      } else {
+        /* centro dentro da caixa: empurra pelo lado mais perto */
+        var esq = Math.abs(px - (c.x - c.hw)), dir = Math.abs(px - (c.x + c.hw));
+        var cima = Math.abs(pz - (c.z - c.hd)), baixo = Math.abs(pz - (c.z + c.hd));
+        var menor = Math.min(esq, dir, cima, baixo);
+        if (menor === esq) px = c.x - c.hw - raio;
+        else if (menor === dir) px = c.x + c.hw + raio;
+        else if (menor === cima) pz = c.z - c.hd - raio;
+        else pz = c.z + c.hd + raio;
+      }
+    }
+  }
+  for (var j = 0; j < colisoresCirculo.length; j++) {
+    var cc = colisoresCirculo[j];
+    var ddx = px - cc.x, ddz = pz - cc.z;
+    var dist = Math.sqrt(ddx * ddx + ddz * ddz);
+    var min = raio + cc.r;
+    if (dist < min && dist > 0.0001) {
+      bateu = true;
+      px = cc.x + ddx / dist * min;
+      pz = cc.z + ddz / dist * min;
+    }
+  }
+  return { x: px, z: pz, bateu: bateu };
+}
+
+function atualizarJogo(dt) {
+  var v = meuVeiculo(), def = minhaDef();
+  tempoDano = Math.max(0, tempoDano - dt);
+
+  /* fome sempre diminuindo devagarinho */
+  S.fome = clamp(S.fome - dt * 0.16, 0, 100);
+  var fatorFome = S.fome <= 1 ? 0.55 : 1;
+
+  if (dirigindo) {
+    var velMax = def.velMax * (1 - v.dano / 220) * fatorFome;
+    if (entrada.cima && v.combustivel > 0) carro.vel += def.acel * dt;
+    else if (entrada.baixo) {
+      if (carro.vel > 1) carro.vel -= 30 * dt;                    /* freio */
+      else if (v.combustivel > 0) carro.vel -= def.acel * 0.55 * dt; /* ré */
+    }
+    carro.vel -= carro.vel * 0.55 * dt;                           /* atrito */
+    if (!entrada.cima && !entrada.baixo && Math.abs(carro.vel) < 0.35) carro.vel = 0;
+    carro.vel = clamp(carro.vel, -11, velMax);
+
+    var giro = (entrada.esquerda ? 1 : 0) - (entrada.direita ? 1 : 0);
+    var forcaGiro = clamp(Math.abs(carro.vel) / 9, 0, 1) * 1.55;
+    carro.ang += giro * forcaGiro * dt * (carro.vel < 0 ? -1 : 1);
+
+    var velAntes = carro.vel;
+    var nx = carro.x + Math.sin(carro.ang) * carro.vel * dt;
+    var nz = carro.z + Math.cos(carro.ang) * carro.vel * dt;
+    var res = colidir(nx, nz, carro.raio);
+    carro.x = res.x; carro.z = res.z;
+    if (res.bateu && Math.abs(velAntes) > 4) {
+      if (Math.abs(velAntes) > 9 && (tempoDano <= 0 || Math.abs(velAntes) > 17)) {
+        var estrago = Math.min(16, (Math.abs(velAntes) - 7) * 1.1);
+        v.dano = clamp(v.dano + estrago, 0, 100);
+        tempoDano = 0.4;
+        tremida = 0.55;
+        somBatida();
+        toast("💥 Bateu! Dano do veículo: " + Math.round(v.dano) + "%. Conserte na oficina 🔧", 2600);
+        atualizarHUD();
+      } else if (tempoDano <= 0) { tremida = Math.max(tremida, 0.22); somBatida(); tempoDano = 0.5; }
+      carro.vel = -velAntes * 0.22;
+    }
+
+    /* combustível gasta andando */
+    if (Math.abs(carro.vel) > 0.5 && v.combustivel > 0) {
+      var gasto = Math.abs(carro.vel) / def.velMax * (16 / def.tanque) * dt * 2.2;
+      v.combustivel = clamp(v.combustivel - gasto, 0, 100);
+      if (v.combustivel <= 0.5 && Math.abs(carro.vel) > 1) {
+        toast("⛽ Acabou o combustível! Chame o guincho 🛻 ou... empurre? 😅", 4500);
+        somErro();
+      }
+    }
+
+    /* baú da carreta articula atrás do cavalo mecânico */
+    if (modeloAtual && modeloAtual.bau) {
+      var engateX = carro.x - Math.sin(carro.ang) * 3.4;
+      var engateZ = carro.z - Math.cos(carro.ang) * 3.4;
+      var novoAng = Math.atan2(engateX - bauEstado.x, engateZ - bauEstado.z);
+      var dif = novoAng - carro.ang;
+      while (dif > Math.PI) dif -= Math.PI * 2;
+      while (dif < -Math.PI) dif += Math.PI * 2;
+      dif = clamp(dif, -1.15, 1.15);
+      bauEstado.ang = carro.ang + dif;
+      bauEstado.x = engateX - Math.sin(bauEstado.ang) * 6.0;
+      bauEstado.z = engateZ - Math.cos(bauEstado.ang) * 6.0;
+    }
+    jogador.x = carro.x; jogador.z = carro.z; jogador.ang = carro.ang;
+  } else {
+    var giroPe = (entrada.esquerda ? 1 : 0) - (entrada.direita ? 1 : 0);
+    jogador.ang += giroPe * 2.5 * dt;
+    var passo = (entrada.cima ? 8.2 : 0) - (entrada.baixo ? 4.5 : 0);
+    passo *= fatorFome;
+    jogador.andando = passo !== 0 ? jogador.andando + dt * Math.abs(passo) * 1.6 : 0;
+    var px = jogador.x + Math.sin(jogador.ang) * passo * dt;
+    var pz = jogador.z + Math.cos(jogador.ang) * passo * dt;
+    var resPe = colidir(px, pz, 0.75);
+    jogador.x = resPe.x; jogador.z = resPe.z;
+    var balanco = Math.sin(jogador.andando) * (passo !== 0 ? 0.65 : 0);
+    pernaEsq.rotation.x = balanco; pernaDir.rotation.x = -balanco;
+    bracoEsq.rotation.x = -balanco * 0.8; bracoDir.rotation.x = balanco * 0.8;
+    carro.vel = 0;
+  }
+
+  /* onde estou? */
+  var focoX = dirigindo ? carro.x : jogador.x;
+  var focoZ = dirigindo ? carro.z : jogador.z;
+  var antes = lugarPerto;
+  lugarPerto = null;
+  for (var i = 0; i < LUGARES.length; i++) {
+    if (dist2d(focoX, focoZ, LUGARES[i].x, LUGARES[i].z) < 12.5) { lugarPerto = LUGARES[i]; break; }
+  }
+  if (lugarPerto !== antes) atualizarBotoesAcao();
+  else if (!dirigindo) atualizarBotoesAcao();   /* botão de entrar depende da distância */
+
+  /* chegou na entrega? */
+  if (S.entrega && dirigindo && dist2d(carro.x, carro.z, S.entrega.x, S.entrega.z) < 6.5) {
+    concluirEntrega();
+  }
+
+  /* seta do destino */
+  var caixaSeta = $("setaDestino");
+  if (S.entrega) {
+    caixaSeta.style.display = "flex";
+    var dx = S.entrega.x - focoX, dz = S.entrega.z - focoZ;
+    var rumo = Math.atan2(dx, dz);
+    var angAtual = dirigindo ? carro.ang : jogador.ang;
+    var rel = rumo - angAtual;
+    $("seta").style.transform = "rotate(" + (-rel * 180 / Math.PI) + "deg)";
+    $("textoDestino").textContent = "📦 " + S.entrega.nome + " · " +
+      Math.round(Math.sqrt(dx * dx + dz * dz) * 4) + " m · " + reais(S.entrega.pagamento);
+  } else caixaSeta.style.display = "none";
+
+  /* motorzinho */
+  if (audioCtx && motorGain) {
+    var alvo = (S.som && dirigindo && jogando && !menuAberto)
+      ? 0.012 + Math.abs(carro.vel) / def.velMax * 0.03 : 0;
+    motorGain.gain.value += (alvo - motorGain.gain.value) * Math.min(1, dt * 6);
+    motorOsc.frequency.value = 52 + Math.abs(carro.vel) * 3.4;
+  }
+
+  atualizarTransformacoes(dt);
+  atualizarHUD();
+
+  tempoSalvar += dt;
+  if (tempoSalvar > 4) {
+    tempoSalvar = 0;
+    S.carroX = carro.x; S.carroZ = carro.z; S.carroAng = carro.ang;
+    salvar();
+  }
+  tempoMapa += dt;
+  if (tempoMapa > 0.12) { tempoMapa = 0; desenharMapa(); }
+}
+
+/* ---------------- Câmera ---------------- */
+var camPos = new THREE.Vector3(0, 16, 110);
+function atualizarCamera(dt) {
+  var focoX = dirigindo ? carro.x : jogador.x;
+  var focoZ = dirigindo ? carro.z : jogador.z;
+  var ang = dirigindo ? carro.ang : jogador.ang;
+  var dist = dirigindo ? (S.atual === "carreta" ? 27 : S.atual === "caminhao" ? 23 : 18) : 12;
+  var altura = dirigindo ? dist * 0.52 : 7;
+  var alvoX = focoX - Math.sin(ang) * dist;
+  var alvoZ = focoZ - Math.cos(ang) * dist;
+  var suavidade = 1 - Math.pow(0.0018, dt);   /* perseguição macia */
+  camPos.x += (alvoX - camPos.x) * suavidade;
+  camPos.z += (alvoZ - camPos.z) * suavidade;
+  camPos.y += (altura - camPos.y) * suavidade;
+  tremida = Math.max(0, tremida - dt * 1.6);
+  camera.position.set(
+    camPos.x + (Math.random() - 0.5) * tremida,
+    camPos.y + (Math.random() - 0.5) * tremida,
+    camPos.z + (Math.random() - 0.5) * tremida
+  );
+  camera.lookAt(focoX + Math.sin(ang) * 6, 2.2, focoZ + Math.cos(ang) * 6);
+  sol.position.set(focoX + 70, 110, focoZ + 40);
+  sol.target.position.set(focoX, 0, focoZ);
+}
+
+/* ---------------- Mini-mapa ---------------- */
+function desenharMapa() {
+  var cv = $("miniMapa"), g = cv.getContext("2d");
+  var W = cv.width, escala = W / 250;
+  function mx(x) { return (x + 125) * escala; }
+  function mz(z) { return (z + 125) * escala; }
+  g.fillStyle = "#a5d6a7"; g.fillRect(0, 0, W, W);
+  g.fillStyle = "#90a4ae";
+  RUAS.forEach(function (p) {
+    g.fillRect(mx(p - 7.5), 0, 15 * escala, W);
+    g.fillRect(0, mz(p - 7.5), W, 15 * escala);
+  });
+  g.font = "15px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  LUGARES.forEach(function (l) {
+    g.beginPath(); g.arc(mx(l.x), mz(l.z), 11, 0, Math.PI * 2);
+    g.fillStyle = l.css; g.fill();
+    g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke();
+    g.fillText(l.emoji, mx(l.x), mz(l.z) + 1);
+  });
+  if (S.entrega) {
+    var pulso = 9 + Math.sin(Date.now() / 180) * 3;
+    g.beginPath(); g.arc(mx(S.entrega.x), mz(S.entrega.z), pulso, 0, Math.PI * 2);
+    g.fillStyle = "#ab47bc"; g.fill();
+    g.lineWidth = 3; g.strokeStyle = "#fff"; g.stroke();
+    g.fillText("📦", mx(S.entrega.x), mz(S.entrega.z) + 1);
+  }
+  /* você: setinha */
+  var focoX = dirigindo ? carro.x : jogador.x;
+  var focoZ = dirigindo ? carro.z : jogador.z;
+  var ang = dirigindo ? carro.ang : jogador.ang;
+  g.save();
+  g.translate(mx(focoX), mz(focoZ));
+  g.rotate(Math.atan2(Math.sin(ang), -Math.cos(ang)) + Math.PI);
+  g.beginPath();
+  g.moveTo(0, -11); g.lineTo(7.5, 8); g.lineTo(0, 4); g.lineTo(-7.5, 8);
+  g.closePath();
+  g.fillStyle = "#1565c0"; g.fill();
+  g.lineWidth = 2.5; g.strokeStyle = "#fff"; g.stroke();
+  g.restore();
+  /* carrinho estacionado */
+  if (!dirigindo) g.fillText("🚗", mx(carro.x), mz(carro.z));
+}
+
+/* ---------------- Laço principal ---------------- */
+var relogio = new THREE.Clock();
+function animar() {
+  requestAnimationFrame(animar);
+  var dt = Math.min(relogio.getDelta(), 0.05);
+  var t = relogio.elapsedTime;
+  if (marcador.visible) {
+    var pacote = marcador.getObjectByName("pacote");
+    var fita = marcador.getObjectByName("fita");
+    var sobeDesce = 4.6 + Math.sin(t * 2.6) * 0.7;
+    pacote.position.y = sobeDesce; fita.position.y = sobeDesce;
+    pacote.rotation.y = t * 1.8; fita.rotation.y = t * 1.8;
+  }
+  if (jogando && !menuAberto) atualizarJogo(dt);
+  else atualizarTransformacoes(0);
+  atualizarCamera(dt);
+  renderer.render(cena, camera);
+}
+
+/* ---------------- Começo ---------------- */
+colocarVeiculoNoMundo();
+if (S.entrega) {
+  marcador.position.set(S.entrega.x, 0, S.entrega.z);
+  marcador.visible = true;
+}
+atualizarHUD();
+desenharMapa();
+if (tinhaSave) {
+  $("btnJogar").textContent = "▶️ Continuar de onde parei";
+  $("btnApagar").classList.remove("oculto");
+}
+$("btnJogar").addEventListener("click", function () {
+  iniciarAudio();
+  jogando = true;
+  $("telaInicial").classList.add("oculto");
+  somClique();
+  atualizarBotoesAcao();
+  if (!tinhaSave) toast("👋 Bem-vindo! Vá até o galpão roxo ENTREGAS 📦 pra pegar sua primeira encomenda.", 6000);
+  else if (S.entrega) toast("📦 Você tem uma encomenda pra " + S.entrega.nome + ". Siga a seta roxa!", 5000);
+  else toast("👋 Bom te ver de novo! Pegue uma encomenda no galpão ENTREGAS 📦", 4500);
+});
+$("btnApagar").addEventListener("click", function () {
+  if (!window.confirm("Apagar todo o progresso e recomeçar do hatch gastinho com R$ 500?")) return;
+  try { localStorage.removeItem(CHAVE_SAVE); } catch (e) {}
+  S = estadoNovo();
+  tinhaSave = false;
+  carro.x = S.carroX; carro.z = S.carroZ; carro.ang = S.carroAng; carro.vel = 0;
+  dirigindo = true; personagem.visible = false;
+  marcador.visible = false;
+  colocarVeiculoNoMundo();
+  atualizarHUD(); desenharMapa(); salvar();
+  $("btnJogar").textContent = "▶️ Jogar";
+  $("btnApagar").classList.add("oculto");
+  toast("🗑️ Progresso apagado. Recomeçando do zero!");
+});
+$("btnAjuda").addEventListener("click", function () {
+  if (!jogando) return;
+  abrirMenu("<h2>❓ Como jogar</h2><div class='instrucoes'>" +
+    "🚗 <b>Dirigir:</b> WASD/setas ou botões na tela (⬆️ acelera, ⬇️ freia e dá ré).<br>" +
+    "🚶 <b>A pé:</b> botão “Sair do carro” ou tecla <b>E</b>; ande com as setinhas e chegue perto do veículo pra entrar de novo.<br>" +
+    "📦 <b>Entregas:</b> pegue no galpão <b>ENTREGAS</b> (botão roxo ou tecla <b>F</b>) e siga a seta roxa e o mini-mapa. Veículo maior = pagamento maior!<br>" +
+    "🏪 <b>Concessionária:</b> compre Palio, van verde, caminhão baú e carreta.<br>" +
+    "🅿️ <b>Garagem:</b> troque entre seus veículos.<br>" +
+    "🔧 <b>Oficina:</b> pintura, rodas novas e conserto do dano.<br>" +
+    "⛽ <b>Posto:</b> abasteça antes de ficar a pé (senão é guincho de R$ 150!).<br>" +
+    "🍔 <b>Lanchonete:</b> coma pra não ficar lento de fome.<br>" +
+    "💾 Seu progresso salva sozinho neste aparelho.</div>");
+});
+$("btnSom").addEventListener("click", function () {
+  S.som = !S.som;
+  atualizarHUD(); salvar();
+  if (S.som) { iniciarAudio(); somClique(); }
+});
+animar();
+</script>
+</body>
+</html>

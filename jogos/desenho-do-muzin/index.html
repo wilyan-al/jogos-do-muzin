@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>🎨 Desenho do Muzin</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    overflow: hidden; overscroll-behavior: none;
+    font-family: "Comic Sans MS", "Chalkboard SE", "Segoe UI", system-ui, sans-serif;
+    background: linear-gradient(160deg, #fef9c3 0%, #fbcfe8 45%, #bae6fd 100%);
+    color: #1f2937;
+    user-select: none; -webkit-user-select: none;
+  }
+  [hidden] { display: none !important; }
+  button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
+  button:active { transform: scale(.94); }
+
+  .screen { display: none; height: 100dvh; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  /* ---------- Tela inicial ---------- */
+  #screen-home { align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+  .mascot { font-size: clamp(56px, 14vw, 96px); line-height: 1; animation: bounce 1.6s ease-in-out infinite; }
+  @keyframes bounce { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-14px) rotate(3deg); } }
+  h1 {
+    margin: 6px 0 2px; text-align: center;
+    font-size: clamp(34px, 8vw, 58px); color: #7c3aed;
+    text-shadow: 2px 3px 0 #fff, 4px 5px 0 rgba(0,0,0,.12);
+  }
+  .subtitle { margin: 0 0 22px; font-size: clamp(17px, 4.5vw, 23px); font-weight: bold; color: #374151; text-align: center; }
+  .big-btn {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    width: min(520px, 94vw); margin: 9px 0; padding: 22px 18px;
+    font-size: clamp(24px, 6vw, 32px); font-weight: bold; color: #fff;
+    border: 4px solid #fff; border-radius: 26px;
+    box-shadow: 0 7px 0 rgba(0,0,0,.18), 0 12px 22px rgba(0,0,0,.18);
+    transition: transform .08s;
+  }
+  .big-btn .ico { font-size: 1.25em; }
+  .btn-free  { background: linear-gradient(135deg, #f59e0b, #ef4444); }
+  .btn-learn { background: linear-gradient(135deg, #06b6d4, #3b82f6); }
+  .btn-gal   { background: linear-gradient(135deg, #a855f7, #ec4899); }
+  .home-foot { margin-top: 20px; font-size: 16px; color: #6b7280; font-weight: bold; }
+
+  /* ---------- Cabeçalhos das telas internas ---------- */
+  .sub-header {
+    display: flex; align-items: center; gap: 10px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+  }
+  .sub-header h2 { margin: 0; font-size: clamp(22px, 5.5vw, 32px); color: #7c3aed; text-shadow: 1px 2px 0 #fff; }
+  .round-btn {
+    flex: 0 0 auto; width: 52px; height: 52px; font-size: 26px;
+    border: 3px solid #fff; border-radius: 50%;
+    background: #fff; box-shadow: 0 4px 0 rgba(0,0,0,.15);
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ---------- Aprender / Galeria ---------- */
+  .grid-scroll { flex: 1; overflow-y: auto; padding: 10px 14px calc(18px + env(safe-area-inset-bottom)); }
+  #modelGrid {
+    display: grid; gap: 14px; max-width: 860px; margin: 0 auto;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+  .model-card {
+    border: 4px solid #fff; border-radius: 24px; padding: 18px 8px 14px;
+    background: rgba(255,255,255,.85); box-shadow: 0 6px 0 rgba(0,0,0,.12);
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .model-card .emoji { font-size: 68px; line-height: 1.1; }
+  .model-card .name { font-size: 21px; font-weight: bold; color: #374151; }
+  #galleryGrid {
+    display: grid; gap: 14px; max-width: 860px; margin: 0 auto;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+  .gal-card {
+    background: #fff; border: 4px solid #fff; border-radius: 20px; overflow: hidden;
+    box-shadow: 0 6px 0 rgba(0,0,0,.12); display: flex; flex-direction: column;
+  }
+  .gal-card img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; cursor: pointer; }
+  .gal-actions { display: flex; }
+  .gal-actions button {
+    flex: 1; border: none; padding: 10px 4px; font-size: 17px; font-weight: bold; background: #f3f4f6;
+  }
+  .gal-actions .open { background: #bbf7d0; }
+  .gal-actions .del  { background: #fecaca; }
+  .empty-msg { text-align: center; font-size: 22px; font-weight: bold; color: #6b7280; margin-top: 40px; line-height: 1.6; }
+
+  /* ---------- Tela de desenho ---------- */
+  #drawHeader {
+    display: flex; align-items: center; gap: 5px;
+    padding: calc(6px + env(safe-area-inset-top)) 8px 6px;
+  }
+  #drawHeader .spacer { flex: 1; }
+  .head-btn {
+    flex: 0 0 auto; width: 46px; height: 46px; font-size: 23px;
+    border: 3px solid #fff; border-radius: 16px; background: #fff;
+    box-shadow: 0 3px 0 rgba(0,0,0,.15);
+    display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .head-btn:disabled { opacity: .35; }
+  #zoomLabel { font-weight: bold; font-size: 15px; min-width: 44px; text-align: center; color: #374151; }
+  @media (max-width: 430px) { #zoomLabel { display: none; } .head-btn { width: 42px; height: 44px; font-size: 21px; } }
+
+  #stepsBar {
+    display: flex; align-items: center; gap: 8px;
+    margin: 0 10px 6px; padding: 7px 10px;
+    background: rgba(255,255,255,.88); border: 3px solid #fff; border-radius: 18px;
+    box-shadow: 0 3px 0 rgba(0,0,0,.1);
+  }
+  #stepText { flex: 1; text-align: center; font-size: clamp(16px, 4.4vw, 21px); font-weight: bold; }
+  .step-btn {
+    flex: 0 0 auto; width: 48px; height: 48px; font-size: 24px;
+    border: 3px solid #fff; border-radius: 50%; background: #bae6fd;
+    box-shadow: 0 3px 0 rgba(0,0,0,.15); display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .step-btn:disabled { opacity: .35; }
+  #guideToggle { background: #fde68a; }
+
+  #stage {
+    flex: 1; min-height: 0; position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    touch-action: none;
+  }
+  #zoomWrap {
+    position: relative; flex: 0 0 auto;
+    border-radius: 18px; overflow: hidden;
+    border: 4px solid #fff;
+    box-shadow: 0 10px 28px rgba(0,0,0,.25);
+    background: #fff;
+    will-change: transform;
+  }
+  #bgLayer, #guideCanvas, #drawCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+  }
+  #guideCanvas { pointer-events: none; }
+  #drawCanvas { touch-action: none; cursor: crosshair; display: block; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 190px; transform: translateX(-50%);
+    background: #1f2937; color: #fff; font-size: 19px; font-weight: bold;
+    padding: 12px 22px; border-radius: 999px; z-index: 60; pointer-events: none;
+    box-shadow: 0 8px 20px rgba(0,0,0,.3); white-space: nowrap;
+    opacity: 0; transition: opacity .25s;
+  }
+  #toast.show { opacity: 1; }
+
+  /* ---------- Barra de ferramentas ---------- */
+  #toolbar {
+    background: rgba(255,255,255,.92);
+    border-top: 3px solid #fff;
+    padding: 7px 8px calc(8px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 16px rgba(0,0,0,.1);
+  }
+  .tool-row, .context-row {
+    display: flex; align-items: center; gap: 7px;
+    overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    padding: 2px;
+  }
+  .tool-row::-webkit-scrollbar, .context-row::-webkit-scrollbar { display: none; }
+  .context-row { min-height: 62px; margin-top: 4px; }
+  .tool-btn {
+    flex: 0 0 auto; min-width: 66px; height: 58px; padding: 3px 6px;
+    border: 3px solid #e5e7eb; border-radius: 18px; background: #f9fafb;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    font-size: 25px; line-height: 1.05;
+  }
+  .tool-btn small { font-size: 12px; font-weight: bold; color: #4b5563; }
+  .tool-btn.selected { border-color: #7c3aed; background: #ede9fe; box-shadow: 0 3px 0 #7c3aed; }
+
+  .size-btn {
+    flex: 0 0 auto; width: 50px; height: 50px; border-radius: 50%;
+    border: 3px solid #e5e7eb; background: #f9fafb;
+    display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .size-btn .dot { background: #374151; border-radius: 50%; display: block; }
+  .size-btn.selected { border-color: #7c3aed; background: #ede9fe; }
+  .divider { flex: 0 0 auto; width: 3px; height: 42px; background: #e5e7eb; border-radius: 3px; }
+
+  #currentColor {
+    flex: 0 0 auto; width: 50px; height: 50px; border-radius: 50%;
+    border: 4px solid #fff; box-shadow: 0 0 0 3px #7c3aed, 0 3px 6px rgba(0,0,0,.25);
+    background: #1f2937;
+  }
+  .color-btn {
+    flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%;
+    border: 3px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.25); padding: 0;
+  }
+  .color-btn.selected { box-shadow: 0 0 0 3px #7c3aed, 0 2px 5px rgba(0,0,0,.25); transform: scale(1.12); }
+  .picker-wrap {
+    flex: 0 0 auto; width: 54px; height: 54px; border-radius: 50%;
+    background: conic-gradient(#ef4444,#f59e0b,#facc15,#22c55e,#06b6d4,#3b82f6,#a855f7,#ec4899,#ef4444);
+    border: 3px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.25);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; cursor: pointer; position: relative; overflow: hidden;
+  }
+  .picker-wrap input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+
+  .stamp-btn {
+    flex: 0 0 auto; width: 56px; height: 56px; font-size: 34px;
+    border: 3px solid #e5e7eb; border-radius: 16px; background: #f9fafb; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .stamp-btn.selected { border-color: #7c3aed; background: #ede9fe; }
+  .bg-btn {
+    flex: 0 0 auto; width: 58px; height: 54px; font-size: 26px;
+    border: 3px solid #fff; border-radius: 16px; padding: 0;
+    box-shadow: 0 2px 5px rgba(0,0,0,.25);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .bg-btn.selected { box-shadow: 0 0 0 3px #7c3aed, 0 2px 5px rgba(0,0,0,.25); }
+  .hint { font-size: 18px; font-weight: bold; color: #4b5563; padding: 0 8px; white-space: nowrap; }
+  .pill-btn {
+    flex: 0 0 auto; border: 3px solid #fff; border-radius: 999px;
+    background: #bae6fd; font-size: 18px; font-weight: bold; padding: 12px 20px;
+    box-shadow: 0 3px 0 rgba(0,0,0,.15);
+  }
+
+  /* ---------- Misturar cores ---------- */
+  #mixModal {
+    position: fixed; inset: 0; z-index: 80;
+    background: rgba(31,41,55,.55);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  .mix-card {
+    background: #fff; border-radius: 28px; padding: 22px;
+    width: min(440px, 94vw); text-align: center;
+    box-shadow: 0 18px 44px rgba(0,0,0,.35);
+  }
+  .mix-card h2 { margin: 0 0 16px; font-size: 28px; color: #7c3aed; }
+  .mix-row { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .mix-row .plus, .mix-row .eq { font-size: 34px; font-weight: bold; }
+  .mix-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: bold; font-size: 16px; }
+  .mix-pick input[type="color"] {
+    width: 84px; height: 84px; border: 4px solid #e5e7eb; border-radius: 50%;
+    padding: 0; background: none; cursor: pointer; overflow: hidden;
+  }
+  .mix-pick input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+  .mix-pick input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
+  #mixPreview {
+    width: 92px; height: 92px; border-radius: 50%;
+    border: 4px solid #fff; box-shadow: 0 0 0 3px #7c3aed, 0 4px 10px rgba(0,0,0,.25);
+    background: #f97316;
+  }
+  #mixRange { width: 100%; height: 44px; accent-color: #7c3aed; margin: 10px 0 2px; }
+  .mix-actions { display: flex; gap: 10px; margin-top: 14px; }
+  .mix-actions button {
+    flex: 1; border: none; border-radius: 18px; padding: 16px 8px;
+    font-size: 20px; font-weight: bold; color: #fff;
+    box-shadow: 0 4px 0 rgba(0,0,0,.18);
+  }
+  #mixUse { background: linear-gradient(135deg, #22c55e, #16a34a); }
+  #mixCancel { background: #9ca3af; }
+</style>
+</head>
+<body>
+
+<!-- ======== TELA INICIAL ======== -->
+<section id="screen-home" class="screen active">
+  <div class="mascot">🎨🐝</div>
+  <h1>Desenho do Muzin</h1>
+  <p class="subtitle">Toca num botão e desenha! ✨</p>
+  <button class="big-btn btn-free" id="btnFree"><span class="ico">✏️</span> Desenhar livre</button>
+  <button class="big-btn btn-learn" id="btnLearn"><span class="ico">📖</span> Aprender a desenhar</button>
+  <button class="big-btn btn-gal" id="btnGallery"><span class="ico">🖼️</span> Meus desenhos</button>
+  <div class="home-foot">Feito com 💛 pelo Muzin</div>
+</section>
+
+<!-- ======== APRENDER ======== -->
+<section id="screen-learn" class="screen">
+  <div class="sub-header">
+    <button class="round-btn" data-go="home" aria-label="Voltar">🏠</button>
+    <h2>📖 Aprender a desenhar</h2>
+  </div>
+  <div class="grid-scroll"><div id="modelGrid"></div></div>
+</section>
+
+<!-- ======== GALERIA ======== -->
+<section id="screen-gallery" class="screen">
+  <div class="sub-header">
+    <button class="round-btn" data-go="home" aria-label="Voltar">🏠</button>
+    <h2>🖼️ Meus desenhos</h2>
+  </div>
+  <div class="grid-scroll">
+    <div id="galleryGrid"></div>
+    <p class="empty-msg" id="galleryEmpty" hidden>Ainda não tem desenho guardado 😢<br>Desenha e toca no 💾 pra guardar!</p>
+  </div>
+</section>
+
+<!-- ======== DESENHAR ======== -->
+<section id="screen-draw" class="screen">
+  <div id="drawHeader">
+    <button class="head-btn" data-go="home" aria-label="Início" title="Início">🏠</button>
+    <div class="spacer"></div>
+    <button class="head-btn" id="btnUndo" aria-label="Desfazer" title="Desfazer">↩️</button>
+    <button class="head-btn" id="btnRedo" aria-label="Refazer" title="Refazer">↪️</button>
+    <button class="head-btn" id="btnZoomOut" aria-label="Diminuir zoom" title="Diminuir">🔍−</button>
+    <span id="zoomLabel">100%</span>
+    <button class="head-btn" id="btnZoomIn" aria-label="Aumentar zoom" title="Aumentar">🔍+</button>
+    <button class="head-btn" id="btnClear" aria-label="Limpar tudo" title="Limpar">🗑️</button>
+    <button class="head-btn" id="btnSave" aria-label="Guardar desenho" title="Guardar">💾</button>
+    <button class="head-btn" id="btnDownload" aria-label="Baixar imagem" title="Baixar PNG">⬇️</button>
+  </div>
+
+  <div id="stepsBar" hidden>
+    <button class="step-btn" id="stepPrev" aria-label="Passo anterior">◀️</button>
+    <div id="stepText">Passo 1</div>
+    <button class="step-btn" id="stepNext" aria-label="Próximo passo">▶️</button>
+    <button class="step-btn" id="guideToggle" aria-label="Mostrar ou esconder o contorno" title="Contorno">👁️</button>
+  </div>
+
+  <main id="stage">
+    <div id="zoomWrap">
+      <div id="bgLayer"></div>
+      <canvas id="guideCanvas" width="1000" height="1000"></canvas>
+      <canvas id="drawCanvas" width="1000" height="1000"></canvas>
+    </div>
+  </main>
+
+  <footer id="toolbar">
+    <div class="tool-row" id="toolRow">
+      <button class="tool-btn selected" data-tool="brush">✏️<small>Desenhar</small></button>
+      <button class="tool-btn" data-tool="eraser">🧽<small>Borracha</small></button>
+      <button class="tool-btn" data-tool="fill">🪣<small>Baldinho</small></button>
+      <button class="tool-btn" data-tool="stamp">⭐<small>Carimbo</small></button>
+      <button class="tool-btn" data-tool="bg">🌈<small>Fundo</small></button>
+      <button class="tool-btn" data-tool="pan">✋<small>Mover</small></button>
+      <button class="tool-btn" id="btnMix">🧪<small>Misturar</small></button>
+    </div>
+
+    <div class="context-row" id="rowPaint">
+      <div id="sizeRow" style="display:flex;gap:7px;align-items:center"></div>
+      <div class="divider"></div>
+      <div id="currentColor" title="Cor de agora"></div>
+      <div id="colorRow" style="display:flex;gap:7px;align-items:center"></div>
+      <label class="picker-wrap" title="Escolher qualquer cor">🎨
+        <input type="color" id="colorPicker" value="#ef4444" aria-label="Escolher qualquer cor">
+      </label>
+    </div>
+
+    <div class="context-row" id="rowStamp" hidden>
+      <div id="stampSizeRow" style="display:flex;gap:7px;align-items:center"></div>
+      <div class="divider"></div>
+      <div id="stampRow" style="display:flex;gap:7px;align-items:center"></div>
+    </div>
+
+    <div class="context-row" id="rowBg" hidden>
+      <span class="hint">Fundo:</span>
+      <div id="bgRow" style="display:flex;gap:7px;align-items:center"></div>
+    </div>
+
+    <div class="context-row" id="rowPan" hidden>
+      <span class="hint">👆 Arraste pra mover • 🤏 pinça pra aproximar</span>
+      <button class="pill-btn" id="btnResetZoom">🎯 Centralizar</button>
+    </div>
+  </footer>
+</section>
+
+<div id="toast"></div>
+
+<!-- ======== MISTURAR CORES ======== -->
+<div id="mixModal" hidden>
+  <div class="mix-card">
+    <h2>🧪 Misturar cores</h2>
+    <div class="mix-row">
+      <label class="mix-pick"><input type="color" id="mixColor1" value="#ef4444">Cor 1</label>
+      <span class="plus">+</span>
+      <label class="mix-pick"><input type="color" id="mixColor2" value="#facc15">Cor 2</label>
+      <span class="eq">=</span>
+      <div id="mixPreview"></div>
+    </div>
+    <input type="range" id="mixRange" min="0" max="100" value="50" aria-label="Quanto de cada cor">
+    <div class="mix-actions">
+      <button id="mixCancel">❌ Voltar</button>
+      <button id="mixUse">✅ Usar esta cor</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const SIZE = 1000;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const drawCanvas = $('drawCanvas');
+const ctx = drawCanvas.getContext('2d', { willReadFrequently: true });
+const guideCanvas = $('guideCanvas');
+const gctx = guideCanvas.getContext('2d');
+const stage = $('stage');
+const zoomWrap = $('zoomWrap');
+const bgLayer = $('bgLayer');
+
+/* ================= Estado ================= */
+const BACKGROUNDS = [
+  { name: 'Branco',    emoji: '🤍', css: '#ffffff', colors: ['#ffffff'] },
+  { name: 'Céu',       emoji: '☁️', css: 'linear-gradient(180deg,#7dd3fc,#e0f2fe)', colors: ['#7dd3fc', '#e0f2fe'] },
+  { name: 'Rosa',      emoji: '🌸', css: '#fbcfe8', colors: ['#fbcfe8'] },
+  { name: 'Amarelo',   emoji: '☀️', css: '#fef08a', colors: ['#fef08a'] },
+  { name: 'Verde',     emoji: '🌿', css: '#bbf7d0', colors: ['#bbf7d0'] },
+  { name: 'Lilás',     emoji: '💜', css: '#ddd6fe', colors: ['#ddd6fe'] },
+  { name: 'Pôr-do-sol',emoji: '🌅', css: 'linear-gradient(180deg,#fda4af,#fdba74,#fde68a)', colors: ['#fda4af', '#fdba74', '#fde68a'] },
+  { name: 'Noite',     emoji: '🌙', css: 'linear-gradient(180deg,#1e3a8a,#312e81)', colors: ['#1e3a8a', '#312e81'] },
+  { name: 'Arco-íris', emoji: '🌈', css: 'linear-gradient(135deg,#fca5a5,#fdba74,#fde68a,#86efac,#93c5fd,#c4b5fd)', colors: ['#fca5a5', '#fdba74', '#fde68a', '#86efac', '#93c5fd', '#c4b5fd'] },
+  { name: 'Preto',     emoji: '🖤', css: '#111827', colors: ['#111827'] }
+];
+const PALETTE = ['#1f2937','#6b7280','#ffffff','#ef4444','#f97316','#f59e0b','#facc15','#84cc16',
+  '#22c55e','#14b8a6','#06b6d4','#38bdf8','#3b82f6','#6366f1','#a855f7','#ec4899','#f9a8d4','#92400e','#d6a05a','#fde68a'];
+const STAMPS = ['⭐','❤️','🌸','☀️','🌈','🦋','🐝','🐱','🐶','🐟','🏠','🌙','🍎','🍓','🎈','🚀','🌳','👑'];
+const BRUSH_SIZES = [5, 12, 24, 42];
+const STAMP_SIZES = [70, 120, 190];
+
+const state = {
+  tool: 'brush',
+  color: '#1f2937',
+  brushSize: 12,
+  stamp: '⭐',
+  stampSize: 120,
+  bg: BACKGROUNDS[0],
+  model: null,
+  step: 0,
+  guideOn: true,
+  zoom: 1, panX: 0, panY: 0
+};
+
+/* ================= Toast ================= */
+let toastTimer = null;
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ================= Navegação ================= */
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $('screen-' + name).classList.add('active');
+  if (name === 'draw') requestAnimationFrame(fitStage);
+  if (name === 'gallery') renderGallery();
+}
+document.querySelectorAll('[data-go]').forEach(b =>
+  b.addEventListener('click', () => showScreen(b.dataset.go)));
+$('btnLearn').addEventListener('click', () => showScreen('learn'));
+$('btnGallery').addEventListener('click', () => showScreen('gallery'));
+$('btnFree').addEventListener('click', () => {
+  state.model = null;
+  $('stepsBar').hidden = true;
+  drawGuide();
+  setTool('brush');
+  showScreen('draw');
+});
+
+/* ================= Tamanho / Zoom ================= */
+function fitStage() {
+  const base = Math.max(200, Math.min(stage.clientWidth, stage.clientHeight) - 14);
+  zoomWrap.style.width = base + 'px';
+  zoomWrap.style.height = base + 'px';
+  clampPan();
+  applyTransform();
+}
+function clampPan() {
+  const base = zoomWrap.offsetWidth || 300;
+  const max = base * (state.zoom - 1) / 2 + 60;
+  state.panX = clamp(state.panX, -max, max);
+  state.panY = clamp(state.panY, -max, max);
+  if (state.zoom <= 1) { state.panX = 0; state.panY = 0; }
+}
+function applyTransform() {
+  zoomWrap.style.transform =
+    'translate(' + state.panX + 'px,' + state.panY + 'px) scale(' + state.zoom + ')';
+  $('zoomLabel').textContent = Math.round(state.zoom * 100) + '%';
+}
+function zoomBy(factor) {
+  state.zoom = clamp(state.zoom * factor, 1, 4);
+  clampPan();
+  applyTransform();
+}
+$('btnZoomIn').addEventListener('click', () => zoomBy(1.3));
+$('btnZoomOut').addEventListener('click', () => zoomBy(1 / 1.3));
+$('btnResetZoom').addEventListener('click', () => {
+  state.zoom = 1; state.panX = 0; state.panY = 0; applyTransform();
+});
+window.addEventListener('resize', () => {
+  if ($('screen-draw').classList.contains('active')) fitStage();
+});
+stage.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12);
+}, { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+/* ================= Desfazer / Refazer ================= */
+const undoStack = [], redoStack = [];
+function snapshot() {
+  const c = document.createElement('canvas');
+  c.width = SIZE; c.height = SIZE;
+  c.getContext('2d').drawImage(drawCanvas, 0, 0);
+  return { canvas: c, bg: state.bg };
+}
+function restore(snap) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, SIZE, SIZE);
+  ctx.drawImage(snap.canvas, 0, 0);
+  ctx.restore();
+  setBackground(snap.bg, false);
+}
+function pushUndo() {
+  undoStack.push(snapshot());
+  if (undoStack.length > 30) undoStack.shift();
+  redoStack.length = 0;
+  updateUndoButtons();
+}
+function updateUndoButtons() {
+  $('btnUndo').disabled = undoStack.length === 0;
+  $('btnRedo').disabled = redoStack.length === 0;
+}
+$('btnUndo').addEventListener('click', () => {
+  if (!undoStack.length) return;
+  redoStack.push(snapshot());
+  restore(undoStack.pop());
+  updateUndoButtons();
+});
+$('btnRedo').addEventListener('click', () => {
+  if (!redoStack.length) return;
+  undoStack.push(snapshot());
+  restore(redoStack.pop());
+  updateUndoButtons();
+});
+
+/* ================= Ferramentas / cores / tamanhos ================= */
+function setTool(tool) {
+  state.tool = tool;
+  document.querySelectorAll('#toolRow .tool-btn[data-tool]').forEach(b =>
+    b.classList.toggle('selected', b.dataset.tool === tool));
+  $('rowPaint').hidden = !(tool === 'brush' || tool === 'eraser' || tool === 'fill');
+  $('rowStamp').hidden = tool !== 'stamp';
+  $('rowBg').hidden = tool !== 'bg';
+  $('rowPan').hidden = tool !== 'pan';
+  drawCanvas.style.cursor = tool === 'pan' ? 'grab' : (tool === 'fill' ? 'pointer' : 'crosshair');
+}
+document.querySelectorAll('#toolRow .tool-btn[data-tool]').forEach(b =>
+  b.addEventListener('click', () => setTool(b.dataset.tool)));
+
+function setColor(hex) {
+  state.color = hex;
+  $('currentColor').style.background = hex;
+  $('colorPicker').value = hex;
+  document.querySelectorAll('.color-btn').forEach(b =>
+    b.classList.toggle('selected', b.dataset.color.toLowerCase() === hex.toLowerCase()));
+}
+PALETTE.forEach(hex => {
+  const b = document.createElement('button');
+  b.className = 'color-btn';
+  b.dataset.color = hex;
+  b.style.background = hex;
+  b.setAttribute('aria-label', 'Cor ' + hex);
+  b.addEventListener('click', () => setColor(hex));
+  $('colorRow').appendChild(b);
+});
+$('colorPicker').addEventListener('input', e => setColor(e.target.value));
+
+BRUSH_SIZES.forEach((size, i) => {
+  const b = document.createElement('button');
+  b.className = 'size-btn' + (size === state.brushSize ? ' selected' : '');
+  b.setAttribute('aria-label', 'Tamanho ' + (i + 1));
+  const dot = document.createElement('span');
+  dot.className = 'dot';
+  const d = [8, 14, 22, 32][i];
+  dot.style.width = d + 'px'; dot.style.height = d + 'px';
+  b.appendChild(dot);
+  b.addEventListener('click', () => {
+    state.brushSize = size;
+    document.querySelectorAll('#sizeRow .size-btn').forEach(x => x.classList.remove('selected'));
+    b.classList.add('selected');
+  });
+  $('sizeRow').appendChild(b);
+});
+
+STAMPS.forEach(emoji => {
+  const b = document.createElement('button');
+  b.className = 'stamp-btn' + (emoji === state.stamp ? ' selected' : '');
+  b.textContent = emoji;
+  b.setAttribute('aria-label', 'Carimbo ' + emoji);
+  b.addEventListener('click', () => {
+    state.stamp = emoji;
+    document.querySelectorAll('.stamp-btn').forEach(x => x.classList.remove('selected'));
+    b.classList.add('selected');
+  });
+  $('stampRow').appendChild(b);
+});
+STAMP_SIZES.forEach((size, i) => {
+  const b = document.createElement('button');
+  b.className = 'size-btn' + (size === state.stampSize ? ' selected' : '');
+  b.textContent = '⭐';
+  b.style.fontSize = [17, 25, 34][i] + 'px';
+  b.setAttribute('aria-label', 'Carimbo tamanho ' + (i + 1));
+  b.addEventListener('click', () => {
+    state.stampSize = size;
+    document.querySelectorAll('#stampSizeRow .size-btn').forEach(x => x.classList.remove('selected'));
+    b.classList.add('selected');
+  });
+  $('stampSizeRow').appendChild(b);
+});
+
+function setBackground(bg, push) {
+  if (push) pushUndo();
+  state.bg = bg;
+  bgLayer.style.background = bg.css;
+  document.querySelectorAll('.bg-btn').forEach(b =>
+    b.classList.toggle('selected', b.dataset.name === bg.name));
+}
+BACKGROUNDS.forEach(bg => {
+  const b = document.createElement('button');
+  b.className = 'bg-btn';
+  b.dataset.name = bg.name;
+  b.style.background = bg.css;
+  b.textContent = bg.emoji;
+  b.title = bg.name;
+  b.setAttribute('aria-label', 'Fundo ' + bg.name);
+  b.addEventListener('click', () => { setBackground(bg, true); toast('Fundo ' + bg.name + ' ' + bg.emoji); });
+  $('bgRow').appendChild(b);
+});
+
+/* ================= Desenhar ================= */
+function toCanvas(e) {
+  const r = drawCanvas.getBoundingClientRect();
+  return {
+    x: (e.clientX - r.left) / r.width * SIZE,
+    y: (e.clientY - r.top) / r.height * SIZE
+  };
+}
+function drawSegment(a, b) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (state.tool === 'eraser') {
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.strokeStyle = 'rgba(0,0,0,1)';
+    ctx.lineWidth = state.brushSize * 1.8;
+  } else {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = state.color;
+    ctx.lineWidth = state.brushSize;
+  }
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x + 0.01, b.y + 0.01);
+  ctx.stroke();
+  ctx.restore();
+}
+function drawStamp(p) {
+  ctx.save();
+  ctx.font = state.stampSize + 'px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(state.stamp, p.x, p.y);
+  ctx.restore();
+}
+
+/* ---------- Baldinho (flood fill de verdade) ---------- */
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function floodFill(startX, startY) {
+  const x0 = clamp(Math.floor(startX), 0, SIZE - 1);
+  const y0 = clamp(Math.floor(startY), 0, SIZE - 1);
+  const img = ctx.getImageData(0, 0, SIZE, SIZE);
+  const data = img.data;
+  const i0 = (y0 * SIZE + x0) * 4;
+  const tr = data[i0], tg = data[i0 + 1], tb = data[i0 + 2], ta = data[i0 + 3];
+  const fill = hexToRgb(state.color);
+  if (Math.abs(tr - fill[0]) < 8 && Math.abs(tg - fill[1]) < 8 &&
+      Math.abs(tb - fill[2]) < 8 && ta > 247) return;
+  const TOL = 52;
+  const match = i =>
+    Math.abs(data[i] - tr) <= TOL && Math.abs(data[i + 1] - tg) <= TOL &&
+    Math.abs(data[i + 2] - tb) <= TOL && Math.abs(data[i + 3] - ta) <= TOL;
+  const visited = new Uint8Array(SIZE * SIZE);
+  const stack = [x0, y0];
+  while (stack.length) {
+    const y = stack.pop(), x = stack.pop();
+    const row = y * SIZE;
+    if (visited[row + x] || !match((row + x) * 4)) continue;
+    let lx = x;
+    while (lx >= 0 && !visited[row + lx] && match((row + lx) * 4)) lx--;
+    lx++;
+    let rx = x;
+    while (rx < SIZE && !visited[row + rx] && match((row + rx) * 4)) rx++;
+    rx--;
+    if (lx > rx) continue;
+    let spanUp = false, spanDown = false;
+    for (let cx = lx; cx <= rx; cx++) {
+      visited[row + cx] = 1;
+      const i = (row + cx) * 4;
+      data[i] = fill[0]; data[i + 1] = fill[1]; data[i + 2] = fill[2]; data[i + 3] = 255;
+      if (y > 0) {
+        const above = row - SIZE + cx;
+        if (!visited[above] && match(above * 4)) {
+          if (!spanUp) { stack.push(cx, y - 1); spanUp = true; }
+        } else spanUp = false;
+      }
+      if (y < SIZE - 1) {
+        const below = row + SIZE + cx;
+        if (!visited[below] && match(below * 4)) {
+          if (!spanDown) { stack.push(cx, y + 1); spanDown = true; }
+        } else spanDown = false;
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+/* ---------- Ponteiro: desenhar, pinça (zoom) e mover ---------- */
+const pointers = new Map();
+let drawing = false, lastPoint = null;
+let panning = null, pinch = null;
+
+drawCanvas.addEventListener('contextmenu', e => e.preventDefault());
+drawCanvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  drawCanvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) {
+    drawing = false; panning = null;
+    const pts = [...pointers.values()];
+    pinch = {
+      dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
+      zoom: state.zoom,
+      midX: (pts[0].x + pts[1].x) / 2, midY: (pts[0].y + pts[1].y) / 2,
+      panX: state.panX, panY: state.panY
+    };
+    return;
+  }
+  if (pointers.size > 2) return;
+  const p = toCanvas(e);
+  if (state.tool === 'pan') {
+    panning = { startX: e.clientX, startY: e.clientY, panX: state.panX, panY: state.panY };
+  } else if (state.tool === 'fill') {
+    pushUndo();
+    floodFill(p.x, p.y);
+  } else if (state.tool === 'stamp') {
+    pushUndo();
+    drawStamp(p);
+  } else {
+    pushUndo();
+    drawing = true;
+    lastPoint = p;
+    drawSegment(p, p);
+  }
+});
+drawCanvas.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pointers.size >= 2) {
+    const pts = [...pointers.values()];
+    const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+    const midX = (pts[0].x + pts[1].x) / 2, midY = (pts[0].y + pts[1].y) / 2;
+    state.zoom = clamp(pinch.zoom * dist / pinch.dist, 1, 4);
+    state.panX = pinch.panX + (midX - pinch.midX);
+    state.panY = pinch.panY + (midY - pinch.midY);
+    clampPan();
+    applyTransform();
+    return;
+  }
+  if (panning) {
+    state.panX = panning.panX + (e.clientX - panning.startX);
+    state.panY = panning.panY + (e.clientY - panning.startY);
+    clampPan();
+    applyTransform();
+    return;
+  }
+  if (drawing) {
+    const p = toCanvas(e);
+    drawSegment(lastPoint, p);
+    lastPoint = p;
+  }
+});
+function endPointer(e) {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinch = null;
+  if (pointers.size === 0) { drawing = false; panning = null; }
+}
+drawCanvas.addEventListener('pointerup', endPointer);
+drawCanvas.addEventListener('pointercancel', endPointer);
+
+$('btnClear').addEventListener('click', () => {
+  if (!confirm('Apagar o desenho todo? 🗑️\n(Dá pra voltar com o ↩️)')) return;
+  pushUndo();
+  ctx.clearRect(0, 0, SIZE, SIZE);
+  toast('Folha limpinha! ✨');
+});
+
+/* ================= Aprender a desenhar ================= */
+/* Ajudantes do contorno-guia (coordenadas de 0 a 1000) */
+function gCircle(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke(); }
+function gEllipse(c, x, y, rx, ry, rot) {
+  c.beginPath(); c.ellipse(x, y, rx, ry, rot || 0, 0, Math.PI * 2); c.stroke();
+}
+function gLine(c, x1, y1, x2, y2) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+function gCurve(c, x1, y1, cx, cy, x2, y2) {
+  c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(cx, cy, x2, y2); c.stroke();
+}
+function gPoly(c, pts) {
+  c.beginPath();
+  c.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+  c.closePath(); c.stroke();
+}
+function gDot(c, x, y, r) {
+  c.save(); c.fillStyle = c.strokeStyle;
+  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.restore();
+}
+function gSmile(c, x, y, r) {
+  c.beginPath(); c.arc(x, y, r, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
+}
+function gStar(c, cx, cy, outer, inner) {
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = -Math.PI / 2 + i * Math.PI / 5;
+    pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+  }
+  gPoly(c, pts);
+}
+
+const MODELS = [
+  {
+    id: 'abelha', emoji: '🐝', name: 'Abelhinha',
+    steps: [
+      '1️⃣ Faz o corpinho oval 🥚',
+      '2️⃣ Asinhas dos lados 🪽',
+      '3️⃣ Cabecinha redonda 😊',
+      '4️⃣ Listras, antenas e carinha ✨'
+    ],
+    parts: [
+      c => { gEllipse(c, 500, 620, 210, 240); },
+      c => {
+        gEllipse(c, 268, 470, 130, 78, -0.6);
+        gEllipse(c, 732, 470, 130, 78, 0.6);
+      },
+      c => { gCircle(c, 500, 330, 155); },
+      c => {
+        gCurve(c, 330, 560, 500, 640, 670, 560);
+        gCurve(c, 315, 680, 500, 760, 685, 680);
+        gCurve(c, 360, 790, 500, 855, 640, 790);
+        gCurve(c, 440, 195, 400, 110, 340, 105); gDot(c, 335, 105, 22);
+        gCurve(c, 560, 195, 600, 110, 660, 105); gDot(c, 665, 105, 22);
+        gDot(c, 445, 320, 17); gDot(c, 555, 320, 17);
+        gSmile(c, 500, 345, 55);
+        gCircle(c, 395, 385, 30); gCircle(c, 605, 385, 30);
+      }
+    ]
+  },
+  {
+    id: 'borboleta', emoji: '🦋', name: 'Borboleta',
+    steps: [
+      '1️⃣ Corpão comprido no meio 🐛',
+      '2️⃣ Asas grandes dos lados 🪽',
+      '3️⃣ Cabecinha e antenas 📡',
+      '4️⃣ Bolinhas nas asas e carinha ✨'
+    ],
+    parts: [
+      c => { gEllipse(c, 500, 580, 68, 240); },
+      c => {
+        gEllipse(c, 295, 420, 200, 135, -0.45);
+        gEllipse(c, 705, 420, 200, 135, 0.45);
+        gEllipse(c, 330, 700, 165, 120, 0.45);
+        gEllipse(c, 670, 700, 165, 120, -0.45);
+      },
+      c => {
+        gCircle(c, 500, 300, 92);
+        gCurve(c, 465, 225, 400, 130, 320, 120); gDot(c, 312, 120, 20);
+        gCurve(c, 535, 225, 600, 130, 680, 120); gDot(c, 688, 120, 20);
+      },
+      c => {
+        gCircle(c, 280, 400, 48); gCircle(c, 720, 400, 48);
+        gCircle(c, 350, 700, 36); gCircle(c, 650, 700, 36);
+        gDot(c, 468, 295, 13); gDot(c, 532, 295, 13);
+        gSmile(c, 500, 312, 34);
+      }
+    ]
+  },
+  {
+    id: 'gato', emoji: '🐱', name: 'Gatinho',
+    steps: [
+      '1️⃣ Cabeça bem redonda ⭕',
+      '2️⃣ Duas orelhinhas de triângulo 🔺',
+      '3️⃣ Olhos, narizinho e boca 😺',
+      '4️⃣ Bigodes e lacinho 🎀'
+    ],
+    parts: [
+      c => { gCircle(c, 500, 540, 265); },
+      c => {
+        gPoly(c, [[295, 390], [330, 175], [490, 320]]);
+        gPoly(c, [[705, 390], [670, 175], [510, 320]]);
+        gPoly(c, [[345, 345], [362, 245], [440, 320]]);
+        gPoly(c, [[655, 345], [638, 245], [560, 320]]);
+      },
+      c => {
+        gDot(c, 410, 510, 20); gDot(c, 590, 510, 20);
+        gPoly(c, [[468, 585], [532, 585], [500, 625]]);
+        gCurve(c, 500, 625, 465, 665, 425, 645);
+        gCurve(c, 500, 625, 535, 665, 575, 645);
+      },
+      c => {
+        gLine(c, 330, 590, 175, 560); gLine(c, 335, 640, 185, 650);
+        gLine(c, 670, 590, 825, 560); gLine(c, 665, 640, 815, 650);
+        gEllipse(c, 655, 300, 62, 40, -0.5);
+        gEllipse(c, 765, 255, 62, 40, 0.5);
+        gCircle(c, 710, 278, 26);
+      }
+    ]
+  },
+  {
+    id: 'casa', emoji: '🏠', name: 'Casinha',
+    steps: [
+      '1️⃣ A parede é um quadradão 🟦',
+      '2️⃣ Telhado de triângulo 🔺',
+      '3️⃣ Porta e janelinhas 🚪',
+      '4️⃣ Sol, nuvem e florzinhas 🌻'
+    ],
+    parts: [
+      c => { gPoly(c, [[300, 470], [700, 470], [700, 840], [300, 840]]); },
+      c => {
+        gPoly(c, [[235, 480], [500, 225], [765, 480]]);
+        gPoly(c, [[615, 330], [615, 215], [695, 215], [695, 395]]);
+      },
+      c => {
+        gPoly(c, [[448, 840], [448, 635], [552, 635], [552, 840]]);
+        gDot(c, 528, 745, 11);
+        gPoly(c, [[345, 545], [425, 545], [425, 625], [345, 625]]);
+        gLine(c, 385, 545, 385, 625); gLine(c, 345, 585, 425, 585);
+        gPoly(c, [[575, 545], [655, 545], [655, 625], [575, 625]]);
+        gLine(c, 615, 545, 615, 625); gLine(c, 575, 585, 655, 585);
+      },
+      c => {
+        gCircle(c, 150, 150, 62);
+        for (let i = 0; i < 8; i++) {
+          const a = i * Math.PI / 4;
+          gLine(c, 150 + 78 * Math.cos(a), 150 + 78 * Math.sin(a),
+                   150 + 112 * Math.cos(a), 150 + 112 * Math.sin(a));
+        }
+        gCurve(c, 720, 165, 720, 95, 795, 100);
+        gCurve(c, 795, 100, 850, 60, 895, 115);
+        gCurve(c, 895, 115, 940, 150, 905, 180);
+        gLine(c, 720, 180, 905, 180);
+        gLine(c, 120, 840, 880, 840);
+        gCircle(c, 185, 770, 26); gLine(c, 185, 796, 185, 840);
+        gCircle(c, 820, 770, 26); gLine(c, 820, 796, 820, 840);
+      }
+    ]
+  },
+  {
+    id: 'peixe', emoji: '🐟', name: 'Peixinho',
+    steps: [
+      '1️⃣ Corpo oval deitado 🥚',
+      '2️⃣ Rabo de triângulo 🔺',
+      '3️⃣ Olho, boca e barbatana 👁️',
+      '4️⃣ Bolhinhas e algas 🫧'
+    ],
+    parts: [
+      c => { gEllipse(c, 450, 530, 285, 185); },
+      c => { gPoly(c, [[690, 530], [895, 355], [895, 705]]); },
+      c => {
+        gCircle(c, 310, 480, 34); gDot(c, 310, 480, 15);
+        gCurve(c, 190, 575, 235, 600, 275, 580);
+        gCurve(c, 400, 375, 350, 530, 400, 685);
+        gEllipse(c, 520, 590, 85, 48, 0.6);
+        gCurve(c, 555, 400, 520, 530, 555, 660);
+      },
+      c => {
+        gCircle(c, 215, 330, 34); gCircle(c, 290, 255, 46); gCircle(c, 195, 185, 26);
+        gCurve(c, 150, 920, 110, 830, 160, 760);
+        gCurve(c, 240, 920, 200, 840, 250, 775);
+        gCurve(c, 800, 920, 760, 830, 810, 760);
+        gCurve(c, 880, 920, 845, 845, 890, 785);
+      }
+    ]
+  },
+  {
+    id: 'estrela', emoji: '⭐', name: 'Estrelinha',
+    steps: [
+      '1️⃣ Estrela de 5 pontas ⭐',
+      '2️⃣ Olhinhos e sorrisão 😄',
+      '3️⃣ Bochechas redondinhas 🍎',
+      '4️⃣ Brilhinhos em volta ✨'
+    ],
+    parts: [
+      c => { gStar(c, 500, 520, 320, 142); },
+      c => {
+        gDot(c, 445, 500, 19); gDot(c, 555, 500, 19);
+        gSmile(c, 500, 525, 58);
+      },
+      c => { gCircle(c, 385, 575, 34); gCircle(c, 615, 575, 34); },
+      c => {
+        gStar(c, 165, 230, 58, 26);
+        gStar(c, 845, 215, 48, 22);
+        gStar(c, 865, 760, 55, 25);
+        gStar(c, 150, 785, 44, 20);
+        gDot(c, 500, 115, 13); gDot(c, 255, 480, 11); gDot(c, 750, 470, 11);
+      }
+    ]
+  }
+];
+
+function drawGuide() {
+  gctx.clearRect(0, 0, SIZE, SIZE);
+  if (!state.model || !state.guideOn) return;
+  gctx.save();
+  gctx.lineCap = 'round';
+  gctx.lineJoin = 'round';
+  gctx.setLineDash([20, 15]);
+  for (let i = 0; i <= state.step && i < state.model.parts.length; i++) {
+    const atual = i === state.step;
+    gctx.strokeStyle = atual ? 'rgba(37,99,235,0.8)' : 'rgba(100,150,255,0.38)';
+    gctx.lineWidth = atual ? 10 : 8;
+    state.model.parts[i](gctx);
+  }
+  gctx.restore();
+}
+function updateSteps() {
+  const m = state.model;
+  if (!m) return;
+  $('stepText').textContent =
+    'Passo ' + (state.step + 1) + '/' + m.steps.length + ': ' + m.steps[state.step];
+  $('stepPrev').disabled = state.step === 0;
+  $('stepNext').disabled = state.step === m.steps.length - 1;
+  $('guideToggle').textContent = state.guideOn ? '👁️' : '🙈';
+  drawGuide();
+}
+$('stepPrev').addEventListener('click', () => {
+  if (state.step > 0) { state.step--; updateSteps(); }
+});
+$('stepNext').addEventListener('click', () => {
+  if (state.model && state.step < state.model.steps.length - 1) {
+    state.step++; updateSteps();
+    if (state.step === state.model.steps.length - 1) toast('Último passo! 🎉');
+  }
+});
+$('guideToggle').addEventListener('click', () => {
+  state.guideOn = !state.guideOn;
+  updateSteps();
+  toast(state.guideOn ? 'Contorno aparecendo 👁️' : 'Contorno escondido 🙈');
+});
+
+MODELS.forEach(model => {
+  const b = document.createElement('button');
+  b.className = 'model-card';
+  const em = document.createElement('span'); em.className = 'emoji'; em.textContent = model.emoji;
+  const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = model.name;
+  b.appendChild(em); b.appendChild(nm);
+  b.addEventListener('click', () => {
+    pushUndo();
+    ctx.clearRect(0, 0, SIZE, SIZE);
+    setBackground(BACKGROUNDS[0], false);
+    state.model = model;
+    state.step = 0;
+    state.guideOn = true;
+    state.zoom = 1; state.panX = 0; state.panY = 0;
+    $('stepsBar').hidden = false;
+    setTool('brush');
+    updateSteps();
+    showScreen('draw');
+    toast('Passa o dedo no contorno! 👆');
+  });
+  $('modelGrid').appendChild(b);
+});
+
+/* ================= Misturar cores ================= */
+function rgbToHex(r, g, b) {
+  return '#' + [r, g, b].map(v =>
+    clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+}
+function mixedColor() {
+  const c1 = hexToRgb($('mixColor1').value);
+  const c2 = hexToRgb($('mixColor2').value);
+  const t = Number($('mixRange').value) / 100;
+  return rgbToHex(
+    c1[0] * (1 - t) + c2[0] * t,
+    c1[1] * (1 - t) + c2[1] * t,
+    c1[2] * (1 - t) + c2[2] * t
+  );
+}
+function updateMix() { $('mixPreview').style.background = mixedColor(); }
+['mixColor1', 'mixColor2', 'mixRange'].forEach(id =>
+  $(id).addEventListener('input', updateMix));
+$('btnMix').addEventListener('click', () => { updateMix(); $('mixModal').hidden = false; });
+$('mixCancel').addEventListener('click', () => { $('mixModal').hidden = true; });
+$('mixModal').addEventListener('click', e => {
+  if (e.target === $('mixModal')) $('mixModal').hidden = true;
+});
+$('mixUse').addEventListener('click', () => {
+  setColor(mixedColor());
+  setTool('brush');
+  $('mixModal').hidden = true;
+  toast('Cor nova prontinha! 🧪✨');
+});
+
+/* ================= Guardar / galeria / baixar ================= */
+const LS_KEY = 'desenhoDoMuzin_v1';
+function compositeCanvas() {
+  const c = document.createElement('canvas');
+  c.width = SIZE; c.height = SIZE;
+  const x = c.getContext('2d');
+  const colors = state.bg.colors;
+  if (colors.length === 1) {
+    x.fillStyle = colors[0];
+  } else {
+    const grad = x.createLinearGradient(0, 0, 0, SIZE);
+    colors.forEach((col, i) => grad.addColorStop(i / (colors.length - 1), col));
+    x.fillStyle = grad;
+  }
+  x.fillRect(0, 0, SIZE, SIZE);
+  x.drawImage(drawCanvas, 0, 0);
+  return c;
+}
+function loadGallery() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+$('btnSave').addEventListener('click', () => {
+  const img = compositeCanvas().toDataURL('image/jpeg', 0.88);
+  const gal = loadGallery();
+  gal.unshift({ id: Date.now(), img: img });
+  while (gal.length > 30) gal.pop();
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(gal));
+    toast('Desenho guardado! 💾✨');
+  } catch (e) {
+    toast('Ops! A galeria tá cheia 😢 Apaga um desenho velho');
+  }
+});
+$('btnDownload').addEventListener('click', () => {
+  compositeCanvas().toBlob(blob => {
+    if (!blob) { toast('Ops! Não deu pra baixar 😢'); return; }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'meu-desenho.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast('Baixando seu desenho! ⬇️🎨');
+  }, 'image/png');
+});
+function renderGallery() {
+  const gal = loadGallery();
+  const grid = $('galleryGrid');
+  grid.innerHTML = '';
+  $('galleryEmpty').hidden = gal.length > 0;
+  gal.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'gal-card';
+    const img = document.createElement('img');
+    img.src = item.img;
+    img.alt = 'Meu desenho';
+    const actions = document.createElement('div');
+    actions.className = 'gal-actions';
+    const openBtn = document.createElement('button');
+    openBtn.className = 'open'; openBtn.textContent = '▶️ Abrir';
+    const delBtn = document.createElement('button');
+    delBtn.className = 'del'; delBtn.textContent = '🗑️ Apagar';
+    const open = () => {
+      const image = new Image();
+      image.onload = () => {
+        pushUndo();
+        ctx.clearRect(0, 0, SIZE, SIZE);
+        ctx.drawImage(image, 0, 0, SIZE, SIZE);
+        setBackground(BACKGROUNDS[0], false);
+        state.model = null;
+        $('stepsBar').hidden = true;
+        drawGuide();
+        setTool('brush');
+        showScreen('draw');
+        toast('Desenho aberto! 🎨');
+      };
+      image.src = item.img;
+    };
+    img.addEventListener('click', open);
+    openBtn.addEventListener('click', open);
+    delBtn.addEventListener('click', () => {
+      if (!confirm('Apagar esse desenho? 🗑️')) return;
+      const rest = loadGallery().filter(g => g.id !== item.id);
+      try { localStorage.setItem(LS_KEY, JSON.stringify(rest)); } catch (e) { /* ignora */ }
+      renderGallery();
+      toast('Desenho apagado 🗑️');
+    });
+    actions.appendChild(openBtn);
+    actions.appendChild(delBtn);
+    card.appendChild(img);
+    card.appendChild(actions);
+    grid.appendChild(card);
+  });
+}
+
+/* ================= Início ================= */
+setBackground(BACKGROUNDS[0], false);
+setColor('#1f2937');
+setTool('brush');
+updateUndoButtons();
+applyTransform();
+</script>
+</body>
+</html>

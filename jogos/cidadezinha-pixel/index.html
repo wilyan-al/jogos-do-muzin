@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cidadezinha Pixel</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#87ceeb;
+    font-family:"Courier New", ui-monospace, monospace; touch-action:none;
+    user-select:none; -webkit-user-select:none; }
+  #cena { position:fixed; inset:0; }
+  #cena canvas { display:block; image-rendering:pixelated; }
+
+  /* ===== HUD retrô ===== */
+  #hud { position:fixed; top:0; left:0; right:0; z-index:10; display:flex;
+    gap:6px; padding:6px; justify-content:center; flex-wrap:wrap; pointer-events:none; }
+  .caixinha { background:#2b1d4f; color:#fff; border:3px solid #fff;
+    box-shadow:0 0 0 3px #2b1d4f, 4px 4px 0 rgba(0,0,0,.35);
+    padding:5px 10px; font-weight:bold; font-size:15px; letter-spacing:.5px;
+    image-rendering:pixelated; white-space:nowrap; }
+  #moedas { color:#ffd23f; }
+  #relogio { color:#aee7ff; }
+  #btnAjuda { pointer-events:auto; cursor:pointer; background:#ff5d8f; color:#fff;
+    border:3px solid #fff; box-shadow:0 0 0 3px #2b1d4f; width:38px; height:34px;
+    font-family:inherit; font-weight:bold; font-size:17px; }
+
+  #toast { position:fixed; top:64px; left:50%; transform:translateX(-50%);
+    z-index:11; background:#fff8d6; color:#2b1d4f; border:3px solid #2b1d4f;
+    box-shadow:4px 4px 0 rgba(0,0,0,.35); padding:8px 16px; font-weight:bold;
+    font-size:16px; text-align:center; max-width:92vw; opacity:0;
+    transition:opacity .25s; pointer-events:none; }
+  #toast.mostrar { opacity:1; }
+
+  /* ===== Controles touch ===== */
+  #joystick { position:fixed; left:18px; bottom:22px; z-index:10; width:128px; height:128px;
+    border-radius:50%; background:rgba(43,29,79,.35); border:3px solid rgba(255,255,255,.75);
+    touch-action:none; }
+  #knob { position:absolute; left:50%; top:50%; width:56px; height:56px; border-radius:50%;
+    background:#ff5d8f; border:3px solid #fff; box-shadow:0 4px 0 rgba(0,0,0,.35);
+    transform:translate(-50%,-50%); pointer-events:none; }
+  #joystick .setinha { position:absolute; color:rgba(255,255,255,.85); font-size:15px;
+    font-weight:bold; pointer-events:none; }
+
+  #botoes { position:fixed; right:14px; bottom:18px; z-index:10; display:flex;
+    flex-direction:column; align-items:flex-end; gap:10px; }
+  .linhaBotoes { display:flex; gap:10px; align-items:flex-end; }
+  .botao { font-family:inherit; font-weight:bold; color:#fff; cursor:pointer;
+    border:3px solid #fff; box-shadow:0 0 0 3px #2b1d4f, 0 5px 0 rgba(0,0,0,.4);
+    padding:12px 16px; font-size:16px; touch-action:none; }
+  .botao:active { transform:translateY(3px); box-shadow:0 0 0 3px #2b1d4f, 0 2px 0 rgba(0,0,0,.4); }
+  #btnAcao { background:#37b24d; font-size:19px; padding:16px 20px; min-width:170px; }
+  #btnPular { background:#4dabf7; width:76px; height:76px; border-radius:50%; font-size:15px; padding:0; }
+  #btnSemente { background:#f08c00; font-size:15px; }
+  #btnEntrar { background:#e8590c; font-size:16px; }
+  .escondido { display:none !important; }
+
+  /* controles da carreta */
+  #volante { position:fixed; left:16px; bottom:24px; z-index:10; display:flex; gap:12px; }
+  #volante button { width:84px; height:84px; border-radius:50%; font-size:34px; background:#7048e8; }
+  #pedais { position:fixed; right:16px; bottom:118px; z-index:10; display:flex; gap:12px; }
+  #pedais button { width:84px; height:104px; font-size:15px; }
+  #btnAcelera { background:#37b24d; }
+  #btnRe { background:#e03131; }
+
+  /* ===== Tela inicial ===== */
+  #inicio { position:fixed; inset:0; z-index:20; display:flex; align-items:center;
+    justify-content:center; background:rgba(20,14,50,.55); padding:14px; }
+  #cartao { background:#fff8d6; border:4px solid #2b1d4f; box-shadow:8px 8px 0 rgba(0,0,0,.4);
+    max-width:560px; width:100%; max-height:94vh; overflow-y:auto; padding:20px 22px;
+    text-align:center; color:#2b1d4f; }
+  #cartao h1 { font-size:clamp(26px,6vw,40px); letter-spacing:1px; color:#e8590c;
+    text-shadow:3px 3px 0 #ffd23f; margin-bottom:6px; }
+  #cartao p.sub { font-weight:bold; margin-bottom:12px; }
+  #cartao ul { text-align:left; font-size:15px; line-height:1.55; margin:0 auto 14px;
+    max-width:470px; padding-left:20px; }
+  #btnJogar { font-family:inherit; font-weight:bold; font-size:24px; color:#fff;
+    background:#37b24d; border:3px solid #2b1d4f; box-shadow:0 6px 0 #2b1d4f;
+    padding:14px 44px; cursor:pointer; }
+  #btnJogar:active { transform:translateY(4px); box-shadow:0 2px 0 #2b1d4f; }
+  #btnApagar { display:block; margin:14px auto 0; background:none; border:none;
+    font-family:inherit; font-size:13px; color:#868e96; text-decoration:underline; cursor:pointer; }
+
+  @media (max-width:640px) {
+    .caixinha { font-size:12.5px; padding:4px 7px; border-width:2px; }
+    #toast { top:54px; font-size:14px; }
+    #joystick { width:112px; height:112px; left:12px; bottom:16px; }
+    #btnAcao { min-width:148px; font-size:17px; padding:14px 14px; }
+    #btnPular { width:66px; height:66px; }
+    #volante button { width:72px; height:72px; }
+    #pedais button { width:72px; height:92px; }
+    #pedais { bottom:104px; }
+  }
+</style>
+</head>
+<body>
+<div id="cena"></div>
+
+<div id="hud">
+  <div class="caixinha" id="moedas">🪙 0</div>
+  <div class="caixinha" id="inventario">🌽0 🥕0 🎃0 🥛0</div>
+  <div class="caixinha" id="relogio">☀️ 08:00</div>
+  <button id="btnAjuda" title="Como jogar">?</button>
+</div>
+<div id="toast"></div>
+
+<div id="joystick">
+  <span class="setinha" style="left:50%;top:4px;transform:translateX(-50%)">▲</span>
+  <span class="setinha" style="left:50%;bottom:4px;transform:translateX(-50%)">▼</span>
+  <span class="setinha" style="left:7px;top:50%;transform:translateY(-50%)">◀</span>
+  <span class="setinha" style="right:7px;top:50%;transform:translateY(-50%)">▶</span>
+  <div id="knob"></div>
+</div>
+
+<div id="volante" class="escondido">
+  <button class="botao" id="btnEsq">◀</button>
+  <button class="botao" id="btnDir">▶</button>
+</div>
+<div id="pedais" class="escondido">
+  <button class="botao" id="btnRe">▼<br>RÉ</button>
+  <button class="botao" id="btnAcelera">▲<br>ACELERA</button>
+</div>
+
+<div id="botoes">
+  <button class="botao escondido" id="btnEntrar">🚛 Dirigir carreta</button>
+  <div class="linhaBotoes">
+    <button class="botao" id="btnSemente">🌽 Semente: Milho</button>
+    <button class="botao" id="btnPular">⬆<br>PULAR</button>
+  </div>
+  <button class="botao escondido" id="btnAcao">Ação</button>
+</div>
+
+<div id="inicio">
+  <div id="cartao">
+    <h1>🏡 CIDADEZINHA PIXEL</h1>
+    <p class="sub">Plante, ordenhe as vaquinhas, dirija a carreta e venda tudo na cidade!</p>
+    <ul>
+      <li>🚶 <b>Andar:</b> WASD / setinhas ou o joystick na tela. <b>Pular:</b> espaço ou botão PULAR.</li>
+      <li>🌱 <b>Fazenda:</b> chegue num canteiro e aperte o botão verde pra plantar. Troque a semente (milho, cenoura, abóbora) no botão laranja ou teclas 1, 2, 3. Quando crescer, colha!</li>
+      <li>🐄 <b>Vaquinhas:</b> encoste numa com ❗ na cabeça e ordenhe pra ganhar leite.</li>
+      <li>🚛 <b>Carreta:</b> chegue perto e aperte "Dirigir carreta". WASD/setas ou os botões na tela dirigem; a ré faz bipe!</li>
+      <li>🪙 <b>Vender:</b> leve a colheita e o leite pra <b>LOJA</b> ou pro <b>CAFÉ</b>. Vendendo de carreta, ganha <b>o dobro</b>!</li>
+      <li>⌨️ Tecla <b>E</b> faz a ação do botão verde. As moedas ficam salvas no aparelho.</li>
+    </ul>
+    <button id="btnJogar">▶ JOGAR</button>
+    <button id="btnApagar">apagar progresso salvo</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+'use strict';
+if (typeof THREE === 'undefined') {
+  document.getElementById('btnJogar').textContent = 'Sem internet pra carregar o 3D 😢';
+  return;
+}
+
+/* ================= estado / progresso ================= */
+var SEMENTES = [
+  { id:'milho',   nome:'Milho',   emoji:'🌽', tempo:20, preco:6,  cor:0xffd23f },
+  { id:'cenoura', nome:'Cenoura', emoji:'🥕', tempo:14, preco:5,  cor:0xfd7e14 },
+  { id:'abobora', nome:'Abóbora', emoji:'🎃', tempo:26, preco:10, cor:0xe8590c }
+];
+var PRECO_LEITE = 8;
+var moedas = 0;
+var inventario = { milho:0, cenoura:0, abobora:0, leite:0 };
+var sementeAtual = 0;
+try {
+  var salvo = JSON.parse(localStorage.getItem('cidadezinha-pixel-v1') || 'null');
+  if (salvo) { moedas = salvo.moedas | 0; Object.assign(inventario, salvo.inventario || {}); }
+} catch (e) { /* localStorage indisponível: joga sem salvar */ }
+function salvar() {
+  try { localStorage.setItem('cidadezinha-pixel-v1',
+    JSON.stringify({ moedas: moedas, inventario: inventario })); } catch (e) {}
+}
+
+/* ================= cena base ================= */
+var container = document.getElementById('cena');
+var renderer = new THREE.WebGLRenderer({ antialias:false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.BasicShadowMap; // sombra quadradinha, estilo 16 bits
+container.appendChild(renderer.domElement);
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 55, 125);
+var camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 300);
+
+var luzAmbiente = new THREE.HemisphereLight(0xcfe8ff, 0x6a9a4f, 0.85);
+scene.add(luzAmbiente);
+var sol = new THREE.DirectionalLight(0xfff2cc, 1.0);
+sol.castShadow = true;
+sol.shadow.mapSize.set(1024, 1024);
+sol.shadow.camera.left = -48; sol.shadow.camera.right = 48;
+sol.shadow.camera.top = 48; sol.shadow.camera.bottom = -48;
+sol.shadow.camera.far = 160; sol.shadow.bias = -0.0015;
+scene.add(sol); scene.add(sol.target);
+
+window.addEventListener('resize', function () {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ================= texturas pixeladas procedurais ================= */
+function texturaCanvas(larg, alt, desenhar) {
+  var c = document.createElement('canvas'); c.width = larg; c.height = alt;
+  desenhar(c.getContext('2d'), larg, alt);
+  var t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function salpicar(ctx, cores, n, larg, alt, tam) {
+  for (var i = 0; i < n; i++) {
+    ctx.fillStyle = cores[(Math.random() * cores.length) | 0];
+    ctx.fillRect((Math.random() * larg / tam | 0) * tam,
+                 (Math.random() * alt / tam | 0) * tam, tam, tam);
+  }
+}
+var texGrama = texturaCanvas(128, 128, function (ctx) {
+  ctx.fillStyle = '#57a639'; ctx.fillRect(0, 0, 128, 128);
+  salpicar(ctx, ['#4c9431', '#63b544', '#6fc24e', '#478a2c'], 900, 128, 128, 4);
+});
+texGrama.repeat.set(26, 26);
+var texRua = texturaCanvas(128, 128, function (ctx) {
+  ctx.fillStyle = '#4a4a55'; ctx.fillRect(0, 0, 128, 128);
+  salpicar(ctx, ['#42424c', '#54545f', '#5d5d68'], 500, 128, 128, 4);
+  ctx.fillStyle = '#ffd23f'; ctx.fillRect(60, 6, 8, 44); ctx.fillRect(60, 78, 8, 44);
+});
+var texParede = texturaCanvas(128, 128, function (ctx) {
+  ctx.fillStyle = '#f4f1e8'; ctx.fillRect(0, 0, 128, 128);
+  salpicar(ctx, ['#e9e4d4', '#fbf8ef'], 260, 128, 128, 4);
+  ctx.fillStyle = 'rgba(0,0,0,0.10)';
+  for (var y = 0; y < 128; y += 16) ctx.fillRect(0, y, 128, 2);
+});
+texParede.repeat.set(2, 1.4);
+var texTelhado = texturaCanvas(128, 128, function (ctx) {
+  ctx.fillStyle = '#e8e8e8'; ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  for (var y = 0; y < 128; y += 16) ctx.fillRect(0, y, 128, 4);
+  salpicar(ctx, ['rgba(0,0,0,0.10)'], 160, 128, 128, 4);
+});
+texTelhado.repeat.set(3, 2);
+var texTerra = texturaCanvas(128, 128, function (ctx) {
+  ctx.fillStyle = '#7a4a21'; ctx.fillRect(0, 0, 128, 128);
+  salpicar(ctx, ['#6b3f1a', '#8a5728', '#5e3715'], 500, 128, 128, 4);
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  for (var x = 8; x < 128; x += 24) ctx.fillRect(x, 0, 7, 128);
+});
+var texBau = texturaCanvas(256, 128, function (ctx) {
+  ctx.fillStyle = '#f8f9fa'; ctx.fillRect(0, 0, 256, 128);
+  ctx.fillStyle = '#ff5d8f'; ctx.fillRect(0, 88, 256, 14);
+  ctx.fillStyle = '#4dabf7'; ctx.fillRect(0, 102, 256, 10);
+  ctx.fillStyle = '#2b1d4f'; ctx.font = 'bold 30px "Courier New", monospace';
+  ctx.textAlign = 'center'; ctx.fillText('CIDADEZINHA', 128, 52);
+  ctx.font = 'bold 19px "Courier New", monospace'; ctx.fillStyle = '#e8590c';
+  ctx.fillText('★ PIXEL ★', 128, 78);
+});
+function texPlaca(texto, fundo, letra) {
+  var t = texturaCanvas(256, 80, function (ctx) {
+    ctx.fillStyle = fundo; ctx.fillRect(0, 0, 256, 80);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, 248, 72);
+    ctx.fillStyle = letra; ctx.font = 'bold 44px "Courier New", monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(texto, 128, 43);
+  });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+
+/* ================= ajudantes de construção ================= */
+var cacheMat = {};
+function mat(cor) {
+  if (!cacheMat[cor]) cacheMat[cor] = new THREE.MeshLambertMaterial({ color: cor });
+  return cacheMat[cor];
+}
+function caixa(w, h, d, cor, x, y, z, pai) {
+  var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(cor));
+  m.position.set(x || 0, y || 0, z || 0);
+  m.castShadow = true; m.receiveShadow = true;
+  (pai || scene).add(m);
+  return m;
+}
+function esfera(r, cor, x, y, z, pai) {
+  var m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat(cor));
+  m.position.set(x || 0, y || 0, z || 0);
+  m.castShadow = true;
+  (pai || scene).add(m);
+  return m;
+}
+var colisores = []; // {x, z, r}
+function colisor(x, z, r) { colisores.push({ x: x, z: z, r: r }); }
+
+/* ================= chão, ruas, montanhas, nuvens ================= */
+var chao = new THREE.Mesh(new THREE.PlaneGeometry(110, 110),
+  new THREE.MeshLambertMaterial({ map: texGrama }));
+chao.rotation.x = -Math.PI / 2; chao.receiveShadow = true;
+scene.add(chao);
+
+function rua(w, d, x, z, rotTex) {
+  var tex = texRua.clone(); tex.needsUpdate = true;
+  tex.repeat.set(rotTex ? d / 7 : w / 7, 1);
+  if (rotTex) { tex.center.set(0.5, 0.5); tex.rotation = Math.PI / 2; }
+  var m = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
+    new THREE.MeshLambertMaterial({ map: tex }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02, z);
+  m.receiveShadow = true; scene.add(m);
+  // calçadas clarinhas nas bordas
+  var cal = mat(0xcfd4da);
+  [[0, d / 2 + 0.5, w, 1], [0, -d / 2 - 0.5, w, 1]].forEach(function (b) {
+    if (rotTex) return;
+    var s = new THREE.Mesh(new THREE.PlaneGeometry(b[2], b[3]), cal);
+    s.rotation.x = -Math.PI / 2; s.position.set(x + b[0], 0.015, z + b[1]);
+    s.receiveShadow = true; scene.add(s);
+  });
+}
+rua(88, 7, 0, 6, false);      // rua horizontal
+rua(7, 88, 8, 0, true);       // rua vertical
+
+[[-42, -52, 17], [-16, -56, 22], [12, -54, 19], [38, -52, 16],
+ [-54, -26, 15], [54, -24, 15], [-54, 22, 14], [54, 26, 14]].forEach(function (m) {
+  var monte = new THREE.Mesh(new THREE.ConeGeometry(m[2], m[2] * 0.95, 6), mat(0x7d8fb3));
+  monte.position.set(m[0], m[2] * 0.47, m[1]); scene.add(monte);
+  var neve = new THREE.Mesh(new THREE.ConeGeometry(m[2] * 0.36, m[2] * 0.34, 6), mat(0xffffff));
+  neve.position.set(m[0], m[2] * 0.95 - m[2] * 0.17, m[1]); scene.add(neve);
+});
+
+var nuvens = [];
+for (var ni = 0; ni < 9; ni++) {
+  var nuvem = new THREE.Group();
+  var nq = 3 + (Math.random() * 3 | 0);
+  for (var nq2 = 0; nq2 < nq; nq2++) {
+    var pedaco = caixa(3 + Math.random() * 3.4, 1.1, 2 + Math.random() * 1.6, 0xffffff,
+      nq2 * 2.2 - nq, Math.random() * 0.5, Math.random() * 1.2 - 0.6, nuvem);
+    pedaco.castShadow = false;
+  }
+  nuvem.position.set(Math.random() * 110 - 55, 19 + Math.random() * 7, Math.random() * 90 - 50);
+  scene.add(nuvem); nuvens.push(nuvem);
+}
+
+/* ================= prédios ================= */
+var matJanela = new THREE.MeshLambertMaterial({ color: 0xbfe6ff, emissive: 0xffca66, emissiveIntensity: 0.15 });
+function predio(x, z, w, d, h, corParede, corTelhado, placa, corPlaca, rotY, toldo) {
+  var g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY || 0;
+  var paredes = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshLambertMaterial({ map: texParede, color: corParede }));
+  paredes.position.y = h / 2; paredes.castShadow = true; paredes.receiveShadow = true;
+  g.add(paredes);
+  var telhado = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.74, h * 0.52, 4),
+    new THREE.MeshLambertMaterial({ map: texTelhado, color: corTelhado }));
+  telhado.position.y = h + h * 0.26; telhado.rotation.y = Math.PI / 4;
+  telhado.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d));
+  telhado.castShadow = true; g.add(telhado);
+  caixa(1.5, 2.6, 0.18, 0x6b3f1a, 0, 1.3, d / 2 + 0.08, g); // porta
+  caixa(0.18, 0.18, 0.1, 0xffd23f, 0.5, 1.3, d / 2 + 0.2, g); // maçaneta
+  [-w / 4 - 0.6, w / 4 + 0.6].forEach(function (wx) {
+    var jan = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 0.14), matJanela);
+    jan.position.set(wx, h * 0.58, d / 2 + 0.06); g.add(jan);
+    caixa(1.7, 0.16, 0.2, 0xffffff, wx, h * 0.58 + 0.83, d / 2 + 0.06, g);
+  });
+  if (placa) {
+    var pl = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w * 0.86, 7.4), 2.0),
+      new THREE.MeshBasicMaterial({ map: texPlaca(placa, corPlaca, '#ffffff') }));
+    pl.position.set(0, h - 0.4, d / 2 + 0.14); g.add(pl);
+  }
+  if (toldo) {
+    for (var ti = 0; ti < 6; ti++) {
+      var faixa = caixa(w * 0.13, 0.12, 2.0, ti % 2 ? 0xffffff : toldo,
+        -w * 0.325 + ti * w * 0.13, 3.15, d / 2 + 0.95, g);
+      faixa.rotation.x = 0.42;
+    }
+  }
+  scene.add(g);
+  colisor(x, z, Math.max(w, d) * 0.52);
+  return g;
+}
+predio(-8, -16, 9.5, 7, 5.2, 0xffe3a3, 0xe8590c, 'LOJA', '#e8590c', 0, 0xff5d8f);
+predio(19, -16, 9.5, 7, 5.2, 0xffd6e8, 0x9775fa, 'CAFÉ', '#7048e8', 0, 0x4dabf7);
+predio(30.5, -16, 8, 7, 5.6, 0xcfe4ff, 0x1971c2, 'POLÍCIA', '#1971c2', 0, 0);
+predio(-20, -16, 7, 6.5, 4.4, 0xd3f9d8, 0x2f9e44, null, null, 0, 0);
+predio(-30.5, -15.5, 7, 6.5, 4.4, 0xfff3bf, 0xd6336c, null, null, 0, 0);
+predio(31, -3, 7, 6.5, 4.4, 0xffe8cc, 0xe67700, null, null, -Math.PI / 2, 0);
+predio(-35, 21, 8, 7, 5.4, 0xffc9c9, 0xc92a2a, 'FAZENDA', '#c92a2a', Math.PI / 2, 0); // celeiro
+
+/* árvores redondas, postes, flores */
+function arvore(x, z, esc) {
+  var g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(esc || 1);
+  var tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 1.9, 6), mat(0x7a4a21));
+  tronco.position.y = 0.95; tronco.castShadow = true; g.add(tronco);
+  esfera(1.75, 0x2f9e44, 0, 3.1, 0, g);
+  esfera(1.25, 0x37b24d, 1.05, 2.45, 0.35, g);
+  esfera(1.15, 0x40c057, -1.0, 2.55, -0.3, g);
+  esfera(0.2, 0xff6b6b, 0.9, 3.5, 0.9, g);   // frutinhas
+  esfera(0.2, 0xff6b6b, -1.2, 2.9, 0.7, g);
+  esfera(0.2, 0xffd43b, 0.2, 4.2, -0.6, g);
+  scene.add(g); colisor(x, z, 0.75);
+}
+[[-15, -8], [1.5, -11], [13.5, -8.5], [25, -8], [-36, -6], [-24, 0.5], [-13, 0.8],
+ [16, 0.8], [27, 11.5], [-6, 11.8], [-37, 10], [36, 12], [36, -10], [-3, 33],
+ [12, 34], [26, 34], [-24, 34], [37, 24], [-38, 32]].forEach(function (p) {
+  arvore(p[0], p[1], 0.9 + Math.random() * 0.45);
+});
+
+var matLampada = new THREE.MeshLambertMaterial({ color: 0xfff3bf, emissive: 0xffd43b, emissiveIntensity: 0 });
+function poste(x, z) {
+  var g = new THREE.Group(); g.position.set(x, 0, z);
+  var haste = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 4.4, 6), mat(0x495057));
+  haste.position.y = 2.2; haste.castShadow = true; g.add(haste);
+  var lamp = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), matLampada);
+  lamp.position.y = 4.55; g.add(lamp);
+  caixa(0.7, 0.16, 0.7, 0x343a40, 0, 4.95, 0, g);
+  scene.add(g);
+}
+for (var px = -33; px <= 33; px += 11) poste(px, (px / 11) % 2 ? 1.2 : 10.8);
+for (var pz = -30; pz <= 32; pz += 12) { if (Math.abs(pz - 6) > 6) poste(pz % 24 ? 3.2 : 12.8, pz); }
+
+for (var fi = 0; fi < 130; fi++) {
+  var fx = Math.random() * 82 - 41, fz = Math.random() * 82 - 41;
+  if (Math.abs(fz - 6) < 5.4 || Math.abs(fx - 8) < 5.4) continue;
+  if (fx > -31 && fx < -11 && fz > 13 && fz < 29) continue;   // fazenda
+  if (fx > 14 && fx < 33 && fz > 13 && fz < 30) continue;    // pasto
+  if (fz < -10 && fz > -21) continue;                          // fileira de prédios
+  var coresFlor = [0xff6b9d, 0xffd43b, 0xffffff, 0xb197fc, 0xff8787];
+  caixa(0.14, 0.4, 0.14, 0x2f9e44, fx, 0.2, fz).castShadow = false;
+  caixa(0.34, 0.2, 0.34, coresFlor[fi % coresFlor.length], fx, 0.48, fz).castShadow = false;
+}
+
+/* cercas */
+function cerca(x1, z1, x2, z2, ladoGap, centroGap) {
+  var lados = [
+    { nome:'norte', ax:x1, az:z1, bx:x2, bz:z1 },
+    { nome:'sul',   ax:x1, az:z2, bx:x2, bz:z2 },
+    { nome:'oeste', ax:x1, az:z1, bx:x1, bz:z2 },
+    { nome:'leste', ax:x2, az:z1, bx:x2, bz:z2 }
+  ];
+  lados.forEach(function (L) {
+    var comp = Math.hypot(L.bx - L.ax, L.bz - L.az);
+    var passos = Math.round(comp / 2.2);
+    var ant = null;
+    for (var i = 0; i <= passos; i++) {
+      var t = i / passos;
+      var x = L.ax + (L.bx - L.ax) * t, z = L.az + (L.bz - L.az) * t;
+      caixa(0.22, 1.15, 0.22, 0xa9743f, x, 0.57, z);
+      if (ant) {
+        var mx = (x + ant[0]) / 2, mz = (z + ant[1]) / 2;
+        var noGap = L.nome === ladoGap &&
+          Math.abs((L.nome === 'norte' || L.nome === 'sul' ? mx : mz) - centroGap) < 2.3;
+        if (!noGap) {
+          var seg = Math.hypot(x - ant[0], z - ant[1]);
+          [0.42, 0.88].forEach(function (hy) {
+            var trilho = caixa(seg, 0.14, 0.1, 0xbf8a52, mx, hy, mz);
+            trilho.rotation.y = -Math.atan2(z - ant[1], x - ant[0]);
+          });
+        }
+      }
+      ant = [x, z];
+    }
+  });
+}
+cerca(-30, 14, -12, 28, 'leste', 21);   // fazenda (portão pro leste)
+cerca(15, 14, 32.5, 29, 'oeste', 21.5); // pasto (portão pro oeste)
+
+/* ================= fazenda: 12 canteiros ================= */
+var canteiros = [];
+function montarPlantacao(c) {
+  while (c.planta.children.length) c.planta.remove(c.planta.children[0]);
+  if (!c.semente) { c.estagioMostrado = -1; return; }
+  var tipo = c.semente.id, est = c.estagio;
+  var verde = 0x37b24d, verdeClaro = 0x69db7c;
+  if (est === 0) { // brotinho
+    [[-0.5, -0.4], [0.1, 0.3], [0.55, -0.25]].forEach(function (p) {
+      caixa(0.16, 0.5, 0.16, verdeClaro, p[0], 0.25, p[1], c.planta);
+      caixa(0.42, 0.14, 0.42, verde, p[0], 0.55, p[1], c.planta);
+    });
+  } else if (tipo === 'milho') {
+    var alt = est === 1 ? 1.1 : 1.9;
+    [[-0.55, -0.4], [0.15, 0.35], [0.6, -0.3]].forEach(function (p) {
+      caixa(0.18, alt, 0.18, verde, p[0], alt / 2, p[1], c.planta);
+      caixa(0.85, 0.16, 0.4, verdeClaro, p[0], alt * 0.62, p[1], c.planta).rotation.z = 0.5;
+      caixa(0.4, 0.16, 0.85, verde, p[0], alt * 0.8, p[1], c.planta).rotation.x = -0.5;
+      if (est === 2) {
+        var espiga = caixa(0.34, 0.85, 0.34, 0xffd23f, p[0] + 0.28, alt * 0.68, p[1], c.planta);
+        espiga.rotation.z = -0.35;
+      }
+    });
+  } else if (tipo === 'cenoura') {
+    var altC = est === 1 ? 0.65 : 0.95;
+    [[-0.55, -0.4], [0.1, 0.35], [0.6, -0.3], [-0.2, -0.55]].forEach(function (p) {
+      caixa(0.16, altC, 0.16, verde, p[0], altC / 2 + 0.15, p[1], c.planta);
+      caixa(0.55, 0.15, 0.55, verdeClaro, p[0], altC + 0.2, p[1], c.planta);
+      if (est === 2) {
+        var cen = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.85, 6), mat(0xfd7e14));
+        cen.position.set(p[0], 0.32, p[1]); cen.rotation.x = Math.PI; cen.castShadow = true;
+        c.planta.add(cen);
+      }
+    });
+  } else { // abóbora
+    caixa(1.9, 0.28, 1.7, verde, 0, 0.16, 0, c.planta);
+    caixa(1.3, 0.24, 1.2, verdeClaro, 0.2, 0.38, 0.1, c.planta);
+    if (est === 2) {
+      [[-0.55, -0.35, 0.62], [0.5, 0.3, 0.78], [0.05, -0.55, 0.5]].forEach(function (p) {
+        var ab = esfera(p[2], 0xe8590c, p[0], p[2] * 0.72, p[1], c.planta);
+        ab.scale.y = 0.78;
+        caixa(0.16, 0.3, 0.16, 0x2f9e44, p[0], p[2] * 1.45, p[1], c.planta);
+      });
+    } else {
+      esfera(0.3, 0xffa94d, 0.4, 0.3, 0.2, c.planta);
+    }
+  }
+  c.estagioMostrado = est;
+}
+(function criarCanteiros() {
+  var xs = [-27, -23, -19, -15], zs = [17, 21, 25];
+  zs.forEach(function (z) { xs.forEach(function (x) {
+    var base = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.42, 3.1),
+      new THREE.MeshLambertMaterial({ map: texTerra }));
+    base.position.set(x, 0.21, z); base.receiveShadow = true; base.castShadow = true;
+    scene.add(base);
+    caixa(3.35, 0.3, 0.24, 0xa9743f, x, 0.15, z - 1.62);
+    caixa(3.35, 0.3, 0.24, 0xa9743f, x, 0.15, z + 1.62);
+    caixa(0.24, 0.3, 3.35, 0xa9743f, x - 1.62, 0.15, z);
+    caixa(0.24, 0.3, 3.35, 0xa9743f, x + 1.62, 0.15, z);
+    var planta = new THREE.Group(); planta.position.set(x, 0.42, z); scene.add(planta);
+    canteiros.push({ x: x, z: z, semente: null, plantadoEm: 0, estagio: -1,
+                     estagioMostrado: -1, planta: planta });
+  }); });
+})();
+
+/* ================= vaquinhas ================= */
+var vacas = [];
+function criarVaca(x, z, corMancha) {
+  var g = new THREE.Group(); g.position.set(x, 0, z);
+  var corpo = caixa(1.15, 1.05, 1.9, 0xffffff, 0, 1.15, 0, g);
+  corpo.geometry = new THREE.BoxGeometry(1.15, 1.05, 1.9);
+  caixa(0.7, 0.6, 0.8, corMancha, 0.35, 1.35, -0.35, g);   // manchas
+  caixa(0.55, 0.5, 0.65, corMancha, -0.42, 1.0, 0.45, g);
+  caixa(0.5, 0.45, 0.5, corMancha, 0.1, 1.62, 0.55, g);
+  var cabeca = new THREE.Group(); cabeca.position.set(0, 1.45, 1.15); g.add(cabeca);
+  caixa(0.78, 0.78, 0.8, 0xffffff, 0, 0, 0.15, cabeca);
+  caixa(0.62, 0.42, 0.3, 0xffc2d4, 0, -0.22, 0.62, cabeca); // focinho
+  caixa(0.13, 0.13, 0.08, 0x212529, -0.22, 0.12, 0.57, cabeca); // olhos
+  caixa(0.13, 0.13, 0.08, 0x212529, 0.22, 0.12, 0.57, cabeca);
+  caixa(0.42, 0.16, 0.24, 0xffc2d4, -0.58, 0.22, 0.05, cabeca).rotation.z = 0.5;  // orelhas
+  caixa(0.42, 0.16, 0.24, 0xffc2d4, 0.58, 0.22, 0.05, cabeca).rotation.z = -0.5;
+  caixa(0.16, 0.34, 0.16, 0xffe8a3, -0.3, 0.52, 0.05, cabeca).rotation.z = 0.35; // chifrinhos
+  caixa(0.16, 0.34, 0.16, 0xffe8a3, 0.3, 0.52, 0.05, cabeca).rotation.z = -0.35;
+  var pernas = [];
+  [[-0.4, 0.68], [0.4, 0.68], [-0.4, -0.68], [0.4, -0.68]].forEach(function (p) {
+    var perna = new THREE.Group(); perna.position.set(p[0], 0.72, p[1]); g.add(perna);
+    caixa(0.3, 0.72, 0.3, 0xf1f3f5, 0, -0.36, 0, perna);
+    caixa(0.34, 0.16, 0.38, 0x495057, 0, -0.68, 0.03, perna);
+    pernas.push(perna);
+  });
+  var ubre = esfera(0.42, 0xffa8c5, 0, 0.62, -0.55, g); ubre.scale.y = 0.8;
+  caixa(0.12, 0.95, 0.12, 0xf1f3f5, 0, 1.15, -1.05, g).rotation.x = 0.35; // rabo
+  caixa(0.24, 0.34, 0.24, corMancha, 0, 0.68, -1.22, g);
+  var aviso = new THREE.Group(); aviso.position.set(0, 2.75, 0); g.add(aviso);
+  caixa(0.2, 0.62, 0.2, 0xffd23f, 0, 0.22, 0, aviso).castShadow = false;
+  caixa(0.2, 0.2, 0.2, 0xffd23f, 0, -0.28, 0, aviso).castShadow = false;
+  scene.add(g);
+  var vaca = { grupo: g, cabeca: cabeca, pernas: pernas, aviso: aviso, ubre: ubre,
+    yaw: Math.random() * Math.PI * 2, alvoX: x, alvoZ: z, pausa: Math.random() * 3,
+    leiteProntoEm: 0, fase: Math.random() * 10 };
+  vacas.push(vaca);
+  return vaca;
+}
+criarVaca(20, 19, 0x343a40); criarVaca(26, 24, 0x8a5728);
+criarVaca(29, 18, 0x343a40); criarVaca(22.5, 26.5, 0xb08968);
+
+/* ================= jogador ================= */
+var jogador = new THREE.Group();
+var pernaE, pernaD, bracoE, bracoD, corpoJog;
+(function montarJogador() {
+  corpoJog = new THREE.Group(); jogador.add(corpoJog);
+  function membro(x, y, corCalca, corPe) {
+    var m = new THREE.Group(); m.position.set(x, y, 0); corpoJog.add(m);
+    caixa(0.3, 0.72, 0.34, corCalca, 0, -0.36, 0, m);
+    caixa(0.34, 0.18, 0.52, corPe, 0, -0.76, 0.08, m);
+    return m;
+  }
+  pernaE = membro(-0.22, 0.92, 0x3b5bdb, 0xe03131);
+  pernaD = membro(0.22, 0.92, 0x3b5bdb, 0xe03131);
+  caixa(0.86, 0.95, 0.52, 0x12b5a5, 0, 1.38, 0, corpoJog);          // camiseta
+  caixa(0.6, 0.7, 0.26, 0xf08c00, 0, 1.42, -0.4, corpoJog);          // mochila
+  function braco(x) {
+    var b = new THREE.Group(); b.position.set(x, 1.78, 0); corpoJog.add(b);
+    caixa(0.28, 0.5, 0.3, 0x12b5a5, 0, -0.22, 0, b);
+    caixa(0.26, 0.42, 0.28, 0xffcf9e, 0, -0.66, 0, b);
+    return b;
+  }
+  bracoE = braco(-0.58); bracoD = braco(0.58);
+  caixa(0.74, 0.74, 0.7, 0xffcf9e, 0, 2.28, 0, corpoJog);           // cabeça
+  caixa(0.12, 0.16, 0.08, 0x212529, -0.18, 2.32, 0.36, corpoJog);   // olhos
+  caixa(0.12, 0.16, 0.08, 0x212529, 0.18, 2.32, 0.36, corpoJog);
+  caixa(0.3, 0.09, 0.08, 0xb5651d, 0, 2.08, 0.36, corpoJog);        // boca
+  caixa(0.86, 0.3, 0.82, 0xe03131, 0, 2.72, 0, corpoJog);           // boné
+  caixa(0.8, 0.1, 0.5, 0xc92a2a, 0, 2.6, 0.55, corpoJog);
+  jogador.position.set(-2, 0, 13);
+  scene.add(jogador);
+})();
+var jog = { yaw: Math.PI, vy: 0, noChao: true, andando: 0, fasePasso: 0 };
+
+/* ================= carreta (cavalo mecânico + baú) ================= */
+function roda(r, pai, x, y, z) {
+  var g = new THREE.Group(); g.position.set(x, y, z); pai.add(g);
+  var pneu = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.42, 12), mat(0x212529));
+  pneu.rotation.z = Math.PI / 2; pneu.castShadow = true; g.add(pneu);
+  var calota = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.52, r * 0.52, 0.46, 8), mat(0xced4da));
+  calota.rotation.z = Math.PI / 2; g.add(calota);
+  return g;
+}
+var cabine = new THREE.Group();
+var rodasFrente = [], rodasCabine = [], volanteVisual = 0;
+(function montarCabine() {
+  caixa(2.3, 0.5, 4.6, 0x343a40, 0, 0.72, 0, cabine);                    // chassi
+  caixa(2.35, 1.5, 1.9, 0xe03131, 0, 1.72, 0.55, cabine);                // cabine
+  caixa(2.2, 0.95, 0.16, 0x9fd8f5, 0, 2.05, 1.52, cabine);               // para-brisa
+  caixa(0.14, 0.8, 1.1, 0x9fd8f5, -1.19, 2.05, 0.55, cabine);            // janelas laterais
+  caixa(0.14, 0.8, 1.1, 0x9fd8f5, 1.19, 2.05, 0.55, cabine);
+  caixa(2.35, 0.28, 2.0, 0xc92a2a, 0, 2.6, 0.55, cabine);                // teto
+  caixa(2.1, 0.75, 0.9, 0xd6336c, 0, 1.25, 1.95, cabine);                // focinho
+  caixa(1.7, 0.55, 0.14, 0x495057, 0, 1.2, 2.42, cabine);                // grade
+  caixa(0.42, 0.34, 0.14, 0xfff3bf, -0.82, 1.32, 2.42, cabine);          // faróis
+  caixa(0.42, 0.34, 0.14, 0xfff3bf, 0.82, 1.32, 2.42, cabine);
+  caixa(2.4, 0.34, 0.3, 0xced4da, 0, 0.62, 2.42, cabine);                // para-choque
+  caixa(0.2, 1.7, 0.2, 0x868e96, -1.05, 2.3, -0.55, cabine);             // escapamento
+  caixa(1.5, 0.22, 1.5, 0x495057, 0, 1.02, -1.55, cabine);               // quinta roda
+  caixa(0.16, 0.5, 0.6, 0x212529, -1.35, 2.15, 1.35, cabine);            // espelhos
+  caixa(0.16, 0.5, 0.6, 0x212529, 1.35, 2.15, 1.35, cabine);
+  [[-1.12, 1.55], [1.12, 1.55]].forEach(function (p) {
+    var suporte = new THREE.Group(); suporte.position.set(p[0], 0.58, p[1]); cabine.add(suporte);
+    var r = roda(0.58, suporte, 0, 0, 0);
+    rodasFrente.push(suporte); rodasCabine.push(r);
+  });
+  [[-1.12, -1.5], [1.12, -1.5], [-1.12, -2.35], [1.12, -2.35]].forEach(function (p) {
+    rodasCabine.push(roda(0.58, cabine, p[0], 0.58, p[1]));
+  });
+  cabine.position.set(0, 0, 6);
+  scene.add(cabine);
+})();
+var bau = new THREE.Group();
+var rodasBau = [];
+(function montarBau() {
+  var matLado = new THREE.MeshLambertMaterial({ map: texBau });
+  var matTopo = mat(0xe9ecef), matFundo = mat(0x868e96);
+  var matPorta = new THREE.MeshLambertMaterial({ map: texParede, color: 0xdde3ea });
+  var caixaBau = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.7, 6.4),
+    [matLado, matLado, matTopo, matFundo, matPorta, matPorta]);
+  caixaBau.position.y = 2.15; caixaBau.castShadow = true; caixaBau.receiveShadow = true;
+  bau.add(caixaBau);
+  caixa(2.3, 0.4, 6.0, 0x343a40, 0, 0.66, 0, bau);
+  caixa(0.34, 0.3, 0.14, 0xff6b6b, -0.95, 1.05, -3.28, bau);  // lanternas
+  caixa(0.34, 0.3, 0.14, 0xff6b6b, 0.95, 1.05, -3.28, bau);
+  [[-1.12, -2.1], [1.12, -2.1], [-1.12, -2.95], [1.12, -2.95]].forEach(function (p) {
+    rodasBau.push(roda(0.58, bau, p[0], 0.58, p[1]));
+  });
+  scene.add(bau);
+})();
+var conector = caixa(0.34, 0.24, 1, 0x495057, 0, 0.95, 0);
+var farolCarreta = new THREE.PointLight(0xffe8a3, 0, 17);
+scene.add(farolCarreta);
+
+var carreta = { yaw: Math.PI / 2, yawBau: Math.PI / 2, velocidade: 0, dirigindo: false, bipeEm: 0 };
+function frente(yaw) { return { x: Math.sin(yaw), z: Math.cos(yaw) }; }
+function atualizarPosicaoCarreta() {
+  cabine.rotation.y = carreta.yaw;
+  var f = frente(carreta.yaw);
+  var engateX = cabine.position.x - f.x * 1.55;
+  var engateZ = cabine.position.z - f.z * 1.55;
+  var fb = frente(carreta.yawBau);
+  bau.position.set(engateX - fb.x * 2.6, 0, engateZ - fb.z * 2.6);
+  bau.rotation.y = carreta.yawBau;
+  var frenteBauX = bau.position.x + fb.x * 3.2, frenteBauZ = bau.position.z + fb.z * 3.2;
+  conector.position.set((engateX + frenteBauX) / 2, 0.95, (engateZ + frenteBauZ) / 2);
+  conector.scale.z = Math.max(0.2, Math.hypot(frenteBauX - engateX, frenteBauZ - engateZ));
+  conector.rotation.y = Math.atan2(frenteBauX - engateX, frenteBauZ - engateZ);
+  farolCarreta.position.set(cabine.position.x + f.x * 3, 1.6, cabine.position.z + f.z * 3);
+}
+atualizarPosicaoCarreta();
+
+/* zonas de venda (portas da LOJA e do CAFÉ) */
+var zonasVenda = [
+  { nome: 'LOJA', x: -8, z: -11 },
+  { nome: 'CAFÉ', x: 19, z: -11 }
+];
+
+/* ================= som simples (WebAudio) ================= */
+var audioCtx = null;
+function som(freq, dur, tipo, vol, atraso, freqFim) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    var t = audioCtx.currentTime + (atraso || 0);
+    var osc = audioCtx.createOscillator(), ganho = audioCtx.createGain();
+    osc.type = tipo || 'square'; osc.frequency.setValueAtTime(freq, t);
+    if (freqFim) osc.frequency.exponentialRampToValueAtTime(freqFim, t + dur);
+    ganho.gain.setValueAtTime(vol || 0.06, t);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(ganho); ganho.connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  } catch (e) { /* sem som, sem problema */ }
+}
+function somMoeda() { som(988, 0.09, 'square', 0.05); som(1319, 0.16, 'square', 0.05, 0.09); }
+function somPop() { som(320, 0.12, 'sine', 0.09, 0, 640); }
+function somColher() { som(659, 0.1, 'square', 0.045); som(880, 0.1, 'square', 0.045, 0.09); som(1175, 0.16, 'square', 0.045, 0.18); }
+function somLeite() { som(900, 0.28, 'sine', 0.07, 0, 380); som(900, 0.28, 'sine', 0.07, 0.3, 380); }
+function somBipe() { som(880, 0.16, 'square', 0.045); }
+function somBuzina() { som(392, 0.35, 'sawtooth', 0.05); som(494, 0.35, 'sawtooth', 0.04); }
+
+/* ================= HUD / toast ================= */
+var elMoedas = document.getElementById('moedas');
+var elInventario = document.getElementById('inventario');
+var elRelogio = document.getElementById('relogio');
+var elToast = document.getElementById('toast');
+var toastTimer = null;
+function atualizarHUD() {
+  elMoedas.textContent = '🪙 ' + moedas;
+  elInventario.textContent = '🌽' + inventario.milho + ' 🥕' + inventario.cenoura +
+    ' 🎃' + inventario.abobora + ' 🥛' + inventario.leite;
+}
+function toast(msg, ms) {
+  elToast.textContent = msg;
+  elToast.classList.add('mostrar');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { elToast.classList.remove('mostrar'); }, ms || 2600);
+}
+atualizarHUD();
+
+/* ================= entrada: teclado + touch ================= */
+var teclas = {};
+var touch = { pular: false, acelera: false, re: false, esq: false, dir: false };
+var joy = { x: 0, y: 0, ativo: false };
+var jogando = false;
+
+window.addEventListener('keydown', function (ev) {
+  var k = ev.key.toLowerCase();
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'enter'].indexOf(k) >= 0) ev.preventDefault();
+  if (ev.repeat) return;
+  teclas[k] = true;
+  if (!jogando) return;
+  if (k === 'e' || k === 'f' || k === 'enter') fazerAcao();
+  if (k === 'g') entrarOuSairCarreta();
+  if (k === '1' || k === '2' || k === '3') trocarSemente(+k - 1);
+  if (k === 'q') trocarSemente((sementeAtual + 1) % 3);
+});
+window.addEventListener('keyup', function (ev) { teclas[ev.key.toLowerCase()] = false; });
+document.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+
+function ligarBotao(id, aoApertar, aoSoltar) {
+  var el = document.getElementById(id);
+  el.addEventListener('pointerdown', function (ev) {
+    ev.preventDefault(); el.setPointerCapture(ev.pointerId); aoApertar();
+  });
+  ['pointerup', 'pointercancel'].forEach(function (nome) {
+    el.addEventListener(nome, function () { if (aoSoltar) aoSoltar(); });
+  });
+  return el;
+}
+var btnAcao = document.getElementById('btnAcao');
+var btnEntrar = document.getElementById('btnEntrar');
+var btnSemente = document.getElementById('btnSemente');
+var btnPular = document.getElementById('btnPular');
+ligarBotao('btnAcao', function () { if (jogando) fazerAcao(); });
+ligarBotao('btnEntrar', function () { if (jogando) entrarOuSairCarreta(); });
+ligarBotao('btnSemente', function () { trocarSemente((sementeAtual + 1) % 3); });
+ligarBotao('btnPular', function () { touch.pular = true; }, function () { touch.pular = false; });
+ligarBotao('btnAcelera', function () { touch.acelera = true; }, function () { touch.acelera = false; });
+ligarBotao('btnRe', function () { touch.re = true; }, function () { touch.re = false; });
+ligarBotao('btnEsq', function () { touch.esq = true; }, function () { touch.esq = false; });
+ligarBotao('btnDir', function () { touch.dir = true; }, function () { touch.dir = false; });
+
+/* joystick virtual */
+var elJoy = document.getElementById('joystick');
+var elKnob = document.getElementById('knob');
+function moverJoy(ev) {
+  var r = elJoy.getBoundingClientRect();
+  var dx = ev.clientX - (r.left + r.width / 2);
+  var dy = ev.clientY - (r.top + r.height / 2);
+  var max = r.width / 2 - 8;
+  var dist = Math.hypot(dx, dy);
+  if (dist > max) { dx = dx / dist * max; dy = dy / dist * max; }
+  elKnob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+  joy.x = dx / max; joy.y = -dy / max;
+  if (Math.hypot(joy.x, joy.y) < 0.16) { joy.x = 0; joy.y = 0; }
+}
+elJoy.addEventListener('pointerdown', function (ev) {
+  ev.preventDefault(); elJoy.setPointerCapture(ev.pointerId);
+  joy.ativo = true; moverJoy(ev);
+});
+elJoy.addEventListener('pointermove', function (ev) { if (joy.ativo) moverJoy(ev); });
+['pointerup', 'pointercancel'].forEach(function (nome) {
+  elJoy.addEventListener(nome, function () {
+    joy.ativo = false; joy.x = 0; joy.y = 0;
+    elKnob.style.transform = 'translate(-50%,-50%)';
+  });
+});
+
+function trocarSemente(i) {
+  sementeAtual = i;
+  var s = SEMENTES[i];
+  btnSemente.textContent = s.emoji + ' Semente: ' + s.nome;
+  somPop();
+}
+
+/* ================= ações contextuais ================= */
+var acaoAtual = null; // {tipo, alvo, rotulo}
+function dist2d(ax, az, bx, bz) { return Math.hypot(ax - bx, az - bz); }
+function totalItens() {
+  return inventario.milho + inventario.cenoura + inventario.abobora + inventario.leite;
+}
+function detectarAcao(agora) {
+  if (carreta.dirigindo) {
+    for (var i = 0; i < zonasVenda.length; i++) {
+      var zv = zonasVenda[i];
+      if (dist2d(cabine.position.x, cabine.position.z, zv.x, zv.z) < 10)
+        return { tipo: 'vender', alvo: zv, rotulo: '🪙 Vender tudo no ' + zv.nome + ' (×2!)' };
+    }
+    return null;
+  }
+  var px = jogador.position.x, pz = jogador.position.z;
+  var maduro = null, vazio = null, vacaPronta = null, vacaEsperando = null;
+  canteiros.forEach(function (c) {
+    var d = dist2d(px, pz, c.x, c.z);
+    if (d > 3.1) return;
+    if (c.semente && c.estagio === 2) { if (!maduro || d < maduro.d) maduro = { c: c, d: d }; }
+    else if (!c.semente) { if (!vazio || d < vazio.d) vazio = { c: c, d: d }; }
+  });
+  vacas.forEach(function (v) {
+    var d = dist2d(px, pz, v.grupo.position.x, v.grupo.position.z);
+    if (d > 3.2) return;
+    if (agora >= v.leiteProntoEm) { if (!vacaPronta || d < vacaPronta.d) vacaPronta = { v: v, d: d }; }
+    else if (!vacaEsperando || d < vacaEsperando.d) vacaEsperando = { v: v, d: d };
+  });
+  if (maduro) return { tipo: 'colher', alvo: maduro.c,
+    rotulo: '🧺 Colher ' + maduro.c.semente.nome.toLowerCase() + ' ' + maduro.c.semente.emoji };
+  if (vacaPronta) return { tipo: 'ordenhar', alvo: vacaPronta.v, rotulo: '🥛 Ordenhar vaquinha' };
+  if (vazio) { var s = SEMENTES[sementeAtual];
+    return { tipo: 'plantar', alvo: vazio.c, rotulo: '🌱 Plantar ' + s.nome.toLowerCase() + ' ' + s.emoji }; }
+  for (var j = 0; j < zonasVenda.length; j++) {
+    var z2 = zonasVenda[j];
+    if (dist2d(px, pz, z2.x, z2.z) < 4.6)
+      return { tipo: 'vender', alvo: z2, rotulo: '🪙 Vender tudo no ' + z2.nome };
+  }
+  if (vacaEsperando) {
+    var falta = Math.ceil(vacaEsperando.v.leiteProntoEm - agora);
+    return { tipo: 'esperar', alvo: vacaEsperando.v,
+      rotulo: '🐄 Leite em ' + falta + 's…' };
+  }
+  return null;
+}
+var ultimoRotulo = '';
+function atualizarBotaoAcao(agora) {
+  acaoAtual = detectarAcao(agora);
+  var rotulo = acaoAtual ? acaoAtual.rotulo : '';
+  if (rotulo !== ultimoRotulo) {
+    ultimoRotulo = rotulo;
+    btnAcao.textContent = rotulo;
+    btnAcao.classList.toggle('escondido', !acaoAtual);
+  }
+  var pertoCarreta = dist2d(jogador.position.x, jogador.position.z,
+    cabine.position.x, cabine.position.z) < 5.2;
+  var mostrarEntrar = carreta.dirigindo || pertoCarreta;
+  btnEntrar.classList.toggle('escondido', !mostrarEntrar);
+  var rotEntrar = carreta.dirigindo ? '🚶 Sair da carreta' : '🚛 Dirigir carreta (G)';
+  if (btnEntrar.textContent !== rotEntrar) btnEntrar.textContent = rotEntrar;
+}
+
+function fazerAcao() {
+  if (!acaoAtual) return;
+  var agora = performance.now() / 1000;
+  var a = acaoAtual;
+  if (a.tipo === 'plantar') {
+    a.alvo.semente = SEMENTES[sementeAtual];
+    a.alvo.plantadoEm = agora; a.alvo.estagio = 0;
+    montarPlantacao(a.alvo); somPop();
+    toast('🌱 Plantou ' + a.alvo.semente.nome.toLowerCase() + '! Espera crescer…');
+  } else if (a.tipo === 'colher') {
+    inventario[a.alvo.semente.id]++;
+    toast('🧺 Colheu ' + a.alvo.semente.emoji + ' ' + a.alvo.semente.nome + '! Leva pra LOJA ou pro CAFÉ.');
+    a.alvo.semente = null; a.alvo.estagio = -1;
+    montarPlantacao(a.alvo); somColher(); atualizarHUD(); salvar();
+  } else if (a.tipo === 'ordenhar') {
+    inventario.leite++;
+    a.alvo.leiteProntoEm = agora + 22;
+    toast('🥛 Ordenhou! +1 leite. A vaquinha descansa um pouquinho.');
+    somLeite(); atualizarHUD(); salvar();
+  } else if (a.tipo === 'esperar') {
+    toast('🐄 Calma! O leite ainda tá se formando…');
+    somPop();
+  } else if (a.tipo === 'vender') {
+    if (totalItens() === 0) {
+      toast('🎒 Mochila vazia! Plante na fazenda ou ordenhe uma vaquinha primeiro.');
+      somPop(); return;
+    }
+    var soma = inventario.milho * SEMENTES[0].preco + inventario.cenoura * SEMENTES[1].preco +
+               inventario.abobora * SEMENTES[2].preco + inventario.leite * PRECO_LEITE;
+    var mult = carreta.dirigindo ? 2 : 1;
+    moedas += soma * mult;
+    inventario = { milho: 0, cenoura: 0, abobora: 0, leite: 0 };
+    toast('🪙 Vendeu tudo no ' + a.alvo.nome + ' por ' + (soma * mult) + ' moedas!' +
+      (mult === 2 ? ' (dobro da carreta! 🚛)' : ''), 3400);
+    somMoeda(); atualizarHUD(); salvar();
+  }
+  ultimoRotulo = ''; // força redesenhar o botão contextual
+}
+
+function entrarOuSairCarreta() {
+  if (!carreta.dirigindo) {
+    if (dist2d(jogador.position.x, jogador.position.z,
+        cabine.position.x, cabine.position.z) > 5.2) return;
+    carreta.dirigindo = true;
+    jogador.visible = false;
+    somBuzina();
+    toast('🚛 Você tá dirigindo! WASD/setas ou botões. Venda na LOJA/CAFÉ pra ganhar o dobro!');
+  } else {
+    if (Math.abs(carreta.velocidade) > 2.5) { toast('🛑 Para a carreta antes de descer!'); return; }
+    carreta.dirigindo = false; carreta.velocidade = 0;
+    var f = frente(carreta.yaw);
+    jogador.position.set(cabine.position.x - f.z * 2.6, 0, cabine.position.z + f.x * 2.6);
+    jog.yaw = carreta.yaw; jog.vy = 0;
+    jogador.visible = true;
+    somPop();
+  }
+  document.getElementById('volante').classList.toggle('escondido', !carreta.dirigindo);
+  document.getElementById('pedais').classList.toggle('escondido', !carreta.dirigindo);
+  elJoy.classList.toggle('escondido', carreta.dirigindo);
+  btnPular.classList.toggle('escondido', carreta.dirigindo);
+  btnSemente.classList.toggle('escondido', carreta.dirigindo);
+  ultimoRotulo = '';
+}
+
+/* ================= movimento ================= */
+function diferencaAngulo(a, b) {
+  var d = (a - b) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+function empurrarColisores(pos, raio, soGrandes) {
+  var bateu = false;
+  for (var i = 0; i < colisores.length; i++) {
+    var c = colisores[i];
+    if (soGrandes && c.r < 2) continue;
+    var dx = pos.x - c.x, dz = pos.z - c.z;
+    var d = Math.hypot(dx, dz), min = c.r + raio;
+    if (d > 0.001 && d < min) {
+      pos.x = c.x + dx / d * min;
+      pos.z = c.z + dz / d * min;
+      bateu = true;
+    }
+  }
+  pos.x = Math.max(-41, Math.min(41, pos.x));
+  pos.z = Math.max(-41, Math.min(41, pos.z));
+  return bateu;
+}
+
+var camYaw = Math.PI;
+function atualizarJogador(dt) {
+  var fwd = (teclas['w'] || teclas['arrowup'] ? 1 : 0) - (teclas['s'] || teclas['arrowdown'] ? 1 : 0) + joy.y;
+  var lado = (teclas['d'] || teclas['arrowright'] ? 1 : 0) - (teclas['a'] || teclas['arrowleft'] ? 1 : 0) + joy.x;
+  var mag = Math.hypot(fwd, lado);
+  var velocidade = 0;
+  if (mag > 0.05) {
+    fwd /= Math.max(1, mag); lado /= Math.max(1, mag);
+    var cf = frente(camYaw);
+    var dirX = cf.x * fwd + (-cf.z) * lado;   // direita da câmera = (-cos, sin) → (-fz, fx)
+    var dirZ = cf.z * fwd + (cf.x) * lado;
+    var alvoYaw = Math.atan2(dirX, dirZ);
+    jog.yaw += diferencaAngulo(alvoYaw, jog.yaw) * Math.min(1, dt * 11);
+    velocidade = 7.2 * Math.min(1, mag);
+    jogador.position.x += dirX * velocidade * dt;
+    jogador.position.z += dirZ * velocidade * dt;
+    empurrarColisores(jogador.position, 0.55, false);
+    jog.fasePasso += dt * velocidade * 1.55;
+  }
+  jog.andando += ((velocidade > 0 ? 1 : 0) - jog.andando) * Math.min(1, dt * 9);
+  var balanco = Math.sin(jog.fasePasso) * 0.75 * jog.andando;
+  pernaE.rotation.x = balanco; pernaD.rotation.x = -balanco;
+  bracoE.rotation.x = -balanco * 0.85; bracoD.rotation.x = balanco * 0.85;
+  corpoJog.position.y = Math.abs(Math.cos(jog.fasePasso)) * 0.12 * jog.andando;
+  corpoJog.rotation.x = jog.andando * 0.1;
+
+  if ((teclas[' '] || touch.pular) && jog.noChao) {
+    jog.vy = 8.6; jog.noChao = false; somPop();
+  }
+  if (!jog.noChao) {
+    jog.vy -= 24 * dt;
+    jogador.position.y += jog.vy * dt;
+    pernaE.rotation.x = 0.55; pernaD.rotation.x = -0.35;
+    bracoE.rotation.x = -2.6; bracoD.rotation.x = -2.6;
+    if (jogador.position.y <= 0) { jogador.position.y = 0; jog.vy = 0; jog.noChao = true; }
+  }
+  jogador.rotation.y = jog.yaw;
+  if (velocidade > 0) camYaw += diferencaAngulo(jog.yaw, camYaw) * Math.min(1, dt * 2.4);
+}
+
+function atualizarCarreta(dt, agora) {
+  var acelera = teclas['w'] || teclas['arrowup'] || touch.acelera;
+  var freia = teclas['s'] || teclas['arrowdown'] || touch.re;
+  var esq = teclas['a'] || teclas['arrowleft'] || touch.esq;
+  var dir = teclas['d'] || teclas['arrowright'] || touch.dir;
+  var v = carreta.velocidade;
+  if (acelera) v += 9.5 * dt;
+  else if (freia) v -= (v > 0.4 ? 17 : 6.5) * dt;  // freia forte, depois engata a ré
+  else v -= v * 0.85 * dt;                          // atrito
+  if (teclas[' ']) v -= v * 3.2 * dt;               // freio de mão
+  v = Math.max(-6.5, Math.min(15.5, v));
+  if (Math.abs(v) < 0.06 && !acelera && !freia) v = 0;
+  carreta.velocidade = v;
+
+  var giro = (esq ? 1 : 0) - (dir ? 1 : 0);
+  volanteVisual += (giro * 0.5 - volanteVisual) * Math.min(1, dt * 8);
+  rodasFrente.forEach(function (s) { s.rotation.y = volanteVisual; });
+  if (Math.abs(v) > 0.05) {
+    carreta.yaw += giro * dt * 0.62 * Math.sign(v) * Math.min(1, Math.abs(v) / 5 + 0.25);
+  }
+  var f = frente(carreta.yaw);
+  cabine.position.x += f.x * v * dt;
+  cabine.position.z += f.z * v * dt;
+  if (empurrarColisores(cabine.position, 1.7, true)) carreta.velocidade = v * 0.35;
+
+  // baú articulado: persegue o rumo da cabine (na ré, dobra mais — cuidado!)
+  var taxa = Math.min(1, Math.abs(v) * dt * (v < 0 ? 0.16 : 0.30));
+  carreta.yawBau += diferencaAngulo(carreta.yaw, carreta.yawBau) * taxa;
+  atualizarPosicaoCarreta();
+
+  var giroRoda = v * dt / 0.58;
+  rodasCabine.forEach(function (r) { r.rotation.x += giroRoda; });
+  rodasBau.forEach(function (r) { r.rotation.x += v * Math.cos(diferencaAngulo(carreta.yaw, carreta.yawBau)) * dt / 0.58; });
+
+  if (v < -0.6 && agora >= carreta.bipeEm) { somBipe(); carreta.bipeEm = agora + 0.72; }
+  camYaw += diferencaAngulo(carreta.yaw, camYaw) * Math.min(1, dt * 2.8);
+}
+
+function atualizarCamera(dt, tempo) {
+  var alvo = carreta.dirigindo ? cabine.position : jogador.position;
+  var dist = carreta.dirigindo ? 16.5 : 11;
+  var alt = carreta.dirigindo ? 8.5 : 6.4;
+  if (!jogando) { // telinha inicial: câmera passeando
+    var a = tempo * 0.07;
+    camera.position.set(Math.sin(a) * 26, 13, Math.cos(a) * 26 + 4);
+    camera.lookAt(0, 1.5, 2);
+    return;
+  }
+  var f = frente(camYaw);
+  var desejado = new THREE.Vector3(alvo.x - f.x * dist, alt, alvo.z - f.z * dist);
+  camera.position.lerp(desejado, Math.min(1, dt * 4.5));
+  camera.lookAt(alvo.x + f.x * 2.5, 2.0, alvo.z + f.z * 2.5);
+}
+
+/* ================= mundo vivo ================= */
+function atualizarCanteiros(agora) {
+  canteiros.forEach(function (c) {
+    if (!c.semente) return;
+    var frac = (agora - c.plantadoEm) / c.semente.tempo;
+    var est = frac >= 1 ? 2 : (frac >= 0.45 ? 1 : 0);
+    if (est !== c.estagio) {
+      c.estagio = est; montarPlantacao(c);
+      if (est === 2) toast('✨ ' + c.semente.emoji + ' ' + c.semente.nome + ' maduro na fazenda! Vai colher!');
+    }
+    if (c.estagio === 2) {
+      var p = 1 + Math.sin(agora * 4 + c.x) * 0.05;
+      c.planta.scale.set(p, p, p);
+    } else c.planta.scale.set(1, 1, 1);
+  });
+}
+function atualizarVacas(dt, agora) {
+  vacas.forEach(function (v) {
+    var g = v.grupo;
+    var distJog = dist2d(g.position.x, g.position.z, jogador.position.x, jogador.position.z);
+    var pronta = agora >= v.leiteProntoEm;
+    v.aviso.visible = pronta;
+    if (pronta) v.aviso.position.y = 2.75 + Math.sin(agora * 5 + v.fase) * 0.16;
+    var escalaUbre = pronta ? 1.25 : 0.75;
+    v.ubre.scale.set(escalaUbre, escalaUbre * 0.8, escalaUbre);
+    v.pausa -= dt;
+    var dx = v.alvoX - g.position.x, dz = v.alvoZ - g.position.z;
+    var d = Math.hypot(dx, dz);
+    var andando = false;
+    if (distJog > 3.4 && v.pausa <= 0) {
+      if (d < 0.5) {
+        v.alvoX = 17 + Math.random() * 13.5;
+        v.alvoZ = 16 + Math.random() * 11;
+        v.pausa = 1.5 + Math.random() * 3.5;
+      } else {
+        var alvoYaw = Math.atan2(dx, dz);
+        v.yaw += diferencaAngulo(alvoYaw, v.yaw) * Math.min(1, dt * 2.5);
+        g.position.x += Math.sin(v.yaw) * 0.85 * dt;
+        g.position.z += Math.cos(v.yaw) * 0.85 * dt;
+        andando = true;
+      }
+    }
+    g.rotation.y = v.yaw;
+    var bal = andando ? Math.sin(agora * 6 + v.fase) * 0.5 : 0;
+    v.pernas[0].rotation.x = bal; v.pernas[3].rotation.x = bal;
+    v.pernas[1].rotation.x = -bal; v.pernas[2].rotation.x = -bal;
+    v.cabeca.rotation.x = andando ? 0.08 : (Math.sin(agora * 0.9 + v.fase) > 0.35 ? 0.62 : 0.05); // pastando
+  });
+}
+
+/* dia e noite */
+var faseDia = 8 / 24;             // começa às 8h da manhã
+var DURACAO_DIA = 240;            // 4 minutos por dia inteiro
+var corDia = new THREE.Color(0x87ceeb), corNoite = new THREE.Color(0x101736),
+    corPorDoSol = new THREE.Color(0xff9a5c), corCeu = new THREE.Color();
+var ultimoMinuto = -1;
+function atualizarCeu(dt) {
+  if (jogando) faseDia = (faseDia + dt / DURACAO_DIA) % 1;
+  var ang = (faseDia - 0.25) * Math.PI * 2;
+  var elev = Math.sin(ang);
+  var diaF = Math.max(0, Math.min(1, (elev + 0.18) / 0.55));
+  corCeu.copy(corNoite).lerp(corDia, diaF);
+  var crepusculo = Math.max(0, 1 - Math.abs(elev) / 0.28) * (elev > -0.22 ? 1 : 0);
+  corCeu.lerp(corPorDoSol, crepusculo * 0.55);
+  scene.background.copy(corCeu);
+  scene.fog.color.copy(corCeu);
+  sol.position.set(Math.cos(ang) * 55, Math.max(6, elev * 60), 26);
+  sol.intensity = 0.16 + diaF * 0.92;
+  luzAmbiente.intensity = 0.34 + diaF * 0.55;
+  matLampada.emissiveIntensity = (1 - diaF) * 1.6;
+  matJanela.emissiveIntensity = 0.15 + (1 - diaF) * 1.1;
+  farolCarreta.intensity = carreta.dirigindo ? (1 - diaF) * 1.5 : 0;
+  var hora = Math.floor(faseDia * 24), minuto = Math.floor((faseDia * 24 - hora) * 60);
+  var chave = hora * 60 + minuto;
+  if (chave !== ultimoMinuto) {
+    ultimoMinuto = chave;
+    var icone = elev > 0.12 ? '☀️' : (elev > -0.12 ? '🌇' : '🌙');
+    elRelogio.textContent = icone + ' ' +
+      (hora < 10 ? '0' : '') + hora + ':' + (minuto < 10 ? '0' : '') + minuto;
+  }
+}
+
+/* ================= tela inicial ================= */
+var elInicio = document.getElementById('inicio');
+document.getElementById('btnJogar').addEventListener('click', function () {
+  this.blur();
+  var primeiraVez = !jogando && moedas === 0 && totalItens() === 0;
+  elInicio.classList.add('escondido');
+  jogando = true;
+  camYaw = carreta.dirigindo ? carreta.yaw : jog.yaw;
+  var alvo = carreta.dirigindo ? cabine.position : jogador.position;
+  var f = frente(camYaw);
+  camera.position.set(alvo.x - f.x * 12, 7.5, alvo.z - f.z * 12);
+  somColher();
+  if (primeiraVez)
+    toast('🏡 Bem-vindo à Cidadezinha Pixel! A fazenda fica pra lá 👈 e as vaquinhas pra lá 👉', 4200);
+});
+document.getElementById('btnAjuda').addEventListener('click', function () {
+  this.blur();
+  elInicio.classList.remove('escondido');
+  jogando = false;
+});
+document.getElementById('btnApagar').addEventListener('click', function () {
+  this.blur();
+  if (confirm('Apagar moedas e inventário salvos?')) {
+    moedas = 0; inventario = { milho: 0, cenoura: 0, abobora: 0, leite: 0 };
+    salvar(); atualizarHUD(); toast('Progresso apagado. Começando do zero!');
+  }
+});
+
+/* ================= laço principal ================= */
+var relogio = new THREE.Clock();
+function animar() {
+  requestAnimationFrame(animar);
+  var dt = Math.min(0.05, relogio.getDelta());
+  var agora = performance.now() / 1000;
+  if (jogando) {
+    if (carreta.dirigindo) atualizarCarreta(dt, agora);
+    else atualizarJogador(dt);
+    atualizarBotaoAcao(agora);
+  }
+  atualizarCanteiros(agora);
+  atualizarVacas(dt, agora);
+  atualizarCeu(dt);
+  nuvens.forEach(function (n) {
+    n.position.x += dt * 0.55;
+    if (n.position.x > 62) n.position.x = -62;
+  });
+  atualizarCamera(dt, agora);
+  renderer.render(scene, camera);
+}
+animar();
+})();
+</script>
+</body>
+</html>
