@@ -1,102 +1,1709 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>O Rei do Chopp RPG - Festa Urbana 9:16</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>O Rei do Chopp RPG 3D — A Saga da Praça Alemã</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#87c5e8;
+    font-family:"Segoe UI", system-ui, -apple-system, sans-serif;
+    touch-action:none; user-select:none; -webkit-user-select:none; }
+  #cena { position:fixed; inset:0; }
+  #cena canvas { display:block; }
+  .escondido { display:none !important; }
+
+  /* ===== HUD ===== */
+  #hudEsq { position:fixed; top:8px; left:8px; z-index:10; pointer-events:none;
+    background:rgba(43,24,8,.82); color:#fff7e0; border:3px solid #f5b921; border-radius:12px;
+    padding:8px 11px; min-width:172px; box-shadow:0 4px 14px rgba(0,0,0,.35); }
+  #hudEsq .linha { display:flex; justify-content:space-between; gap:10px; font-weight:800; font-size:14px; }
+  #hudMoedas { color:#ffd23f; }
+  .barra { height:11px; background:rgba(255,255,255,.18); border-radius:6px; overflow:hidden; margin:4px 0 6px; }
+  .barra > div { height:100%; border-radius:6px; transition:width .25s; }
+  #barraHp { background:linear-gradient(90deg,#37b24d,#69db7c); }
+  #barraBebedeira { background:linear-gradient(90deg,#f08c00,#ffd43b); }
+  .rotuloBarra { font-size:11px; font-weight:700; letter-spacing:.6px; opacity:.92;
+    display:flex; justify-content:space-between; }
+  #etiquetas { font-size:12px; font-weight:800; color:#ffb3d9; min-height:15px; }
+
+  #hudDir { position:fixed; top:8px; right:8px; z-index:10; display:flex; flex-direction:column;
+    align-items:flex-end; gap:6px; pointer-events:none; }
+  #linhaBotoesTopo { display:flex; gap:6px; pointer-events:auto; }
+  .btnTopo { width:40px; height:40px; border-radius:11px; border:3px solid #f5b921; cursor:pointer;
+    background:rgba(43,24,8,.85); color:#fff; font-size:19px; font-weight:900; }
+  #missoes { background:rgba(43,24,8,.82); color:#fff7e0; border:3px solid #f5b921; border-radius:12px;
+    padding:7px 11px; font-size:13.5px; font-weight:700; line-height:1.45; box-shadow:0 4px 14px rgba(0,0,0,.35); }
+  #missoes .titulo { font-size:11px; letter-spacing:1.2px; color:#ffd23f; }
+  #missoes .feita { color:#69db7c; text-decoration:line-through; }
+  #minimapa { border:3px solid #f5b921; border-radius:10px; background:#4c8a3f;
+    box-shadow:0 4px 14px rgba(0,0,0,.35); }
+
+  #barraChefeWrap { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:11;
+    width:min(480px,72vw); text-align:center; pointer-events:none; }
+  #barraChefeWrap .nome { color:#fff; font-weight:900; font-size:16px; letter-spacing:1px;
+    text-shadow:0 2px 0 #7f1d1d, 0 3px 8px rgba(0,0,0,.6); }
+  #barraChefeFundo { height:16px; background:rgba(0,0,0,.55); border:3px solid #fff; border-radius:9px; overflow:hidden; }
+  #barraChefe { height:100%; width:100%; background:linear-gradient(90deg,#c92a2a,#ff6b6b); transition:width .2s; }
+
+  #dicaAcao { position:fixed; bottom:158px; left:50%; transform:translateX(-50%); z-index:9;
+    background:rgba(20,20,30,.78); color:#fff; font-weight:800; font-size:14.5px;
+    padding:7px 15px; border-radius:999px; pointer-events:none; white-space:nowrap;
+    max-width:94vw; overflow:hidden; text-overflow:ellipsis; }
+
+  #toast { position:fixed; top:64px; left:50%; transform:translateX(-50%); z-index:12;
+    background:#fff8d6; color:#4a2c05; border:3px solid #b97a06; border-radius:12px;
+    padding:9px 17px; font-weight:800; font-size:15.5px; text-align:center; max-width:92vw;
+    opacity:0; transition:opacity .25s; pointer-events:none; box-shadow:0 5px 16px rgba(0,0,0,.35); }
+  #toast.mostrar { opacity:1; }
+
+  .textoFlutuante { position:fixed; z-index:8; font-weight:900; font-size:16px; pointer-events:none;
+    text-shadow:0 2px 0 rgba(0,0,0,.65), 0 0 6px rgba(0,0,0,.4); transform:translate(-50%,-100%);
+    white-space:nowrap; }
+
+  /* ===== Diálogo ===== */
+  #dialogo { position:fixed; left:50%; bottom:150px; transform:translateX(-50%); z-index:20;
+    width:min(560px,94vw); background:rgba(255,248,225,.97); border:4px solid #8a5a12; border-radius:16px;
+    padding:13px 16px 12px; box-shadow:0 10px 30px rgba(0,0,0,.45); }
+  #dialogoQuem { font-weight:900; color:#8a5a12; font-size:15px; letter-spacing:.4px; margin-bottom:5px; }
+  #dialogoTexto { font-size:16px; line-height:1.45; color:#33200a; font-weight:600; }
+  #dialogoBotoes { display:flex; flex-wrap:wrap; gap:8px; margin-top:11px; }
+  .btnDialogo { flex:1 1 auto; padding:11px 13px; border-radius:11px; border:3px solid #8a5a12;
+    background:linear-gradient(180deg,#ffd43b,#f5b921); color:#4a2c05; font-weight:900; font-size:14.5px;
+    cursor:pointer; font-family:inherit; }
+  .btnDialogo.secundario { background:#fff; }
+  .btnDialogo:active { transform:translateY(2px); }
+
+  /* ===== Controles touch ===== */
+  #joystick { position:fixed; left:16px; bottom:20px; z-index:10; width:126px; height:126px;
+    border-radius:50%; background:rgba(43,24,8,.32); border:3px solid rgba(255,255,255,.8); touch-action:none; }
+  #knob { position:absolute; left:50%; top:50%; width:54px; height:54px; border-radius:50%;
+    background:#f5b921; border:3px solid #fff; box-shadow:0 4px 0 rgba(0,0,0,.35);
+    transform:translate(-50%,-50%); pointer-events:none; }
+  #botoesAcao { position:fixed; right:14px; bottom:18px; z-index:10; display:flex;
+    align-items:flex-end; gap:10px; }
+  .btnAcao { border-radius:50%; border:3px solid #fff; color:#fff; font-weight:900; cursor:pointer;
+    font-family:inherit; box-shadow:0 5px 0 rgba(0,0,0,.4); touch-action:none; }
+  .btnAcao:active { transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,.4); }
+  #btnFalar { width:84px; height:84px; background:#37b24d; font-size:15px; }
+  #btnBrinde { width:74px; height:74px; background:#e8590c; font-size:13.5px; }
+  #btnCorrer { width:62px; height:62px; background:#1971c2; font-size:12px; }
+
+  /* ===== Telas (início / fim / ajuda) ===== */
+  .tela { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center;
+    background:rgba(30,16,4,.55); padding:14px; }
+  .cartao { background:linear-gradient(180deg,#fff8e1,#ffe9b8); border:5px solid #8a5a12; border-radius:20px;
+    max-width:560px; width:100%; max-height:94vh; overflow-y:auto; padding:22px 24px; text-align:center;
+    box-shadow:0 16px 44px rgba(0,0,0,.55); color:#3d2405; }
+  .selo { display:inline-block; background:#7f1d1d; color:#ffd43b; font-weight:900; font-size:12px;
+    letter-spacing:1.4px; padding:5px 13px; border-radius:999px; }
+  .cartao h1 { font-size:clamp(26px,6vw,40px); line-height:1.12; margin:12px 0 8px; color:#7f1d1d; }
+  .cartao p { font-size:15.5px; line-height:1.5; font-weight:600; }
+  .cartao ul { text-align:left; margin:13px auto 4px; max-width:460px; font-size:14.5px;
+    line-height:1.55; font-weight:600; padding-left:20px; }
+  .btnGrande { display:block; width:100%; margin-top:13px; padding:15px; border-radius:14px;
+    border:3px solid #8a5a12; background:linear-gradient(180deg,#ffd43b,#f08c00); color:#4a2c05;
+    font-weight:900; font-size:18px; cursor:pointer; font-family:inherit;
+    box-shadow:0 5px 0 rgba(0,0,0,.3); }
+  .btnGrande.secundario { background:#fff; font-size:15.5px; padding:12px; }
+  .btnGrande:active { transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,.3); }
+  #resumoFim { font-size:16px; font-weight:800; margin-top:8px; }
+
+  @media (max-width:640px) {
+    #hudEsq { min-width:138px; padding:6px 9px; }
+    #hudEsq .linha { font-size:12.5px; }
+    #missoes { font-size:12px; padding:5px 9px; }
+    #minimapa { width:82px; height:62px; }
+    #joystick { width:112px; height:112px; left:11px; bottom:15px; }
+    #btnFalar { width:76px; height:76px; }
+    #btnBrinde { width:66px; height:66px; }
+    #btnCorrer { width:56px; height:56px; }
+    #dialogo { bottom:138px; }
+    #dicaAcao { bottom:140px; font-size:13px; }
+    #barraChefeWrap { top:auto; bottom:150px; width:min(420px,86vw); }
+  }
+</style>
 </head>
 <body>
-    <div id="app-container">
-        <div id="game-wrapper">
-            <canvas id="gameCanvas"></canvas>
+<div id="cena"></div>
 
-            <div id="hud">
-                <div class="hud-box">
-                    <div class="hud-label">
-                        <span id="hero-lvl">LVL 1 BÁVARO</span>
-                        <span id="hero-xp">XP 0/100</span>
-                    </div>
-                    <div class="bar-container" title="Fôlego">
-                        <div id="hp-bar" class="hp-fill"></div>
-                    </div>
-                    <div class="hud-label">
-                        <span>BEBEDEIRA</span>
-                        <span id="drunk-pct">0%</span>
-                    </div>
-                    <div class="bar-container" title="Nível de Embriaguez">
-                        <div id="drunk-bar" class="drunk-fill"></div>
-                    </div>
-                    <div id="status-tags"></div>
-                </div>
+<div id="hudEsq">
+  <div class="linha"><span id="hudNivel">👑 LVL 1 BÁVARO</span><span id="hudMoedas">🪙 0</span></div>
+  <div class="rotuloBarra"><span>FÔLEGO</span><span id="hudXp">XP 0/100</span></div>
+  <div class="barra"><div id="barraHp" style="width:100%"></div></div>
+  <div class="rotuloBarra"><span>🍺 BEBEDEIRA</span><span id="hudBebedeira">0%</span></div>
+  <div class="barra"><div id="barraBebedeira" style="width:0%"></div></div>
+  <div id="etiquetas"></div>
+</div>
 
-                <div class="hud-right">
-                    <button id="sound-btn" title="Ligar/Desligar Som">🔊</button>
-                    <div class="hud-box quest-box">
-                        <div class="hud-label"><span>MISSÕES</span></div>
-                        <div id="quest-list" class="quest-list">
-                            <div>• Carregando...</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+<div id="hudDir">
+  <div id="linhaBotoesTopo">
+    <button class="btnTopo" id="btnSom" title="Ligar/desligar som">🔊</button>
+    <button class="btnTopo" id="btnAjuda" title="Ajuda / pausar">?</button>
+  </div>
+  <div id="missoes">
+    <div class="titulo">📜 MISSÕES</div>
+    <div id="listaMissoes"></div>
+  </div>
+  <canvas id="minimapa" width="110" height="84"></canvas>
+</div>
 
-            <div id="dialog-box" class="hidden">
-                <div id="dialog-speaker">🍺 PERSONAGEM</div>
-                <div id="dialog-text">Texto do diálogo...</div>
-                <div id="dialog-actions">
-                    <button id="dialog-close-btn" class="dlg-btn">CONTINUAR [E]</button>
-                </div>
-            </div>
+<div id="barraChefeWrap" class="escondido">
+  <div class="nome">👑 BARÃO DO CHOPP</div>
+  <div id="barraChefeFundo"><div id="barraChefe"></div></div>
+</div>
 
-            <div id="start-screen" class="overlay-screen">
-                <div class="pixel-badge">ACTION RPG • 9:16 VERTICAL</div>
-                <h1>O REI DO CHOPP<br>A SAGA DA PRAÇA ALEMÃ</h1>
-                <p class="subtitle">
-                    Você é o gerente barbudo de 1,89m da Transportadora de Bobinas de Aço! 
-                    Explore a grande cidade festiva, embarque 4 bobinas no caminhão, 
-                    dance no coreto bávaro, quebre 6 barris e desafie o Barão do Chopp!
-                </p>
-                <div class="controls-box">
-                    <div><span class="key-tag">D-PAD</span> Mover</div>
-                    <div><span class="key-tag">FALAR</span> Interagir</div>
-                    <div><span class="key-tag">BRINDE</span> Quebrar Barril</div>
-                    <div><span class="key-tag">CORRER</span> Dash Rápido</div>
-                </div>
-                <button id="start-btn" class="arcade-btn">🍺 INICIAR AVENTURA</button>
-            </div>
+<div id="dicaAcao" class="escondido"></div>
+<div id="toast"></div>
+<div id="flutuantes"></div>
 
-            <div id="end-screen" class="overlay-screen hidden">
-                <div id="end-badge" class="pixel-badge">FIM DE JORNADA</div>
-                <h1 id="end-title">RESSACA MONSTRA!</h1>
-                <p id="end-desc" class="subtitle"></p>
-                <button id="restart-btn" class="arcade-btn">🔄 JOGAR NOVAMENTE</button>
-            </div>
-        </div>
+<div id="dialogo" class="escondido">
+  <div id="dialogoQuem">💬 PERSONAGEM</div>
+  <div id="dialogoTexto">…</div>
+  <div id="dialogoBotoes"></div>
+</div>
 
-        <div id="mobile-controls">
-            <div class="dpad">
-                <div></div>
-                <button class="dpad-btn" data-dir="up">▲</button>
-                <div></div>
-                <button class="dpad-btn" data-dir="left">◀</button>
-                <div></div>
-                <button class="dpad-btn" data-dir="right">▶</button>
-                <div></div>
-                <button class="dpad-btn" data-dir="down">▼</button>
-                <div></div>
-            </div>
-            <div class="action-pad">
-                <button id="btn-dash" class="rpg-touch-btn btn-c">CORRER</button>
-                <button id="btn-smash" class="rpg-touch-btn btn-b">BRINDE</button>
-                <button id="btn-interact" class="rpg-touch-btn btn-a">FALAR</button>
-            </div>
-        </div>
-    </div>
+<div id="joystick"><div id="knob"></div></div>
+<div id="botoesAcao">
+  <button class="btnAcao" id="btnCorrer">🏃<br>CORRER</button>
+  <button class="btnAcao" id="btnBrinde">🍺<br>BRINDE</button>
+  <button class="btnAcao" id="btnFalar">💬<br>FALAR</button>
+</div>
 
-    <script src="game.js"></script>
+<div class="tela" id="telaInicio">
+  <div class="cartao">
+    <span class="selo">🍺 RPG 3D • A SAGA DA PRAÇA ALEMÃ</span>
+    <h1>O REI DO CHOPP</h1>
+    <p>Você é o gerente barbudo de <b>1,89m</b> da Transportadora de Bobinas de Aço!
+       Explore a cidade festiva em 3D, embarque <b>4 bobinas</b> no caminhão, dance a polca
+       no coreto, quebre <b>6 barris</b> rolantes e desafie o <b>Barão do Chopp</b> pelo título!</p>
+    <ul>
+      <li>🚶 <b>Andar:</b> WASD / setinhas ou o joystick na tela.</li>
+      <li>💬 <b>Falar / interagir:</b> tecla E ou botão FALAR (perto de alguém, da bobina ou do caminhão).</li>
+      <li>🍺 <b>Brinde (ataque):</b> Espaço / J ou botão BRINDE — quebra barris e acerta o Barão.</li>
+      <li>🏃 <b>Correr (dash):</b> Shift / K ou botão CORRER — desvia dos barris e da investida do Barão.</li>
+      <li>🥨 Chopp dá XP, mas sobe a <b>bebedeira</b>! Bretzel da Tia Hilda e o carinho da esposa curam. Bebedeira em 100% = PT na praça! 😵</li>
+    </ul>
+    <button class="btnGrande" id="btnComecar">🍺 INICIAR AVENTURA</button>
+    <button class="btnGrande secundario escondido" id="btnNovaAventura">↻ Começar do zero (apagar progresso)</button>
+  </div>
+</div>
+
+<div class="tela escondido" id="telaFim">
+  <div class="cartao">
+    <span class="selo" id="seloFim">FIM DE JORNADA</span>
+    <h1 id="tituloFim">RESSACA MONSTRA!</h1>
+    <p id="descFim"></p>
+    <p id="resumoFim"></p>
+    <button class="btnGrande" id="btnContinuarFesta">🎉 Continuar na festa</button>
+    <button class="btnGrande secundario" id="btnJogarDeNovo">↻ Nova aventura</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+/* ================================================================
+   O Rei do Chopp RPG 3D — A Saga da Praça Alemã
+   Recriação em Three.js do RPG 2D original: mesma cidade festiva,
+   mesmos NPCs (Esposa, Mestre Hans, Tia Hilda, Maestro Fritz,
+   Carlão e o Barão do Chopp), mesmas missões (4 bobinas, 6 barris,
+   dançar a polca) — agora com batalha em tempo real contra o Barão.
+   ================================================================ */
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+const dist2d = (ax, az, bx, bz) => Math.hypot(bx - ax, bz - az);
+const alea = (a, b) => a + Math.random() * (b - a);
+
+/* ---------- progresso salvo (novo: o original não salvava) ---------- */
+const CHAVE_SAVE = 'rei-do-chopp-rpg-3d-progresso';
+function padraoProgresso() {
+  return { lvl: 1, xp: 0, nextXp: 100, hp: 100, maxHp: 100, drunk: 0, chopps: 0, moedas: 0,
+    carryingCoil: false, coilsDelivered: 0, barrelsSmashed: 0, dancedPolka: false,
+    bossDefeated: false, wifeBlessing: false, wifeHeals: 0, canecoDourado: false };
+}
+let P = padraoProgresso();
+let tinhaSave = false;
+try {
+  const bruto = localStorage.getItem(CHAVE_SAVE);
+  if (bruto) {
+    const lido = JSON.parse(bruto);
+    if (lido && typeof lido === 'object') {
+      const base = padraoProgresso();
+      Object.keys(base).forEach(k => { if (typeof lido[k] === typeof base[k]) base[k] = lido[k]; });
+      P = base; tinhaSave = true;
+    }
+  }
+} catch (e) { /* sem armazenamento: joga sem salvar */ }
+P.hp = clamp(P.hp, 10, P.maxHp);
+P.drunk = clamp(P.drunk, 0, 99); // nunca acordar já em PT
+function salvar() {
+  try { localStorage.setItem(CHAVE_SAVE, JSON.stringify(P)); } catch (e) { /* ok */ }
+}
+
+/* ---------- sons WebAudio simples ---------- */
+let audioCtx = null, somLigado = true;
+function tom(freq, dur, tipo, vol, atraso, freqFim) {
+  if (!somLigado) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t0 = audioCtx.currentTime + (atraso || 0);
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = tipo || 'sine';
+    o.frequency.setValueAtTime(freq, t0);
+    if (freqFim) o.frequency.exponentialRampToValueAtTime(Math.max(30, freqFim), t0 + dur);
+    g.gain.setValueAtTime(vol || 0.05, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  } catch (e) { /* sem áudio: segue o jogo */ }
+}
+const somBeber = () => { tom(520, 0.12, 'sine', 0.05, 0, 300); tom(780, 0.1, 'triangle', 0.04, 0.1); };
+const somQuebrar = () => { tom(180, 0.16, 'square', 0.06, 0, 60); tom(90, 0.22, 'triangle', 0.07, 0.02, 45); };
+const somMissao = () => [523, 659, 784, 1047].forEach((f, i) => tom(f, 0.16, 'triangle', 0.055, i * 0.1));
+const somNivel = () => [392, 523, 659, 784, 1047].forEach((f, i) => tom(f, 0.2, 'triangle', 0.06, i * 0.11));
+const somCura = () => { tom(659, 0.18, 'sine', 0.05); tom(880, 0.24, 'sine', 0.05, 0.13); };
+const somDor = () => tom(220, 0.16, 'sawtooth', 0.05, 0, 110);
+const somDash = () => tom(300, 0.16, 'sine', 0.035, 0, 900);
+const somGolpe = () => tom(700, 0.1, 'square', 0.035, 0, 240);
+const somPolca = () => [523, 659, 784, 659, 880, 784, 659, 523, 587, 659, 523].forEach((f, i) =>
+  tom(f, 0.17, 'triangle', 0.055, i * 0.16));
+const somChefe = () => { tom(147, 0.5, 'sawtooth', 0.06); tom(196, 0.5, 'sawtooth', 0.05, 0.28); tom(147, 0.7, 'sawtooth', 0.06, 0.56); };
+
+/* ---------- cena Three.js ---------- */
+const MUNDO = { hw: 57, hd: 42 }; // metade da largura/profundidade jogável
+const cena = new THREE.Scene();
+cena.background = new THREE.Color(0x87c5e8);
+cena.fog = new THREE.Fog(0x87c5e8, 90, 190);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 300);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = false; // sombras falsas (blob) = leve no celular
+$('cena').appendChild(renderer.domElement);
+cena.add(new THREE.HemisphereLight(0xd8f0ff, 0x6a9a4f, 0.95));
+const sol = new THREE.DirectionalLight(0xfff2d0, 0.75);
+sol.position.set(40, 70, 25);
+cena.add(sol);
+
+const cacheMat = {};
+function mat(cor) {
+  if (!cacheMat[cor]) cacheMat[cor] = new THREE.MeshLambertMaterial({ color: cor });
+  return cacheMat[cor];
+}
+function caixa(pai, w, h, d, cor, x, y, z, ry) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(cor));
+  m.position.set(x, y, z); if (ry) m.rotation.y = ry;
+  pai.add(m); return m;
+}
+function cilindro(pai, rTopo, rBase, h, cor, x, y, z, seg) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rTopo, rBase, h, seg || 12), mat(cor));
+  m.position.set(x, y, z); pai.add(m); return m;
+}
+function esfera(pai, r, cor, x, y, z) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), mat(cor));
+  m.position.set(x, y, z); pai.add(m); return m;
+}
+function cone(pai, r, h, cor, x, y, z, seg) {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg || 12), mat(cor));
+  m.position.set(x, y, z); pai.add(m); return m;
+}
+const geoBlob = new THREE.CircleGeometry(1, 18);
+const matBlob = new THREE.MeshBasicMaterial({ color: 0x14300f, transparent: true, opacity: 0.28, depthWrite: false });
+function sombraFalsa(pai, rx, rz, x, z) {
+  const m = new THREE.Mesh(geoBlob, matBlob);
+  m.rotation.x = -Math.PI / 2;
+  m.scale.set(rx, rz, 1);
+  m.position.set(x || 0, 0.03, z || 0);
+  pai.add(m); return m;
+}
+function rotulo(texto, corFundo, corTexto, largura) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96;
+  const g = c.getContext('2d');
+  g.fillStyle = corFundo || 'rgba(43,24,8,0.88)';
+  const r = 26;
+  g.beginPath();
+  g.moveTo(r, 4); g.arcTo(508, 4, 508, 92, r); g.arcTo(508, 92, 4, 92, r);
+  g.arcTo(4, 92, 4, 4, r); g.arcTo(4, 4, 508, 4, r); g.closePath(); g.fill();
+  g.strokeStyle = '#f5b921'; g.lineWidth = 5; g.stroke();
+  g.fillStyle = corTexto || '#fff7e0';
+  g.font = '900 44px "Segoe UI", sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(texto, 256, 50, 480);
+  const tex = new THREE.CanvasTexture(c);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
+  const w = largura || 7;
+  sp.scale.set(w, w * 96 / 512, 1);
+  return sp;
+}
+
+/* ---------- estado do jogo ---------- */
+let estado = 'menu'; // menu | jogando | fim
+let dialogoAberto = false, escolhasDialogo = [];
+let ajudaAberta = false;
+let tempoJogo = 0;
+const jogador = { x: -33, z: 5, angulo: Math.PI / 2, andando: false, passo: 0,
+  dashT: 0, dashCd: 0, smashT: 0, smashCd: 0, dancaT: 0, invulnT: 0 };
+const solidos = [];   // {x,z,hw,hd}
+const npcs = [];      // {id,nome,papel,x,z,grupo,corMapa,marcador}
+const bobinas = [];   // {x,z,grupo,coletada}
+const barris = [];    // {x,z,vx,vz,min,max,eixo,grupo,giro}
+const itens = [];     // {x,z,tipo,grupo,respawn}
+const festivos = [];  // transeuntes decorativos
+let grupoJogador, bobinaCarregada, canecoJogador;
+let caminhao = { x: 17, z: 31, bobinasNoCaminhao: [] };
+let chefe = null;    // batalha: {hp,maxHp,estado,t,dirX,dirZ,tiroT}
+const barrisChefe = []; // barris arremessados pelo Barão
+const particulas = [];
+const textosFlut = [];
+
+function registrarSolido(x, z, hw, hd) { solidos.push({ x, z, hw, hd }); }
+function colide(x, z, raio) {
+  if (x < -MUNDO.hw + raio || x > MUNDO.hw - raio || z < -MUNDO.hd + raio || z > MUNDO.hd - raio) return true;
+  for (const s of solidos) {
+    if (Math.abs(x - s.x) < s.hw + raio && Math.abs(z - s.z) < s.hd + raio) return true;
+  }
+  return false;
+}
+
+/* ---------- personagens 3D ---------- */
+function criarPersonagem(op) {
+  op = op || {};
+  const g = new THREE.Group();
+  const pele = op.pele || 0xf2c49b;
+  const camisa = op.camisa || 0x2f6db3;
+  const calca = op.calca || 0x4a3728;
+  const largura = op.largura || 1;
+  sombraFalsa(g, 0.62, 0.5);
+  // pernas (pivô no quadril)
+  function perna(lado) {
+    const p = new THREE.Group(); p.position.set(0.19 * lado * largura, 0.95, 0);
+    caixa(p, 0.3, 0.9, 0.34, calca, 0, -0.45, 0);
+    caixa(p, 0.34, 0.16, 0.52, 0x33241a, 0, -0.9, 0.08); // sapato
+    g.add(p); return p;
+  }
+  function braco(lado) {
+    const b = new THREE.Group(); b.position.set(0.52 * lado * largura, 1.62, 0);
+    caixa(b, 0.27, 0.72, 0.3, camisa, 0, -0.3, 0);
+    esfera(b, 0.17, pele, 0, -0.72, 0); // mão
+    g.add(b); return b;
+  }
+  const pernaE = perna(-1), pernaD = perna(1);
+  const bracoE = braco(-1), bracoD = braco(1);
+  const torso = caixa(g, 0.92 * largura, 0.85, 0.55, camisa, 0, 1.32, 0);
+  if (op.colete) caixa(g, 0.96 * largura, 0.5, 0.59, op.colete, 0, 1.45, 0);
+  if (op.avental) caixa(g, 0.7, 0.75, 0.06, 0xf8f4e8, 0, 1.2, 0.31);
+  if (op.saia) cone(g, 0.72, 0.95, op.saia, 0, 0.62, 0, 14);
+  esfera(g, 0.36, pele, 0, 2.08, 0); // cabeça
+  esfera(g, 0.09, pele, 0, 2.04, 0.36); // nariz
+  if (op.barba) caixa(g, 0.52, 0.55, 0.2, op.barba, 0, 1.82, 0.27);
+  if (op.cabelo) esfera(g, 0.38, op.cabelo, 0, 2.2, -0.05);
+  if (op.chapeu) {
+    cilindro(g, 0.52, 0.55, 0.09, op.chapeu, 0, 2.36, 0, 14); // aba
+    cilindro(g, 0.34, 0.38, 0.34, op.chapeu, 0, 2.52, 0, 14); // copa
+    if (op.chapeuFaixa) cilindro(g, 0.39, 0.4, 0.13, op.chapeuFaixa, 0, 2.42, 0, 14);
+  }
+  if (op.coroa) {
+    cilindro(g, 0.4, 0.42, 0.26, 0xffd23f, 0, 2.46, 0, 10);
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * Math.PI * 2;
+      cone(g, 0.1, 0.3, 0xffd23f, Math.cos(a) * 0.34, 2.7, Math.sin(a) * 0.34, 6);
+    }
+  }
+  if (op.caneco) {
+    const can = new THREE.Group();
+    cilindro(can, 0.17, 0.15, 0.34, op.caneco, 0, 0, 0, 10);
+    cilindro(can, 0.18, 0.18, 0.1, 0xfff6e0, 0, 0.2, 0, 10); // espuma
+    const alca = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 8, 14), mat(op.caneco));
+    alca.position.x = 0.2; can.add(alca);
+    can.position.set(0, -0.78, 0.12);
+    bracoD.add(can);
+    g.userData.caneco = can;
+  }
+  g.userData.pernaE = pernaE; g.userData.pernaD = pernaD;
+  g.userData.bracoE = bracoE; g.userData.bracoD = bracoD;
+  g.userData.torso = torso;
+  if (op.escala) g.scale.setScalar(op.escala);
+  return g;
+}
+function animarPersonagem(g, passo, andando, dancando, smashT, tempo) {
+  const u = g.userData;
+  if (dancando) {
+    const b = Math.abs(Math.sin(tempo * 9)) * 0.34;
+    g.position.y = b;
+    u.bracoE.rotation.z = 2.5 + Math.sin(tempo * 9) * 0.5;
+    u.bracoD.rotation.z = -2.5 - Math.cos(tempo * 9) * 0.5;
+    u.pernaE.rotation.x = Math.sin(tempo * 9) * 0.7;
+    u.pernaD.rotation.x = -Math.sin(tempo * 9) * 0.7;
+    return;
+  }
+  g.position.y = andando ? Math.abs(Math.sin(passo)) * 0.09 : Math.sin(tempo * 2 + passo) * 0.02;
+  const swing = andando ? Math.sin(passo) * 0.75 : 0;
+  u.pernaE.rotation.x = swing;
+  u.pernaD.rotation.x = -swing;
+  u.bracoE.rotation.x = -swing * 0.8;
+  if (smashT > 0) {
+    // braço do caneco desce com força (brinde!)
+    const k = 1 - smashT / 0.32;
+    u.bracoD.rotation.x = -2.4 + Math.sin(Math.min(1, k) * Math.PI) * 2.9;
+  } else {
+    u.bracoD.rotation.x = swing * 0.8;
+  }
+  u.bracoE.rotation.z = 0.12; u.bracoD.rotation.z = -0.12;
+}
+
+/* ---------- construção da Praça Alemã ---------- */
+function construirChao() {
+  const chao = new THREE.Mesh(new THREE.PlaneGeometry(150, 115), mat(0x5da24a));
+  chao.rotation.x = -Math.PI / 2; chao.position.y = -0.02;
+  cena.add(chao);
+  function piso(w, d, cor, x, z, y) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(cor));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, y || 0.01, z);
+    cena.add(m); return m;
+  }
+  piso(64, 40, 0xd9c9a3, 2, -2);              // praça central de pedra
+  piso(120, 7, 0xcbb489, 0, -19);             // avenida norte
+  piso(7, 84, 0xcbb489, -33, 2);              // rua oeste
+  piso(58, 30, 0xb8a888, 32, 27);             // pátio da transportadora
+  piso(20, 14, 0x7fbf5f, -40, -4);            // jardim da esposa
+  // flores do jardim
+  const coresFlor = [0xff5d8f, 0xffd23f, 0xffffff, 0xc77dff, 0xff8c42];
+  for (let i = 0; i < 42; i++) {
+    esfera(cena, 0.16, coresFlor[i % coresFlor.length],
+      -49 + Math.random() * 18, 0.22, -10 + Math.random() * 12);
+  }
+  // cerca viva em volta do mundo
+  for (let x = -MUNDO.hw - 2; x <= MUNDO.hw + 2; x += 4) {
+    esfera(cena, 1.7, 0x2e6b34, x, 1.1, -MUNDO.hd - 2.5);
+    esfera(cena, 1.7, 0x2e6b34, x, 1.1, MUNDO.hd + 2.5);
+  }
+  for (let z = -MUNDO.hd; z <= MUNDO.hd; z += 4) {
+    esfera(cena, 1.7, 0x2e6b34, -MUNDO.hw - 2.5, 1.1, z);
+    esfera(cena, 1.7, 0x2e6b34, MUNDO.hw + 2.5, 1.1, z);
+  }
+}
+function arvore(x, z, escala) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  sombraFalsa(g, 1.6, 1.3);
+  cilindro(g, 0.28, 0.4, 2.2, 0x7a4a21, 0, 1.1, 0, 8);
+  esfera(g, 1.7, 0x2f7d32, 0, 3.4, 0);
+  esfera(g, 1.25, 0x43a047, 1.05, 2.7, 0.3);
+  esfera(g, 1.15, 0x66bb4a, -1.0, 2.85, -0.25);
+  g.scale.setScalar(escala || 1);
+  cena.add(g);
+  registrarSolido(x, z, 0.55, 0.55);
+  return g;
+}
+function poste(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  cilindro(g, 0.09, 0.12, 4.4, 0x3d4a3a, 0, 2.2, 0, 8);
+  esfera(g, 0.34, 0xfff3b0, 0, 4.55, 0);
+  cone(g, 0.55, 0.5, 0x2e6b34, 0, 4.95, 0, 10);
+  cena.add(g);
+  registrarSolido(x, z, 0.3, 0.3);
+}
+function predio(x, z, w, d, h, parede, telhado, nome) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  sombraFalsa(g, w * 0.58, d * 0.62);
+  caixa(g, w, h, d, parede, 0, h / 2, 0);
+  // vigas estilo enxaimel na frente
+  for (let i = -1; i <= 1; i++) caixa(g, 0.28, h, 0.1, 0x6b4423, i * w * 0.36, h / 2, d / 2 + 0.04);
+  caixa(g, w, 0.28, 0.1, 0x6b4423, 0, h * 0.55, d / 2 + 0.04);
+  const teto = cone(g, Math.max(w, d) * 0.74, h * 0.62, telhado, 0, h + h * 0.31, 0, 4);
+  teto.rotation.y = Math.PI / 4;
+  teto.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d));
+  caixa(g, 1.5, 2.5, 0.14, 0x6b4423, 0, 1.25, d / 2 + 0.05); // porta
+  [-0.32, 0.32].forEach(k => {
+    caixa(g, 1.25, 1.25, 0.12, 0xa8dadc, k * w, h * 0.62, d / 2 + 0.05);
+    caixa(g, 1.45, 0.22, 0.3, 0xc0392b, k * w, h * 0.62 - 0.78, d / 2 + 0.14); // floreira
+  });
+  if (nome) {
+    const r = rotulo(nome, null, null, Math.min(11, w * 0.92));
+    r.position.set(0, h + 0.4, d / 2 + 0.7);
+    g.add(r);
+  }
+  cena.add(g);
+  registrarSolido(x, z, w / 2, d / 2);
+  return g;
+}
+function barraca(x, z, corToldo, nome) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  sombraFalsa(g, 4.4, 2.6);
+  caixa(g, 7.4, 1.25, 2.6, 0x8a5a2b, 0, 0.85, 0.5);          // balcão
+  caixa(g, 7.8, 0.22, 3.0, 0xa06a33, 0, 1.55, 0.5);
+  caixa(g, 7.4, 2.6, 0.3, 0xf3e2c2, 0, 1.3, -1.7);           // fundo
+  [[-3.6, 1.7], [3.6, 1.7], [-3.6, -1.7], [3.6, -1.7]].forEach(p =>
+    cilindro(g, 0.11, 0.11, 3.6, 0x6b4423, p[0], 1.8, p[1], 8));
+  // toldo listrado
+  for (let i = 0; i < 6; i++) {
+    const faixa = caixa(g, 1.42, 0.14, 4.6, i % 2 ? 0xffffff : corToldo, -3.55 + i * 1.42, 3.75, 0);
+    faixa.rotation.x = 0.16;
+  }
+  const r = rotulo(nome, null, null, 7.6);
+  r.position.set(0, 4.75, 0.6); g.add(r);
+  cena.add(g);
+  registrarSolido(x, z - 0.2, 3.9, 2.1);
+  return g;
+}
+function mesaFestiva(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  sombraFalsa(g, 2.3, 1.5);
+  caixa(g, 3.4, 0.16, 1.3, 0xa06a33, 0, 1.05, 0);
+  caixa(g, 3.4, 0.13, 0.5, 0x8a5a2b, 0, 0.6, 1.05);
+  caixa(g, 3.4, 0.13, 0.5, 0x8a5a2b, 0, 0.6, -1.05);
+  [[-1.5, 0], [1.5, 0]].forEach(p => caixa(g, 0.18, 1.0, 1.1, 0x6b4423, p[0], 0.5, p[1]));
+  cilindro(g, 0.15, 0.13, 0.32, 0xf5b921, -0.9, 1.3, 0.2, 8);
+  cilindro(g, 0.15, 0.13, 0.32, 0xf5b921, 0.7, 1.3, -0.25, 8);
+  cilindro(g, 0.06, 0.06, 2.6, 0x6b4423, 0, 2.2, 0, 8);
+  cone(g, 2.1, 0.8, 0x2e8b57, 0, 3.6, 0, 10);
+  cena.add(g);
+  registrarSolido(x, z, 1.8, 1.25);
+}
+function bandeirinhas(x1, z1, x2, z2) {
+  const cores = [0xe63946, 0xffd23f, 0x2a9d8f, 0x4361ee, 0xff8c42, 0xffffff];
+  const n = 11;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t;
+    const y = 6.4 - Math.sin(t * Math.PI) * 1.15;
+    const f = caixa(cena, 0.62, 0.85, 0.05, cores[i % cores.length], x, y, z);
+    f.rotation.y = Math.atan2(x2 - x1, z2 - z1) + Math.PI / 2;
+  }
+}
+function construirCidade() {
+  construirChao();
+  // Avenida norte (como no original)
+  predio(-43, -31, 15, 10, 7, 0xfef3c7, 0x991b1b, 'GASTHAUS');
+  predio(-24, -31, 16, 10, 8, 0xe0f2fe, 0x1e3a8a, 'BIERHALLE');
+  predio(-5, -31, 15, 10, 9, 0xfce7f3, 0x831843, 'RATHAUS');
+  predio(46, -31, 15, 10, 7, 0xfef3c7, 0x15803d, 'BRAUEREI');
+  predio(-46, 16, 14, 10, 8, 0xe0f2fe, 0x991b1b, 'HOTEL BAVARIA');
+  // Tenda Real da Oktoberfest (nordeste) — casa do Barão
+  (function tendaReal() {
+    const g = new THREE.Group(); g.position.set(24, 0, -30);
+    sombraFalsa(g, 11, 7.5);
+    caixa(g, 19, 5.2, 11, 0xf8ecd2, 0, 2.6, 0);
+    for (let i = 0; i < 7; i++)
+      caixa(g, 2.75, 5.2, 0.16, i % 2 ? 0x2a6db3 : 0xffffff, -8.25 + i * 2.75, 2.6, 5.56);
+    const teto = cone(g, 13.4, 5.6, 0x2a6db3, 0, 8.0, 0, 4);
+    teto.rotation.y = Math.PI / 4; teto.scale.set(1.18, 1, 0.72);
+    cilindro(g, 0.09, 0.09, 3.4, 0x6b4423, 0, 12.2, 0, 8);
+    caixa(g, 2.6, 1.3, 0.08, 0xffd23f, 1.35, 13.2, 0);
+    caixa(g, 3.4, 3.8, 0.2, 0x5b3a17, 0, 1.9, 5.62); // entrada
+    const r = rotulo('👑 TENDA REAL OKTOBERFEST', 'rgba(127,29,29,0.92)', '#ffd43b', 15);
+    r.position.set(0, 6.6, 6.1); g.add(r);
+    cena.add(g);
+    registrarSolido(24, -30, 9.6, 5.6);
+  })();
+  // Barracas da praça central
+  barraca(-9, -11, 0x2e8b57, '🍺 CHOPP GELADO');
+  barraca(8, -11, 0xe8590c, '🥨 BRETZEL & WURST');
+  barraca(33, -10, 0x7f1d1d, '🍺 CHOPP ARTESANAL');
+  // Fonte da praça
+  (function fonte() {
+    const g = new THREE.Group(); g.position.set(-16, 0, 7);
+    sombraFalsa(g, 3.6, 3.6);
+    cilindro(g, 3.2, 3.5, 0.9, 0xb8c4cc, 0, 0.45, 0, 18);
+    cilindro(g, 2.9, 2.9, 0.25, 0x4dabf7, 0, 0.85, 0, 18);
+    cilindro(g, 0.4, 0.6, 2.2, 0x9fb3bd, 0, 1.6, 0, 10);
+    cilindro(g, 1.2, 0.8, 0.4, 0xb8c4cc, 0, 2.8, 0, 14);
+    esfera(g, 0.42, 0x74c0fc, 0, 3.5, 0);
+    cena.add(g);
+    registrarSolido(-16, 7, 3.4, 3.4);
+    return g;
+  })();
+  // Coreto da Banda Bávara (sudoeste)
+  (function coreto() {
+    const g = new THREE.Group(); g.position.set(-38, 0, 29);
+    sombraFalsa(g, 7.6, 5.6);
+    caixa(g, 14, 1.1, 9, 0xa06a33, 0, 0.55, 0);            // palco
+    caixa(g, 14.6, 0.3, 9.6, 0xc98f4e, 0, 1.2, 0);
+    [[-6.4, -3.9], [6.4, -3.9], [-6.4, 3.9], [6.4, 3.9]].forEach(p =>
+      cilindro(g, 0.22, 0.22, 5.6, 0x6b4423, p[0], 3.9, p[1], 8));
+    const teto = cone(g, 10.6, 3.6, 0x0284c7, 0, 8.4, 0, 4);
+    teto.rotation.y = Math.PI / 4; teto.scale.set(1.06, 1, 0.72);
+    caixa(g, 13.4, 2.6, 0.25, 0x7f1d1d, 0, 2.6, -4.35);    // cortina de fundo
+    const r = rotulo('🎺 CORETO BANDA BÁVARA', null, null, 12.5);
+    r.position.set(0, 6.9, 4.6); g.add(r);
+    cena.add(g);
+    registrarSolido(-38, 29, 7.1, 4.6);
+  })();
+  // Transportadora de Bobinas de Aço (sudeste): galpão + caminhão prancha
+  predio(42, 33, 24, 11, 7.5, 0xd7dde3, 0x546e7a, 'TRANSPORTADORA AÇO');
+  construirCaminhao();
+  // mesas, árvores, postes, bandeirinhas
+  [[-20, -3], [0, 2], [18, 3], [-2, 14], [20, -2], [-26, 14], [38, 6], [-14, -20]]
+    .forEach(p => mesaFestiva(p[0], p[1]));
+  [[-52, -14], [-52, 26], [-30, -24], [12, -24], [52, -16], [52, 14], [-14, 24],
+   [2, 30], [-52, -34], [14, 16], [-26, -6], [44, -20]].forEach(p => arvore(p[0], p[1], alea(0.9, 1.25)));
+  [[-24, -17], [10, -17], [-24, 12], [14, 12], [36, 16], [-44, 2]].forEach(p => poste(p[0], p[1]));
+  bandeirinhas(-24, -17, 10, -17);
+  bandeirinhas(-24, 12, 14, 12);
+  bandeirinhas(10, -17, 14, 12);
+  bandeirinhas(-24, -17, -24, 12);
+}
+function criarBobinaMesh(escala) {
+  const g = new THREE.Group();
+  const corpo = cilindro(g, 1.15, 1.15, 1.25, 0x9fb6c4, 0, 0, 0, 20);
+  corpo.rotation.x = Math.PI / 2;
+  const miolo = cilindro(g, 0.48, 0.48, 1.32, 0x37474f, 0, 0, 0, 16);
+  miolo.rotation.x = Math.PI / 2;
+  [-0.45, 0.45].forEach(z => {
+    const cinta = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.07, 8, 24), mat(0xe8590c));
+    cinta.position.z = z; g.add(cinta);
+  });
+  if (escala) g.scale.setScalar(escala);
+  return g;
+}
+function construirCaminhao() {
+  const g = new THREE.Group(); g.position.set(caminhao.x, 0, caminhao.z);
+  sombraFalsa(g, 8.6, 2.6);
+  caixa(g, 11.5, 0.5, 3.4, 0x8d99ae, -1.6, 1.55, 0);        // prancha
+  caixa(g, 11.5, 0.7, 0.25, 0xe63946, -1.6, 1.95, 1.62);
+  caixa(g, 11.5, 0.7, 0.25, 0xe63946, -1.6, 1.95, -1.62);
+  caixa(g, 3.6, 3.1, 3.3, 0xc92a2a, 6.2, 2.35, 0);          // cabine vermelha
+  caixa(g, 0.2, 1.3, 2.7, 0xa8dadc, 8.05, 2.95, 0);         // para-brisa
+  caixa(g, 3.7, 0.5, 3.4, 0x8f1d1d, 6.2, 4.1, 0);
+  [[-5.6, 1.65], [-3.4, 1.65], [5.6, 1.65], [-5.6, -1.65], [-3.4, -1.65], [5.6, -1.65]].forEach(p => {
+    const roda = cilindro(g, 0.78, 0.78, 0.5, 0x22262b, p[0], 0.78, p[1], 16);
+    roda.rotation.x = Math.PI / 2;
+    const calota = cilindro(g, 0.34, 0.34, 0.54, 0xced4da, p[0], 0.78, p[1], 12);
+    calota.rotation.x = Math.PI / 2;
+  });
+  const r = rotulo('🚛 CAMINHÃO PRANCHA', null, null, 9);
+  r.position.set(-1.6, 5.6, 0); g.add(r);
+  // vagas das 4 bobinas na prancha
+  for (let i = 0; i < 4; i++) {
+    const b = criarBobinaMesh(1);
+    b.position.set(-6.2 + i * 2.9, 3.0, 0);
+    b.visible = i < P.coilsDelivered;
+    g.add(b);
+    caminhao.bobinasNoCaminhao.push(b);
+  }
+  cena.add(g);
+  registrarSolido(caminhao.x, caminhao.z, 8.2, 1.9);
+}
+function criarBarrilMesh() {
+  const fora = new THREE.Group();
+  const giro = new THREE.Group();
+  const geo = new THREE.CylinderGeometry(0.78, 0.78, 1.35, 14);
+  geo.rotateX(Math.PI / 2); // eixo em Z: rola como roda
+  const corpo = new THREE.Mesh(geo, mat(0xa06a33));
+  giro.add(corpo);
+  [-0.5, 0, 0.5].forEach(z => {
+    const aro = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.07, 8, 20), mat(0x5b3a17));
+    aro.position.z = z; giro.add(aro);
+  });
+  const tampa = cilindro(giro, 0.62, 0.62, 0.08, 0xc98f4e, 0, 0, 0.7, 14);
+  tampa.rotation.x = Math.PI / 2;
+  fora.add(giro);
+  sombraFalsa(fora, 0.95, 0.8);
+  fora.userData.giro = giro;
+  return fora;
+}
+
+/* ---------- povo da praça ---------- */
+function adicionarNpc(id, nome, papel, x, z, op, corMapa, rotuloTexto) {
+  const grupo = criarPersonagem(op);
+  grupo.position.set(x, 0, z);
+  grupo.rotation.y = op.olhando !== undefined ? op.olhando : 0;
+  const r = rotulo(rotuloTexto || nome, null, null, 5.4);
+  r.position.y = 3.35;
+  grupo.add(r);
+  const marcador = rotulo('!', 'rgba(201,42,42,0.95)', '#ffffff', 1.15);
+  marcador.position.y = 4.35;
+  marcador.visible = false;
+  grupo.add(marcador);
+  cena.add(grupo);
+  const npc = { id, nome, papel, x, z, grupo, corMapa, marcador, passo: Math.random() * 6 };
+  npcs.push(npc);
+  return npc;
+}
+function construirPovo() {
+  // herói: gerente barbudo de 1,89m
+  grupoJogador = criarPersonagem({ camisa: 0x2f6db3, colete: 0x8a5a2b, calca: 0x37474f,
+    barba: 0x4a2f1d, chapeu: 0x2e6b34, chapeuFaixa: 0xffd23f,
+    caneco: P.canecoDourado ? 0xffd23f : 0xf5b921, escala: 1.09 });
+  grupoJogador.position.set(jogador.x, 0, jogador.z);
+  canecoJogador = grupoJogador.userData.caneco;
+  bobinaCarregada = criarBobinaMesh(0.62);
+  bobinaCarregada.position.set(0, 3.35, 0);
+  bobinaCarregada.visible = P.carryingCoil;
+  grupoJogador.add(bobinaCarregada);
+  cena.add(grupoJogador);
+
+  adicionarNpc('esposa', 'ESPOSA', 'wife', -40, -1,
+    { camisa: 0xff5d8f, saia: 0xe63946, cabelo: 0x6b3a1d, olhando: Math.PI / 2 }, '#ff5d8f', '❤️ ESPOSA');
+  adicionarNpc('hans', 'MESTRE HANS', 'bartender', -9, -7.6,
+    { camisa: 0xf8f4e8, avental: 0x2e8b57, barba: 0xd8d3c3, chapeu: 0x15803d, caneco: 0xf5b921 }, '#37b24d', '🍺 MESTRE HANS');
+  adicionarNpc('hilda', 'TIA HILDA', 'pretzel', 8, -7.6,
+    { camisa: 0xe8590c, saia: 0x8a5a2b, cabelo: 0xf1e3c8 }, '#ff922b', '🥨 TIA HILDA');
+  adicionarNpc('fritz', 'MAESTRO FRITZ', 'musician', -38, 23.2,
+    { camisa: 0x0284c7, chapeu: 0xfef08a, chapeuFaixa: 0x0284c7 }, '#4dabf7', '🎺 MAESTRO FRITZ');
+  adicionarNpc('carlao', 'CARLÃO', 'foreman', 29, 22,
+    { camisa: 0xea580c, chapeu: 0xfacc15, barba: 0x2b2b2b }, '#ffa94d', '🦺 CARLÃO');
+  adicionarNpc('barao', 'BARÃO DO CHOPP', 'boss', 24, -20.5,
+    { camisa: 0x7f1d1d, colete: 0x5b1414, calca: 0x33241a, barba: 0x1f1a17, coroa: true,
+      caneco: 0xffd23f, largura: 1.35, escala: 1.18 }, '#ff2e2e', '👑 BARÃO DO CHOPP');
+
+  // transeuntes festivos passeando
+  const cores = [0xe63946, 0x4361ee, 0x2a9d8f, 0xf4845f, 0x9b5de5, 0xef476f, 0x06d6a0, 0xff9f1c];
+  for (let i = 0; i < 8; i++) {
+    const g = criarPersonagem({ camisa: cores[i], chapeu: cores[(i + 3) % cores.length],
+      saia: i % 2 ? cores[(i + 5) % cores.length] : null, caneco: i % 3 ? null : 0xf5b921 });
+    const f = { grupo: g, x: alea(-28, 30), z: alea(-16, 16), tx: 0, tz: 0, passo: Math.random() * 6, espera: alea(0, 3) };
+    f.tx = f.x; f.tz = f.z;
+    g.position.set(f.x, 0, f.z);
+    cena.add(g);
+    festivos.push(f);
+  }
+}
+function construirObjetos() {
+  // 4 bobinas de aço no pátio (à direita do caminhão)
+  const posBobinas = [[36, 19], [41, 19], [46, 19], [51, 19]];
+  posBobinas.forEach((p, i) => {
+    const g = criarBobinaMesh(1.12);
+    g.position.set(p[0], 1.3, p[1]);
+    sombraFalsa(g, 1.35, 1.1).position.y = -1.26;
+    const jaFoi = i < P.coilsDelivered || (P.carryingCoil && i === P.coilsDelivered);
+    g.visible = !jaFoi;
+    cena.add(g);
+    bobinas.push({ x: p[0], z: p[1], grupo: g, coletada: jaFoi });
+  });
+  // 6 barris rolantes (mesmos trajetos do original, adaptados)
+  const defBarris = [
+    { x: -14, z: -16, eixo: 'x', min: -26, max: 6, vel: 3.4 },
+    { x: 14, z: 2, eixo: 'z', min: -4, max: 16, vel: 3.4 },
+    { x: 40, z: -2, eixo: 'x', min: 24, max: 52, vel: 3.7 },
+    { x: -18, z: 20, eixo: 'x', min: -28, max: 2, vel: 3.4 },
+    { x: 24, z: 12, eixo: 'z', min: 2, max: 20, vel: 3.7 },
+    { x: 8, z: -20, eixo: 'x', min: -2, max: 20, vel: 3.4 }
+  ];
+  defBarris.forEach((d, i) => {
+    if (i < P.barrelsSmashed) return; // já quebrados em visita anterior
+    const g = criarBarrilMesh();
+    g.position.set(d.x, 0.8, d.z);
+    if (d.eixo === 'z') g.rotation.y = Math.PI / 2;
+    cena.add(g);
+    barris.push({ x: d.x, z: d.z, eixo: d.eixo, min: d.min, max: d.max,
+      vel: d.vel * (i % 2 ? -1 : 1), grupo: g });
+  });
+  // canecos e bretzels espalhados (respawn igual ao original)
+  const posItens = [
+    ['chopp', -26, -8], ['chopp', 2, 8], ['chopp', 24, -14], ['chopp', 44, 2],
+    ['chopp', -30, 22], ['chopp', 50, -14], ['chopp', 12, 24], ['chopp', -6, 32],
+    ['bretzel', 16, -4], ['bretzel', -24, 16], ['bretzel', 36, 12], ['bretzel', -12, -22]
+  ];
+  posItens.forEach(p => {
+    const g = new THREE.Group();
+    if (p[0] === 'chopp') {
+      cilindro(g, 0.34, 0.3, 0.62, 0xf5b921, 0, 0, 0, 12);
+      cilindro(g, 0.37, 0.37, 0.2, 0xfff6e0, 0, 0.4, 0, 12);
+    } else {
+      const rosca = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.19, 10, 18), mat(0xb97a3a));
+      rosca.rotation.x = Math.PI / 2.4; g.add(rosca);
+    }
+    g.position.set(p[1], 0.95, p[2]);
+    cena.add(g);
+    itens.push({ x: p[1], z: p[2], tipo: p[0], grupo: g, respawn: 0, fase: Math.random() * 6 });
+  });
+}
+
+/* ---------- partículas e textos flutuantes ---------- */
+const geoParticula = new THREE.BoxGeometry(0.17, 0.17, 0.17);
+for (let i = 0; i < 90; i++) {
+  const m = new THREE.Mesh(geoParticula, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  m.visible = false; cena.add(m);
+  particulas.push({ mesh: m, vx: 0, vy: 0, vz: 0, vida: 0 });
+}
+function explodir(x, y, z, cor, qtd, forca) {
+  let feitos = 0;
+  for (const p of particulas) {
+    if (p.vida > 0) continue;
+    p.vida = alea(0.4, 0.85);
+    p.mesh.visible = true;
+    p.mesh.material.color.setHex(cor);
+    p.mesh.position.set(x, y, z);
+    const a = Math.random() * Math.PI * 2, v = alea(0.3, 1) * (forca || 4);
+    p.vx = Math.cos(a) * v; p.vz = Math.sin(a) * v; p.vy = alea(2.5, 6);
+    if (++feitos >= (qtd || 12)) break;
+  }
+}
+function textoFlutuante(x, y, z, texto, cor) {
+  const el = document.createElement('div');
+  el.className = 'textoFlutuante';
+  el.textContent = texto;
+  el.style.color = cor || '#fff';
+  $('flutuantes').appendChild(el);
+  textosFlut.push({ el, x, y, z, vida: 1.5 });
+  if (textosFlut.length > 14) { const velho = textosFlut.shift(); velho.el.remove(); }
+}
+const vetorProj = new THREE.Vector3();
+function atualizarTextosFlut(dt) {
+  for (let i = textosFlut.length - 1; i >= 0; i--) {
+    const t = textosFlut[i];
+    t.vida -= dt; t.y += dt * 1.5;
+    if (t.vida <= 0) { t.el.remove(); textosFlut.splice(i, 1); continue; }
+    vetorProj.set(t.x, t.y, t.z).project(camera);
+    t.el.style.left = ((vetorProj.x * 0.5 + 0.5) * innerWidth) + 'px';
+    t.el.style.top = ((-vetorProj.y * 0.5 + 0.5) * innerHeight) + 'px';
+    t.el.style.opacity = clamp(t.vida, 0, 1);
+  }
+}
+let toastTimer = null;
+function toast(msg, ms) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('mostrar');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('mostrar'), ms || 3000);
+}
+
+/* ---------- HUD / missões ---------- */
+function missoesCompletas() {
+  return P.coilsDelivered >= 4 && P.barrelsSmashed >= 6 && P.dancedPolka;
+}
+function atualizarHUD() {
+  $('hudNivel').textContent = '👑 LVL ' + P.lvl + ' BÁVARO';
+  $('hudMoedas').textContent = '🪙 ' + P.moedas;
+  $('hudXp').textContent = 'XP ' + P.xp + '/' + P.nextXp;
+  $('barraHp').style.width = clamp(P.hp / P.maxHp * 100, 0, 100) + '%';
+  $('barraBebedeira').style.width = clamp(P.drunk, 0, 100) + '%';
+  $('hudBebedeira').textContent = Math.round(P.drunk) + '%';
+  const tags = [];
+  if (P.wifeBlessing) tags.push('❤️ BÊNÇÃO DA ESPOSA');
+  if (P.carryingCoil) tags.push('⚙️ COM BOBINA');
+  if (P.canecoDourado) tags.push('🏆 CANECO DOURADO');
+  $('etiquetas').textContent = tags.join(' • ');
+  const linha = (feita, texto) => '<div class="' + (feita ? 'feita' : '') + '">' +
+    (feita ? '✅ ' : '• ') + texto + '</div>';
+  $('listaMissoes').innerHTML =
+    linha(P.coilsDelivered >= 4, 'Bobinas no caminhão: ' + P.coilsDelivered + '/4') +
+    linha(P.barrelsSmashed >= 6, 'Barris quebrados: ' + P.barrelsSmashed + '/6') +
+    linha(P.dancedPolka, 'Dançar a polca no coreto') +
+    linha(P.bossDefeated, P.bossDefeated ? 'Barão derrotado!' :
+      (missoesCompletas() ? '⚔️ Desafie o Barão (Tenda Real)!' : 'Barão do Chopp (nordeste)'));
+  // marcadores "!" de quem tem missão pra você
+  npcs.forEach(n => {
+    if (n.papel === 'foreman') n.marcador.visible = P.coilsDelivered < 4;
+    else if (n.papel === 'musician') n.marcador.visible = !P.dancedPolka;
+    else if (n.papel === 'boss') n.marcador.visible = missoesCompletas() && !P.bossDefeated && !chefe;
+    else if (n.papel === 'wife') n.marcador.visible = P.drunk >= 55;
+    else n.marcador.visible = false;
+  });
+  if (chefe) $('barraChefe').style.width = clamp(chefe.hp / chefe.maxHp * 100, 0, 100) + '%';
+}
+function ganharXP(qtd) {
+  P.xp += qtd;
+  while (P.xp >= P.nextXp) {
+    P.xp -= P.nextXp;
+    P.lvl++;
+    P.nextXp = Math.round(P.nextXp * 1.35);
+    P.maxHp += 15;
+    P.hp = P.maxHp;
+    somNivel();
+    textoFlutuante(jogador.x, 3.4, jogador.z, '⬆️ LEVEL UP! LVL ' + P.lvl, '#69db7c');
+    explodir(jogador.x, 2.4, jogador.z, 0xffd23f, 22, 5);
+  }
+  atualizarHUD(); salvar();
+}
+function ganharMoedas(qtd, x, z) {
+  P.moedas += qtd;
+  if (x !== undefined) textoFlutuante(x, 2.8, z, '🪙 +' + qtd, '#ffd23f');
+  atualizarHUD(); salvar();
+}
+function conferirMisaoPronta(antes) {
+  if (!antes && missoesCompletas() && !P.bossDefeated) {
+    toast('👑 Todas as missões prontas! Desafie o Barão do Chopp na Tenda Real (nordeste)!', 4600);
+    somMissao();
+  }
+  atualizarHUD();
+}
+
+/* ---------- diálogos ---------- */
+function abrirDialogo(quem, texto, escolhas) {
+  dialogoAberto = true;
+  $('dialogoQuem').textContent = '💬 ' + quem;
+  $('dialogoTexto').textContent = texto;
+  const caixaBotoes = $('dialogoBotoes');
+  caixaBotoes.innerHTML = '';
+  escolhasDialogo = escolhas || [{ rotulo: 'CONTINUAR [E]', acao: fecharDialogo }];
+  escolhasDialogo.forEach(escolha => {
+    const b = document.createElement('button');
+    b.className = 'btnDialogo' + (escolha.secundario ? ' secundario' : '');
+    b.textContent = escolha.rotulo;
+    b.addEventListener('click', () => escolha.acao());
+    caixaBotoes.appendChild(b);
+  });
+  $('dialogo').classList.remove('escondido');
+}
+function fecharDialogo() {
+  dialogoAberto = false;
+  escolhasDialogo = [];
+  $('dialogo').classList.add('escondido');
+  atualizarHUD();
+}
+function alvoProximo() {
+  for (const npc of npcs) {
+    if (dist2d(jogador.x, jogador.z, npc.x, npc.z) < 3.6) return { tipo: 'npc', obj: npc };
+  }
+  if (!P.carryingCoil) {
+    for (const b of bobinas) {
+      if (!b.coletada && dist2d(jogador.x, jogador.z, b.x, b.z) < 3.4) return { tipo: 'bobina', obj: b };
+    }
+  }
+  if (dist2d(jogador.x, jogador.z, caminhao.x, caminhao.z) < 9.5) return { tipo: 'caminhao', obj: caminhao };
+  return null;
+}
+function interagir() {
+  if (estado !== 'jogando' || dialogoAberto || ajudaAberta) return;
+  const alvo = alvoProximo();
+  if (!alvo) {
+    // brinde no meio da praça, como no original
+    jogador.dancaT = Math.max(jogador.dancaT, 0.9);
+    somBeber();
+    explodir(jogador.x, 2.6, jogador.z, 0xf5b921, 10, 3);
+    textoFlutuante(jogador.x, 3.2, jogador.z, '🍺 EIN PROSIT! BRINDE!', '#ffd43b');
+    return;
+  }
+  if (alvo.tipo === 'npc') conversar(alvo.obj);
+  else if (alvo.tipo === 'bobina') {
+    alvo.obj.coletada = true;
+    alvo.obj.grupo.visible = false;
+    P.carryingCoil = true;
+    bobinaCarregada.visible = true;
+    somBeber();
+    textoFlutuante(jogador.x, 3.6, jogador.z, '⚙️ BOBINA DE AÇO CARREGADA!', '#74c0fc');
+    abrirDialogo('BOBINA DE AÇO (24 TONELADAS)',
+      'Com seus 1,89m e força de gerente raiz, você ergueu a bobina de aço! Leve-a até o Caminhão Prancha vermelho, aqui do ladinho no pátio.');
+    salvar();
+  } else if (alvo.tipo === 'caminhao') {
+    if (P.carryingCoil) {
+      const antes = missoesCompletas();
+      P.carryingCoil = false;
+      bobinaCarregada.visible = false;
+      P.coilsDelivered++;
+      const vaga = caminhao.bobinasNoCaminhao[P.coilsDelivered - 1];
+      if (vaga) vaga.visible = true;
+      somMissao();
+      explodir(caminhao.x, 4, caminhao.z, 0x74c0fc, 18, 5);
+      ganharMoedas(15, caminhao.x, caminhao.z);
+      ganharXP(50);
+      if (P.coilsDelivered >= 4) {
+        abrirDialogo('CARGA COMPLETA NO CAMINHÃO!',
+          'As 4 bobinas de aço foram travadas com segurança na prancha! Logística 100% concluída! O Carlão está orgulhoso. 🚛');
+      } else {
+        abrirDialogo('BOBINA EMBARCADA (' + P.coilsDelivered + '/4)',
+          'Excelente! Mais uma bobina de aço posicionada no caminhão prancha. Busque as restantes no pátio!');
+      }
+      conferirMisaoPronta(antes);
+      salvar();
+    } else {
+      abrirDialogo('CAMINHÃO PRANCHA DA TRANSPORTADORA',
+        'Bobinas embarcadas: ' + P.coilsDelivered + '/4. Pegue as bobinas de aço no pátio à direita e traga até aqui!');
+    }
+  }
+  atualizarHUD();
+}
+function conversar(npc) {
+  if (npc.papel === 'wife') {
+    const msg = P.drunk >= 40
+      ? 'Amor, você já exagerou no chopp e a tela está girando! Toma uma água, um bretzel e descansa aqui comigo na praça pra melhorar!'
+      : 'Oi amor! Estou curtindo a festa aqui perto do jardim florido. Se a visão ficar turva de tanto chopp, vem falar comigo que eu cuido de você!';
+    abrirDialogo('ESPOSA (CARINHO & CURA)', msg, [
+      { rotulo: '❤️ CURAR BEBEDEIRA + BÊNÇÃO', acao: () => {
+          P.drunk = 0; P.hp = P.maxHp; P.wifeBlessing = true; P.wifeHeals++;
+          somCura();
+          explodir(jogador.x, 2.4, jogador.z, 0xff8fab, 18, 4);
+          textoFlutuante(jogador.x, 3.4, jogador.z, '❤️ VISÃO 100% LIMPA!', '#ff8fab');
+          fecharDialogo(); salvar();
+        } },
+      { rotulo: 'VOLTAR À FESTA', secundario: true, acao: fecharDialogo }
+    ]);
+  } else if (npc.papel === 'bartender') {
+    const escolhas = [
+      { rotulo: '🍺 TOMAR CHOPP 1L (+45 XP)', acao: () => {
+          P.chopps++;
+          P.drunk = Math.min(100, P.drunk + 24);
+          P.hp = Math.min(P.maxHp, P.hp + 15);
+          somBeber();
+          explodir(jogador.x, 2.6, jogador.z, 0xf5b921, 12, 3);
+          ganharXP(45);
+          fecharDialogo(); salvar();
+          if (P.drunk >= 100) fimDeJogo(false);
+          else if (P.drunk >= 70) textoFlutuante(jogador.x, 3.6, jogador.z, '😵 VISÃO TURVA! PROCURE SUA ESPOSA!', '#ff6b6b');
+        } }
+    ];
+    if (!P.canecoDourado) {
+      escolhas.push({ rotulo: '🏆 CANECO DOURADO (🪙 50, +dano)', acao: () => {
+        if (P.moedas < 50) {
+          somDor();
+          abrirDialogo('MESTRE HANS (BARRACA DE CHOPP)',
+            'O Caneco Dourado custa 50 moedas, meu amigo! Quebre barris e embarque bobinas pra juntar. Você tem 🪙 ' + P.moedas + '.');
+          return;
+        }
+        P.moedas -= 50;
+        P.canecoDourado = true;
+        canecoJogador.children.forEach(filho => {
+          if (filho.material && filho.material.color.getHex() === 0xf5b921) filho.material = mat(0xffd23f);
+        });
+        somMissao();
+        textoFlutuante(jogador.x, 3.6, jogador.z, '🏆 CANECO DOURADO! BRINDE MAIS FORTE!', '#ffd23f');
+        fecharDialogo(); salvar(); atualizarHUD();
+      } });
+    }
+    escolhas.push({ rotulo: 'AGORA NÃO', secundario: true, acao: fecharDialogo });
+    abrirDialogo('MESTRE HANS (BARRACA DE CHOPP)',
+      'Willkommen! Um gigante de 1,89m merece o nosso caneco especial de 1 Litro! Cuidado: cada chopp aumenta XP, mas sobe a bebedeira!' +
+      (P.canecoDourado ? ' E esse Caneco Dourado brilha demais, hein?' : ''),
+      escolhas);
+  } else if (npc.papel === 'pretzel') {
+    abrirDialogo('TIA HILDA (BRETZEL & SALSICHÃO)',
+      'Bretzel quentinho assado na hora! Ajuda a segurar o chopp no estômago (-20% bebedeira) e recupera o fôlego! Só 🪙 5, meu filho.',
+      [
+        { rotulo: '🥨 COMER BRETZEL (🪙 5)', acao: () => {
+            if (P.moedas >= 5) P.moedas -= 5; // sem moedas, a tia faz fiado
+            P.drunk = Math.max(0, P.drunk - 20);
+            P.hp = Math.min(P.maxHp, P.hp + 30);
+            somBeber();
+            textoFlutuante(jogador.x, 3.4, jogador.z, '🥨 -20% BEBEDEIRA!', '#69db7c');
+            fecharDialogo(); salvar(); atualizarHUD();
+          } },
+        { rotulo: 'SAIR', secundario: true, acao: fecharDialogo }
+      ]);
+  } else if (npc.papel === 'musician') {
+    abrirDialogo('MAESTRO FRITZ (CORETO DA BANDA)',
+      'A banda alemã está tocando a polca oficial! Quer entrar no ritmo e mandar uma dança típica bávara com seus 1,89m?',
+      [
+        { rotulo: '🎶 DANÇAR POLCA (+60 XP)', acao: () => {
+            const antes = missoesCompletas();
+            jogador.dancaT = 2.6;
+            somPolca();
+            explodir(jogador.x, 2.8, jogador.z, 0x74c0fc, 18, 4);
+            if (!P.dancedPolka) {
+              P.dancedPolka = true;
+              ganharMoedas(20, jogador.x, jogador.z);
+              ganharXP(60);
+              textoFlutuante(jogador.x, 3.8, jogador.z, '🎶 REI DA POLCA! +60 XP', '#74c0fc');
+            } else {
+              textoFlutuante(jogador.x, 3.8, jogador.z, '🎶 PASSO BÁVARO PERFEITO!', '#74c0fc');
+            }
+            fecharDialogo(); salvar();
+            conferirMisaoPronta(antes);
+          } },
+        { rotulo: 'AGORA NÃO', secundario: true, acao: fecharDialogo }
+      ]);
+  } else if (npc.papel === 'foreman') {
+    abrirDialogo('CARLÃO (PÁTIO DA TRANSPORTADORA)',
+      P.coilsDelivered >= 4
+        ? 'Chefe, todas as 4 bobinas de aço já estão amarradas no caminhão! A transportadora bateu a meta do dia! 🚛'
+        : 'Chefe! Temos 4 bobinas de aço no pátio esperando embarque. Chegue perto de cada bobina, aperte FALAR e leve até o caminhão! (Já foram ' + P.coilsDelivered + '/4.)');
+  } else if (npc.papel === 'boss') {
+    if (P.bossDefeated) {
+      abrirDialogo('BARÃO DO CHOPP (EX-REI)',
+        'Você venceu o Brinde Final e é o novo Rei do Chopp da cidade! 👑 A festa é sua, majestade. Ein Prosit!');
+    } else if (!missoesCompletas()) {
+      abrirDialogo('BARÃO DO CHOPP (TENDA REAL)',
+        'Haha! Para me desafiar pelo título de Rei do Chopp, complete as missões: Bobinas (' +
+        P.coilsDelivered + '/4), Barris (' + P.barrelsSmashed + '/6) e Dançar no Coreto (' +
+        (P.dancedPolka ? 'OK' : 'pendente') + ')!');
+    } else {
+      abrirDialogo('BARÃO DO CHOPP (DESAFIO FINAL!)',
+        'Impressionante! Você dominou a logística das bobinas, quebrou os barris e agitou o coreto! Pronto para o Brinde Final? ' +
+        'Ele investe, arremessa barris e aguenta muito brinde. Desvie com CORRER e acerte com BRINDE!',
+        [
+          { rotulo: '⚔️ ACEITAR O BRINDE FINAL!', acao: () => { fecharDialogo(); iniciarBatalhaChefe(); } },
+          { rotulo: 'CURAR BEBEDEIRA ANTES', secundario: true, acao: fecharDialogo }
+        ]);
+    }
+  }
+}
+
+/* ---------- combate: brinde, dash, barris e o Barão ---------- */
+function danoBrinde() { return 12 + P.lvl * 2 + (P.canecoDourado ? 8 : 0); }
+function brinde() {
+  if (estado !== 'jogando' || dialogoAberto || ajudaAberta || jogador.smashCd > 0) return;
+  jogador.smashCd = 0.45;
+  jogador.smashT = 0.32;
+  const fx = jogador.x + Math.sin(jogador.angulo) * 1.7;
+  const fz = jogador.z + Math.cos(jogador.angulo) * 1.7;
+  explodir(fx, 1.8, fz, 0xfde047, 7, 3);
+  let acertou = false;
+  for (let i = barris.length - 1; i >= 0; i--) {
+    const b = barris[i];
+    if (dist2d(fx, fz, b.x, b.z) < 2.3) {
+      const antes = missoesCompletas();
+      explodir(b.x, 1.1, b.z, 0xd97706, 20, 5.5);
+      cena.remove(b.grupo);
+      barris.splice(i, 1);
+      P.barrelsSmashed++;
+      acertou = true;
+      somQuebrar();
+      ganharMoedas(8, b.x, b.z);
+      ganharXP(35);
+      textoFlutuante(b.x, 3, b.z, '💥 BARRIL QUEBRADO! +35 XP', '#fbbf24');
+      if (P.barrelsSmashed === 6) {
+        somMissao();
+        toast('✅ Missão dos barris completa! 6/6 quebrados!', 3600);
+      }
+      conferirMisaoPronta(antes);
+      salvar();
+    }
+  }
+  if (chefe) {
+    const barao = npcs.find(n => n.papel === 'boss');
+    if (dist2d(fx, fz, barao.x, barao.z) < 2.9) {
+      acertou = true;
+      chefe.hp -= danoBrinde();
+      somGolpe();
+      explodir(barao.x, 2.4, barao.z, 0xffd23f, 14, 4.5);
+      textoFlutuante(barao.x, 4.2, barao.z, '🍺 -' + danoBrinde(), '#ffd43b');
+      // empurrãozinho pra trás
+      const d = Math.max(0.4, dist2d(jogador.x, jogador.z, barao.x, barao.z));
+      barao.x += (barao.x - jogador.x) / d * 0.7;
+      barao.z += (barao.z - jogador.z) / d * 0.7;
+      if (chefe.hp <= 0) vencerChefe();
+      atualizarHUD();
+    }
+  }
+  if (!acertou) somGolpe();
+}
+function dash() {
+  if (estado !== 'jogando' || dialogoAberto || ajudaAberta || jogador.dashCd > 0) return;
+  jogador.dashT = 0.24;
+  jogador.dashCd = 1.1;
+  jogador.invulnT = Math.max(jogador.invulnT, 0.3);
+  somDash();
+  explodir(jogador.x, 0.7, jogador.z, 0xbae6fd, 8, 2.5);
+}
+function machucarJogador(dano, podeMatar) {
+  if (jogador.invulnT > 0 || estado !== 'jogando') return;
+  if (P.wifeBlessing) {
+    P.wifeBlessing = false;
+    jogador.invulnT = 1.1;
+    somCura();
+    textoFlutuante(jogador.x, 3.6, jogador.z, '❤️ A BÊNÇÃO PROTEGEU!', '#ff8fab');
+    atualizarHUD(); salvar();
+    return;
+  }
+  P.hp -= dano;
+  jogador.invulnT = 0.95;
+  somDor();
+  explodir(jogador.x, 2.2, jogador.z, 0xff6b6b, 10, 4);
+  textoFlutuante(jogador.x, 3.6, jogador.z, '💢 -' + dano + ' FÔLEGO!', '#ff6b6b');
+  if (P.hp <= 0) {
+    if (podeMatar && chefe) { esposaSocorre(); return; }
+    P.hp = 10; // barris da festa não derrubam o gerente (igual ao original)
+  }
+  atualizarHUD(); salvar();
+}
+function iniciarBatalhaChefe() {
+  const barao = npcs.find(n => n.papel === 'boss');
+  barao.x = 24; barao.z = -19;
+  chefe = { hp: 150, maxHp: 150, estado: 'persegue', t: 0, dirX: 0, dirZ: 1, tiroT: 3.2, investidaCd: 2.2 };
+  $('barraChefeWrap').classList.remove('escondido');
+  somChefe();
+  toast('⚔️ O BRINDE FINAL COMEÇOU! Acerte o Barão com BRINDE e desvie com CORRER!', 4200);
+  atualizarHUD();
+}
+function encerrarBatalha() {
+  chefe = null;
+  $('barraChefeWrap').classList.add('escondido');
+  barrisChefe.forEach(b => cena.remove(b.grupo));
+  barrisChefe.length = 0;
+  const barao = npcs.find(n => n.papel === 'boss');
+  barao.x = 24; barao.z = -20.5;
+  barao.grupo.position.set(barao.x, 0, barao.z);
+  barao.grupo.rotation.y = 0;
+  atualizarHUD();
+}
+function vencerChefe() {
+  P.bossDefeated = true;
+  encerrarBatalha();
+  somMissao();
+  explodir(24, 3, -20, 0xffd23f, 34, 7);
+  ganharMoedas(100, jogador.x, jogador.z);
+  ganharXP(200);
+  salvar();
+  fimDeJogo(true);
+}
+function esposaSocorre() {
+  encerrarBatalha();
+  P.hp = Math.round(P.maxHp / 2);
+  P.drunk = 0;
+  P.wifeHeals++;
+  jogador.x = -36; jogador.z = 2;
+  jogador.invulnT = 2;
+  somCura();
+  abrirDialogo('ESPOSA (SOCORRO!)',
+    'Amor! O Barão te derrubou, mas eu te arrastei pra praça e cuidei de você. Bebe uma água, come um bretzel e tenta de novo — você consegue! ❤️');
+  atualizarHUD(); salvar();
+}
+function atualizarChefe(dt) {
+  if (!chefe) return;
+  const barao = npcs.find(n => n.papel === 'boss');
+  const dx = jogador.x - barao.x, dz = jogador.z - barao.z;
+  const d = Math.hypot(dx, dz) || 0.001;
+  chefe.t -= dt;
+  chefe.tiroT -= dt;
+  chefe.investidaCd -= dt;
+  let andando = false;
+  if (chefe.estado === 'persegue') {
+    barao.grupo.rotation.y = Math.atan2(dx, dz);
+    if (d > 2.1) {
+      const vel = chefe.hp < chefe.maxHp * 0.35 ? 4.3 : 3.5; // furioso no fim
+      barao.x += dx / d * vel * dt;
+      barao.z += dz / d * vel * dt;
+      andando = true;
+    } else {
+      machucarJogador(12, true);
+    }
+    if (chefe.investidaCd <= 0 && d > 5 && d < 17) {
+      chefe.estado = 'prepara';
+      chefe.t = 0.65;
+      chefe.dirX = dx / d; chefe.dirZ = dz / d;
+      textoFlutuante(barao.x, 4.6, barao.z, '💢 ELE VAI INVESTIR! DESVIE!', '#ff6b6b');
+      somChefe();
+    }
+    if (chefe.tiroT <= 0 && d > 6) {
+      chefe.tiroT = chefe.hp < chefe.maxHp * 0.35 ? 2.6 : 3.6;
+      arremessarBarril(barao, dx / d, dz / d);
+    }
+  } else if (chefe.estado === 'prepara') {
+    barao.grupo.rotation.y = Math.atan2(chefe.dirX, chefe.dirZ);
+    barao.grupo.position.x = barao.x + alea(-0.07, 0.07); // tremendo de raiva
+    if (chefe.t <= 0) { chefe.estado = 'investe'; chefe.t = 0.72; somDash(); }
+  } else if (chefe.estado === 'investe') {
+    barao.x += chefe.dirX * 13 * dt;
+    barao.z += chefe.dirZ * 13 * dt;
+    andando = true;
+    explodir(barao.x, 0.5, barao.z, 0xd9c9a3, 1, 1.5);
+    if (d < 2.3) machucarJogador(18, true);
+    if (chefe.t <= 0 || colide(barao.x, barao.z, 0.9)) {
+      chefe.estado = 'cansado';
+      chefe.t = 1.5;
+      chefe.investidaCd = 3.4;
+      textoFlutuante(barao.x, 4.6, barao.z, '😮‍💨 ELE CANSOU! BATE AGORA!', '#69db7c');
+    }
+  } else if (chefe.estado === 'cansado') {
+    if (chefe.t <= 0) chefe.estado = 'persegue';
+  }
+  barao.x = clamp(barao.x, -MUNDO.hw + 1, MUNDO.hw - 1);
+  barao.z = clamp(barao.z, -MUNDO.hd + 1, MUNDO.hd - 1);
+  if (chefe.estado !== 'prepara') barao.grupo.position.set(barao.x, 0, barao.z);
+  else barao.grupo.position.z = barao.z;
+  barao.passo += dt * (andando ? 11 : 2);
+  animarPersonagem(barao.grupo, barao.passo, andando, false, 0, tempoJogo);
+  // barris arremessados rolam e machucam
+  for (let i = barrisChefe.length - 1; i >= 0; i--) {
+    const b = barrisChefe[i];
+    b.x += b.vx * dt; b.z += b.vz * dt; b.vida -= dt;
+    b.grupo.position.set(b.x, 0.8, b.z);
+    b.grupo.userData.giro.rotation.z -= dt * 9;
+    if (dist2d(b.x, b.z, jogador.x, jogador.z) < 1.35) {
+      machucarJogador(14, true);
+      explodir(b.x, 1.1, b.z, 0xd97706, 16, 5);
+      cena.remove(b.grupo); barrisChefe.splice(i, 1);
+    } else if (b.vida <= 0 || colide(b.x, b.z, 0.7)) {
+      explodir(b.x, 1.1, b.z, 0xd97706, 12, 4);
+      somQuebrar();
+      cena.remove(b.grupo); barrisChefe.splice(i, 1);
+    }
+  }
+}
+function arremessarBarril(barao, dirX, dirZ) {
+  const g = criarBarrilMesh();
+  g.rotation.y = Math.atan2(dirX, dirZ) - Math.PI / 2;
+  const b = { x: barao.x + dirX * 1.6, z: barao.z + dirZ * 1.6,
+    vx: dirX * 10.5, vz: dirZ * 10.5, vida: 3.2, grupo: g };
+  g.position.set(b.x, 0.8, b.z);
+  cena.add(g);
+  barrisChefe.push(b);
+  textoFlutuante(barao.x, 4.6, barao.z, '🛢️ BARRIL VOANDO!', '#ffb43b');
+  somGolpe();
+}
+function fimDeJogo(vitoria) {
+  estado = 'fim';
+  if (chefe) encerrarBatalha();
+  fecharDialogo();
+  const selo = $('seloFim'), titulo = $('tituloFim'), desc = $('descFim');
+  if (vitoria) {
+    selo.textContent = '👑 VITÓRIA LENDÁRIA • REI DO CHOPP';
+    selo.style.background = '#15803d';
+    titulo.textContent = 'O REI DO CHOPP DA CIDADE!';
+    desc.textContent = 'Você venceu o Brinde Final contra o Barão do Chopp e conquistou a coroa da Praça Alemã! A festa inteira brinda em sua homenagem. Ein Prosit! 🍺';
+    $('btnContinuarFesta').classList.remove('escondido');
+  } else {
+    selo.textContent = '😵 BEBEDEIRA 100%';
+    selo.style.background = '#b91c1c';
+    titulo.textContent = 'DEU PT NA PRAÇA!';
+    desc.textContent = 'Você bebeu demais sem passar na barraca de Bretzel ou falar com sua esposa para curar a visão turva! Tente novamente!';
+    $('btnContinuarFesta').classList.add('escondido');
+  }
+  $('resumoFim').textContent =
+    'Nível ' + P.lvl + ' Bávaro • 🪙 ' + P.moedas + ' moedas • ' + P.chopps + ' canecos tomados • ' +
+    P.coilsDelivered + '/4 bobinas • ' + P.barrelsSmashed + '/6 barris • ' +
+    P.wifeHeals + 'x socorrido pela esposa';
+  $('telaFim').classList.remove('escondido');
+  salvar();
+}
+
+/* ---------- entrada: teclado + joystick + botões ---------- */
+const teclas = {};
+addEventListener('keydown', e => {
+  teclas[e.code] = true;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'Space' || e.code === 'KeyJ') brinde();
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') dash();
+  if (e.code === 'KeyE' || e.code === 'Enter') {
+    if (dialogoAberto) { if (escolhasDialogo.length === 1) escolhasDialogo[0].acao(); }
+    else interagir();
+  }
+});
+addEventListener('keyup', e => { teclas[e.code] = false; });
+
+const joy = { x: 0, y: 0, ativo: false, id: null };
+(function ligarJoystick() {
+  const el = $('joystick'), knob = $('knob');
+  function mover(e) {
+    const r = el.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const max = r.width / 2 - 8;
+    const d = Math.hypot(dx, dy);
+    if (d > max) { dx = dx / d * max; dy = dy / d * max; }
+    knob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+    joy.x = dx / max; joy.y = dy / max;
+    if (Math.hypot(joy.x, joy.y) < 0.18) { joy.x = 0; joy.y = 0; }
+  }
+  function soltar() {
+    joy.x = 0; joy.y = 0; joy.ativo = false; joy.id = null;
+    knob.style.transform = 'translate(-50%,-50%)';
+  }
+  el.addEventListener('pointerdown', e => {
+    joy.ativo = true; joy.id = e.pointerId;
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
+    mover(e); e.preventDefault();
+  });
+  el.addEventListener('pointermove', e => { if (joy.ativo && e.pointerId === joy.id) mover(e); });
+  el.addEventListener('pointerup', soltar);
+  el.addEventListener('pointercancel', soltar);
+})();
+function ligarBotao(id, acao) {
+  const el = $(id);
+  el.addEventListener('pointerdown', e => { e.preventDefault(); acao(); });
+}
+ligarBotao('btnFalar', () => {
+  if (dialogoAberto) { if (escolhasDialogo.length === 1) escolhasDialogo[0].acao(); }
+  else interagir();
+});
+ligarBotao('btnBrinde', brinde);
+ligarBotao('btnCorrer', dash);
+$('btnSom').addEventListener('click', () => {
+  somLigado = !somLigado;
+  $('btnSom').textContent = somLigado ? '🔊' : '🔇';
+});
+$('btnAjuda').addEventListener('click', () => {
+  if (estado !== 'jogando') return;
+  ajudaAberta = true;
+  $('btnComecar').textContent = '▶ VOLTAR À FESTA';
+  $('telaInicio').classList.remove('escondido');
+});
+$('btnComecar').addEventListener('click', () => {
+  $('telaInicio').classList.add('escondido');
+  ajudaAberta = false;
+  if (estado === 'menu') {
+    estado = 'jogando';
+    somPolca();
+    if (P.bossDefeated) toast('👑 Bem-vindo de volta, Rei do Chopp! A festa continua!', 4200);
+    else if (tinhaSave) toast('🍺 Progresso carregado! Continue suas missões na Praça Alemã.', 4200);
+    else abrirDialogo('BEM-VINDO À FESTA URBANA!',
+      'Explore a Praça Alemã em 3D! Embarque 4 bobinas no caminhão (sudeste), dance a polca no Coreto (sudoeste), quebre 6 barris com o BRINDE e desafie o Barão do Chopp (nordeste)! O radar no canto mostra todo mundo.');
+  }
+  atualizarHUD();
+});
+$('btnNovaAventura').addEventListener('click', () => {
+  try { localStorage.removeItem(CHAVE_SAVE); } catch (err) { /* ok */ }
+  location.reload();
+});
+$('btnJogarDeNovo').addEventListener('click', () => {
+  try { localStorage.removeItem(CHAVE_SAVE); } catch (err) { /* ok */ }
+  location.reload();
+});
+$('btnContinuarFesta').addEventListener('click', () => {
+  $('telaFim').classList.add('escondido');
+  estado = 'jogando';
+  atualizarHUD();
+});
+if (tinhaSave) {
+  $('btnComecar').textContent = '🍺 CONTINUAR AVENTURA (LVL ' + P.lvl + ')';
+  $('btnNovaAventura').classList.remove('escondido');
+}
+
+/* ---------- minimapa / radar ---------- */
+const mini = $('minimapa'), mctx = mini.getContext('2d');
+function desenharMinimapa() {
+  const w = mini.width, h = mini.height;
+  const ex = v => (v + MUNDO.hw) / (MUNDO.hw * 2) * w;
+  const ez = v => (v + MUNDO.hd) / (MUNDO.hd * 2) * h;
+  mctx.fillStyle = '#4c8a3f'; mctx.fillRect(0, 0, w, h);
+  mctx.fillStyle = '#d9c9a3'; mctx.fillRect(ex(-30), ez(-22), ex(34) - ex(-30), ez(18) - ez(-22));
+  mctx.fillStyle = '#8d99ae';
+  solidos.forEach(s => mctx.fillRect(ex(s.x - s.hw), ez(s.z - s.hd),
+    Math.max(2, (s.hw * 2) / (MUNDO.hw * 2) * w), Math.max(2, (s.hd * 2) / (MUNDO.hd * 2) * h)));
+  bobinas.forEach(b => {
+    if (b.coletada) return;
+    mctx.fillStyle = '#38bdf8';
+    mctx.beginPath(); mctx.arc(ex(b.x), ez(b.z), 3, 0, 6.29); mctx.fill();
+  });
+  barris.forEach(b => {
+    mctx.fillStyle = '#b97a3a';
+    mctx.beginPath(); mctx.arc(ex(b.x), ez(b.z), 2.6, 0, 6.29); mctx.fill();
+  });
+  npcs.forEach(n => {
+    mctx.fillStyle = n.corMapa;
+    mctx.beginPath(); mctx.arc(ex(n.x), ez(n.z), n.papel === 'boss' ? 4 : 3, 0, 6.29); mctx.fill();
+    mctx.strokeStyle = '#fff'; mctx.lineWidth = 1; mctx.stroke();
+  });
+  mctx.fillStyle = '#ffffff';
+  mctx.beginPath(); mctx.arc(ex(jogador.x), ez(jogador.z), 4, 0, 6.29); mctx.fill();
+  mctx.strokeStyle = '#7f1d1d'; mctx.lineWidth = 2; mctx.stroke();
+}
+
+/* ---------- atualização do mundo ---------- */
+function atualizarJogador(dt) {
+  jogador.dashCd = Math.max(0, jogador.dashCd - dt);
+  jogador.smashCd = Math.max(0, jogador.smashCd - dt);
+  jogador.smashT = Math.max(0, jogador.smashT - dt);
+  jogador.dancaT = Math.max(0, jogador.dancaT - dt);
+  jogador.invulnT = Math.max(0, jogador.invulnT - dt);
+  let dx = 0, dz = 0;
+  if (teclas.KeyW || teclas.ArrowUp) dz -= 1;
+  if (teclas.KeyS || teclas.ArrowDown) dz += 1;
+  if (teclas.KeyA || teclas.ArrowLeft) dx -= 1;
+  if (teclas.KeyD || teclas.ArrowRight) dx += 1;
+  if (joy.x || joy.y) { dx = joy.x; dz = joy.y; }
+  const mag = Math.hypot(dx, dz);
+  jogador.andando = mag > 0.05 && jogador.dancaT <= 0;
+  if (jogador.andando) {
+    dx /= Math.max(1, mag); dz /= Math.max(1, mag);
+    // bebedeira: a tela gira e o passo entorta (igual ao original)
+    if (P.drunk > 45) {
+      const forca = (P.drunk - 45) / 55;
+      dx += Math.sin(tempoJogo * 2.6) * forca * 0.45;
+      dz += Math.cos(tempoJogo * 2.3) * forca * 0.3;
+    }
+    let vel = 8.6;
+    if (P.carryingCoil) vel *= 0.82;
+    if (jogador.dashT > 0) vel *= 2.15;
+    const nx = jogador.x + dx * vel * dt;
+    const nz = jogador.z + dz * vel * dt;
+    if (!colide(nx, jogador.z, 0.62)) jogador.x = nx;
+    if (!colide(jogador.x, nz, 0.62)) jogador.z = nz;
+    jogador.angulo = Math.atan2(dx, dz);
+    jogador.passo += dt * (jogador.dashT > 0 ? 17 : 11);
+    if (jogador.dashT > 0 && Math.random() < dt * 22)
+      explodir(jogador.x, 0.5, jogador.z, 0xbae6fd, 1, 1.2);
+  }
+  jogador.dashT = Math.max(0, jogador.dashT - dt);
+  grupoJogador.position.set(jogador.x, 0, jogador.z);
+  grupoJogador.rotation.y = jogador.angulo;
+  grupoJogador.visible = !(jogador.invulnT > 0 && Math.floor(tempoJogo * 14) % 2 === 0 && !chefe);
+  animarPersonagem(grupoJogador, jogador.passo, jogador.andando, jogador.dancaT > 0, jogador.smashT, tempoJogo);
+  if (bobinaCarregada.visible) bobinaCarregada.rotation.z += dt * 1.4;
+}
+function atualizarBarris(dt) {
+  for (const b of barris) {
+    if (b.eixo === 'x') {
+      b.x += b.vel * dt;
+      if (b.x < b.min || b.x > b.max) b.vel *= -1;
+      b.x = clamp(b.x, b.min, b.max);
+    } else {
+      b.z += b.vel * dt;
+      if (b.z < b.min || b.z > b.max) b.vel *= -1;
+      b.z = clamp(b.z, b.min, b.max);
+    }
+    b.grupo.position.set(b.x, 0.8, b.z);
+    b.grupo.userData.giro.rotation.z -= b.vel * dt / 0.8;
+    if (estado === 'jogando' && !dialogoAberto && jogador.dashT <= 0 &&
+        dist2d(b.x, b.z, jogador.x, jogador.z) < 1.35) {
+      machucarJogador(15, false);
+    }
+  }
+}
+function atualizarItens(dt) {
+  for (const item of itens) {
+    if (item.respawn > 0) {
+      item.respawn -= dt;
+      if (item.respawn <= 0) item.grupo.visible = true;
+      continue;
+    }
+    item.grupo.position.y = 0.95 + Math.sin(tempoJogo * 3 + item.fase) * 0.18;
+    item.grupo.rotation.y += dt * 2.2;
+    if (estado !== 'jogando' || dialogoAberto) continue;
+    if (dist2d(item.x, item.z, jogador.x, jogador.z) < 1.45) {
+      item.respawn = 8;
+      item.grupo.visible = false;
+      if (item.tipo === 'chopp') {
+        P.chopps++;
+        P.drunk = Math.min(100, P.drunk + 20);
+        P.hp = Math.min(P.maxHp, P.hp + 12);
+        somBeber();
+        explodir(item.x, 1.4, item.z, 0xf5b921, 14, 3.5);
+        ganharMoedas(2, item.x, item.z);
+        ganharXP(35);
+        textoFlutuante(jogador.x, 3.4, jogador.z, '🍺 CHOPP GELADO! +35 XP', '#ffd43b');
+        if (P.drunk >= 100) { fimDeJogo(false); return; }
+        if (P.drunk >= 65) textoFlutuante(jogador.x, 4.1, jogador.z, '😵 VISÃO TURVA! FALE COM SUA ESPOSA!', '#ff6b6b');
+      } else {
+        P.drunk = Math.max(0, P.drunk - 22);
+        P.hp = Math.min(P.maxHp, P.hp + 25);
+        somBeber();
+        explodir(item.x, 1.4, item.z, 0x69db7c, 12, 3.5);
+        textoFlutuante(jogador.x, 3.4, jogador.z, '🥨 BRETZEL! -22% BEBEDEIRA', '#69db7c');
+      }
+      atualizarHUD(); salvar();
+    }
+  }
+}
+function atualizarFestivos(dt) {
+  for (const f of festivos) {
+    const d = dist2d(f.x, f.z, f.tx, f.tz);
+    let andando = false;
+    if (d > 0.6) {
+      const vel = 2.6;
+      f.x += (f.tx - f.x) / d * vel * dt;
+      f.z += (f.tz - f.z) / d * vel * dt;
+      f.grupo.rotation.y = Math.atan2(f.tx - f.x, f.tz - f.z);
+      f.passo += dt * 9;
+      andando = true;
+    } else {
+      f.espera -= dt;
+      if (f.espera <= 0) {
+        f.espera = alea(1.5, 5);
+        f.tx = alea(-30, 34); f.tz = alea(-17, 18);
+        if (colide(f.tx, f.tz, 1.2)) { f.tx = f.x; f.tz = f.z; }
+      }
+    }
+    f.grupo.position.set(f.x, 0, f.z);
+    animarPersonagem(f.grupo, f.passo, andando, false, 0, tempoJogo + f.passo);
+  }
+}
+function atualizarNpcsParados(dt) {
+  for (const npc of npcs) {
+    if (chefe && npc.papel === 'boss') continue;
+    npc.passo += dt * 2;
+    npc.grupo.position.set(npc.x, 0, npc.z);
+    animarPersonagem(npc.grupo, npc.passo, false, false, 0, tempoJogo + npc.passo);
+    if (npc.marcador.visible)
+      npc.marcador.position.y = 4.35 + Math.sin(tempoJogo * 5) * 0.22;
+  }
+}
+function atualizarDicaAcao() {
+  const dica = $('dicaAcao');
+  if (estado !== 'jogando' || dialogoAberto || ajudaAberta || chefe) {
+    dica.classList.add('escondido');
+    return;
+  }
+  const alvo = alvoProximo();
+  if (!alvo) { dica.classList.add('escondido'); return; }
+  let texto = '';
+  if (alvo.tipo === 'npc') texto = '💬 FALAR com ' + alvo.obj.nome + '  [E]';
+  else if (alvo.tipo === 'bobina') texto = '⚙️ PEGAR a bobina de aço  [E]';
+  else texto = P.carryingCoil ? '🚛 EMBARCAR a bobina no caminhão  [E]' : '🚛 Caminhão prancha (' + P.coilsDelivered + '/4)  [E]';
+  dica.textContent = texto;
+  dica.classList.remove('escondido');
+}
+
+/* ---------- câmera e laço principal ---------- */
+let fatorCamera = 1;
+function ajustarTela() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  fatorCamera = camera.aspect < 0.8 ? 1.42 : (camera.aspect < 1.15 ? 1.18 : 1);
+}
+addEventListener('resize', ajustarTela);
+ajustarTela();
+
+construirCidade();
+construirPovo();
+construirObjetos();
+atualizarHUD();
+desenharMinimapa();
+camera.position.set(jogador.x, 26, jogador.z + 22);
+camera.lookAt(jogador.x, 1, jogador.z);
+
+let ultimoTempo = performance.now();
+let timerMinimapa = 0, timerSalvar = 0, timerBebedeira = 0;
+function laco(agora) {
+  requestAnimationFrame(laco);
+  const dt = Math.min(0.05, (agora - ultimoTempo) / 1000);
+  ultimoTempo = agora;
+  const jogando = estado === 'jogando' && !ajudaAberta;
+  if (jogando || estado === 'menu') tempoJogo += dt;
+
+  if (jogando && !dialogoAberto) {
+    atualizarJogador(dt);
+    atualizarChefe(dt);
+    atualizarItens(dt);
+    // bebedeira passa com o tempo (1%/s, como no original)
+    timerBebedeira += dt;
+    if (timerBebedeira >= 1) {
+      timerBebedeira = 0;
+      if (P.drunk > 0) { P.drunk = Math.max(0, P.drunk - 1); atualizarHUD(); }
+    }
+    timerSalvar += dt;
+    if (timerSalvar > 6) { timerSalvar = 0; salvar(); }
+  } else if (estado === 'menu') {
+    // herói dançando de leve atrás da tela inicial
+    grupoJogador.position.set(jogador.x, 0, jogador.z);
+    animarPersonagem(grupoJogador, tempoJogo * 6, false, true, 0, tempoJogo);
+  }
+  if (jogando || estado === 'menu') {
+    atualizarBarris(dt);
+    atualizarFestivos(dt);
+    atualizarNpcsParados(dt);
+  }
+  // partículas
+  for (const p of particulas) {
+    if (p.vida <= 0) continue;
+    p.vida -= dt;
+    if (p.vida <= 0) { p.mesh.visible = false; continue; }
+    p.vy -= 13 * dt;
+    p.mesh.position.x += p.vx * dt;
+    p.mesh.position.y += p.vy * dt;
+    p.mesh.position.z += p.vz * dt;
+    if (p.mesh.position.y < 0.12) { p.mesh.position.y = 0.12; p.vy *= -0.35; }
+    p.mesh.rotation.x += dt * 7; p.mesh.rotation.y += dt * 5;
+  }
+  // câmera seguindo o herói (com balanço se estiver bêbado!)
+  const balanco = P.drunk > 45 && jogando ? Math.sin(tempoJogo * 1.7) * (P.drunk - 45) / 55 * 2.6 : 0;
+  const alvoCamX = jogador.x + balanco;
+  const alvoCamY = 25 * fatorCamera;
+  const alvoCamZ = jogador.z + 20.5 * fatorCamera;
+  const k = 1 - Math.pow(0.0015, dt);
+  camera.position.x += (alvoCamX - camera.position.x) * k;
+  camera.position.y += (alvoCamY - camera.position.y) * k;
+  camera.position.z += (alvoCamZ - camera.position.z) * k;
+  camera.lookAt(jogador.x + balanco * 0.4, 1.2, jogador.z - 1.5);
+
+  atualizarTextosFlut(dt);
+  atualizarDicaAcao();
+  timerMinimapa -= dt;
+  if (timerMinimapa <= 0) { timerMinimapa = 0.18; desenharMinimapa(); }
+  renderer.render(cena, camera);
+}
+requestAnimationFrame(laco);
+
+// gancho para testes automatizados de lógica
+window.__jogo = { P, jogador, npcs, barris, bobinas, itens, interagir, brinde, dash,
+  conversar, iniciarBatalhaChefe, atualizarChefe, ganharXP, missoesCompletas,
+  get chefe() { return chefe; }, get estado() { return estado; },
+  comecar() { estado = 'jogando'; $('telaInicio').classList.add('escondido'); } };
+</script>
 </body>
 </html>

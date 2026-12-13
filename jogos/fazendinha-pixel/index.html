@@ -2,162 +2,819 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Fazendinha Pixel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Fazendinha Pixel 3D</title>
 <style>
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;color:#fff8e6;min-height:100vh;padding:14px;
-    background:linear-gradient(180deg,#7ec8f7 0 34%,#8fd45e 34% 100%);image-rendering:pixelated}
-  h1{margin:2px 0;text-align:center;font-size:clamp(26px,6vw,40px);color:#3d2b00;text-shadow:2px 2px 0 #ffe9a8}
-  .sub{text-align:center;color:#274d12;font-weight:700;margin:0 0 12px}
-  .hud{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
-  .hud span{background:rgba(61,43,0,.85);padding:8px 16px;border-radius:999px;font-weight:800;font-size:16px}
-  .fazenda{max-width:760px;margin:0 auto;background:rgba(255,248,220,.92);border:4px solid #8a5a1d;border-radius:20px;padding:16px;box-shadow:0 16px 40px rgba(0,0,0,.3);color:#3d2b00}
-  h2{margin:8px 0 10px;font-size:19px}
-  .sementes{display:flex;gap:9px;flex-wrap:wrap}
-  .sementes button{border:3px solid #c9a24d;background:#fff;border-radius:14px;padding:10px 14px;font-weight:800;font-size:15px;cursor:pointer;color:#3d2b00}
-  .sementes button.ativa{border-color:#2e7d32;background:#dff5d2;transform:scale(1.05)}
-  .canteiros{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px;margin:14px 0 6px}
-  .canteiro{border:0;border-radius:14px;min-height:104px;cursor:pointer;padding:8px 4px;font-family:inherit;
-    background:repeating-linear-gradient(0deg,#7a4a21 0 10px,#8a5a2b 10px 20px);color:#fff;box-shadow:inset 0 0 0 3px rgba(0,0,0,.18)}
-  .canteiro .emoji{font-size:44px;display:block;line-height:1.15;filter:drop-shadow(0 4px 4px rgba(0,0,0,.35))}
-  .canteiro small{font-weight:800;font-size:12.5px;text-shadow:0 1px 2px #000}
-  .canteiro.maduro{outline:4px solid #ffd60a;animation:brilha .7s infinite alternate}
-  @keyframes brilha{from{filter:brightness(1)}to{filter:brightness(1.22)}}
-  .vacas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-  .vaca{border:0;border-radius:16px;background:linear-gradient(180deg,#eaf7ff,#cdeffd);padding:14px 8px;cursor:pointer;font-family:inherit;color:#274d12;box-shadow:inset 0 0 0 3px rgba(39,77,18,.15)}
-  .vaca .emoji{font-size:56px;display:block}
-  .vaca b{display:block;margin-top:4px}
-  .vaca small{font-weight:700;color:#5b7a45}
-  .vaca.pronta{outline:4px solid #4cc9f0}
-  .msg{text-align:center;font-weight:800;min-height:26px;margin:14px 0 2px;font-size:16.5px}
-  .loja{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:10px}
-  .loja button{border:0;background:linear-gradient(135deg,#ffb703,#ff8c42);color:#2a1600;font-weight:800;border-radius:999px;padding:11px 18px;cursor:pointer;font-size:15px}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;color:#3d2b00;background:#87ceeb}
+  #cena{position:fixed;inset:0}
+  canvas{display:block}
+  .hud{position:fixed;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;z-index:5;width:max-content;max-width:98vw}
+  .hud span{background:rgba(61,43,0,.88);color:#fff8e6;padding:7px 13px;border-radius:999px;font-weight:800;font-size:15px;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+  #btn-reset{position:fixed;top:8px;right:8px;z-index:6;border:0;border-radius:999px;background:rgba(61,43,0,.7);color:#fff;padding:7px 10px;font-size:14px;cursor:pointer}
+  #msg{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:5;background:rgba(255,248,220,.95);border:3px solid #8a5a1d;border-radius:14px;padding:8px 16px;font-weight:800;font-size:15px;text-align:center;max-width:92vw;box-shadow:0 4px 12px rgba(0,0,0,.25);transition:opacity .3s}
+  #prompt{position:fixed;bottom:118px;left:50%;transform:translateX(-50%);z-index:5;background:rgba(39,77,18,.92);color:#fff;padding:7px 16px;border-radius:999px;font-weight:800;font-size:15px;display:none;white-space:nowrap;max-width:96vw}
+  .sementes{position:fixed;left:8px;bottom:118px;z-index:5;display:flex;flex-direction:column;gap:6px}
+  .sementes button{border:3px solid #c9a24d;background:rgba(255,255,255,.95);border-radius:14px;padding:7px 10px;font-weight:800;font-size:14px;cursor:pointer;color:#3d2b00;text-align:left;box-shadow:0 3px 8px rgba(0,0,0,.25)}
+  .sementes button.ativa{border-color:#2e7d32;background:#dff5d2;transform:scale(1.06)}
+  .sementes small{display:block;font-weight:700;color:#7a5a1d;font-size:11px}
+  .loja{position:fixed;right:8px;bottom:118px;z-index:5;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+  .loja button{border:0;background:linear-gradient(135deg,#ffb703,#ff8c42);color:#2a1600;font-weight:800;border-radius:999px;padding:10px 14px;cursor:pointer;font-size:14px;box-shadow:0 3px 8px rgba(0,0,0,.3)}
   .loja button:disabled{opacity:.45;cursor:not-allowed}
+  #joy{position:fixed;left:18px;bottom:18px;width:104px;height:104px;border-radius:50%;background:rgba(255,255,255,.25);border:3px solid rgba(255,255,255,.7);z-index:6;touch-action:none}
+  #joy-knob{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(255,248,220,.95);border:3px solid #8a5a1d;transform:translate(-50%,-50%);pointer-events:none}
+  #btn-acao{position:fixed;right:18px;bottom:18px;z-index:6;width:104px;height:104px;border-radius:50%;border:4px solid #fff;background:linear-gradient(180deg,#66bb3a,#2e7d32);color:#fff;font-weight:900;font-size:16px;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.35);touch-action:none;padding:6px}
+  #btn-acao:active{transform:scale(.94)}
+  #btn-acao:disabled{filter:grayscale(.7);opacity:.75}
+  .overlay{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:rgba(30,60,20,.55);padding:14px}
+  .panel{background:rgba(255,248,220,.97);border:4px solid #8a5a1d;border-radius:22px;padding:22px 20px;text-align:center;max-width:420px;width:100%;box-shadow:0 16px 40px rgba(0,0,0,.4)}
+  .panel h1{margin:2px 0 6px;font-size:clamp(26px,7vw,38px);text-shadow:2px 2px 0 #ffe9a8}
+  .panel p{font-weight:700;line-height:1.5;margin:8px 0;font-size:15px}
+  .panel .big{font-size:46px}
+  #btn-jogar{border:0;background:linear-gradient(180deg,#66bb3a,#2e7d32);color:#fff;font-weight:900;font-size:19px;padding:15px 34px;border-radius:999px;cursor:pointer;box-shadow:0 6px 0 #1b4d1e;margin-top:10px}
+  #btn-jogar:active{transform:translateY(4px);box-shadow:0 2px 0 #1b4d1e}
+  @media(max-width:560px){
+    .hud span{font-size:13px;padding:6px 9px}
+    #msg{top:88px;font-size:13.5px}
+    .sementes{bottom:132px}.sementes button{font-size:12.5px;padding:6px 8px}
+    .loja{bottom:132px}.loja button{font-size:12.5px;padding:8px 11px}
+    #prompt{bottom:132px;font-size:13.5px}
+  }
 </style>
 </head>
 <body>
-<h1>🌽 Fazendinha Pixel 🐮</h1>
-<p class="sub">Plante, colha e tire leite pra ganhar moedas!</p>
+<div id="cena"></div>
 
 <div class="hud">
-  <span>🪙 Moedas: <b id="moedas">0</b></span>
+  <span>🪙 <b id="moedas">0</b></span>
   <span>🥛 Leite: <b id="leite">0</b></span>
-  <span>🧺 Colheitas: <b id="colheitas">0</b></span>
+  <span>🧺 Cesta: <b id="cesta">0</b> 🪙</span>
+  <span>🌾 Colheitas: <b id="colheitas">0</b></span>
+</div>
+<button id="btn-reset" title="Recomeçar a fazenda">🗑️</button>
+<div id="msg">Bom dia, fazendeiro! ☀️</div>
+<div id="prompt"></div>
+
+<div class="sementes" id="sementes"></div>
+<div class="loja">
+  <button id="btn-vender">🛒 Vender tudo</button>
+  <button id="btn-canteiro">🟫 Novo canteiro (60 🪙)</button>
+  <button id="btn-vaca">🐮 Nova vaquinha (120 🪙)</button>
 </div>
 
-<div class="fazenda">
-  <h2>🌱 1. Escolha a semente</h2>
-  <div class="sementes" id="sementes"></div>
+<div id="joy"><div id="joy-knob"></div></div>
+<button id="btn-acao">🌱<br>Plantar</button>
 
-  <h2>🟫 2. Toque num canteiro pra plantar — e de novo pra colher quando brilhar!</h2>
-  <div class="canteiros" id="canteiros"></div>
-
-  <h2>🐮 3. Toque na vaquinha pra tirar leite</h2>
-  <div class="vacas" id="vacas"></div>
-
-  <div class="msg" id="msg">Bom dia, fazendeiro! ☀️ Plante sua primeira sementinha.</div>
-
-  <div class="loja">
-    <button id="btn-vender-leite">🥛 Vender leite (8 🪙 cada)</button>
-    <button id="btn-canteiro">🟫 Novo canteiro (60 🪙)</button>
-    <button id="btn-vaca">🐮 Nova vaquinha (120 🪙)</button>
+<div class="overlay" id="overlay">
+  <div class="panel">
+    <div class="big">🌽🐮🎃</div>
+    <h1>Fazendinha Pixel 3D</h1>
+    <p>Ande pela fazenda, plante <b>milho, cenoura e abóbora</b>, colha quando brilhar, tire leite das vaquinhas e venda tudo na lojinha pra ganhar moedas! 🪙</p>
+    <p>🕹️ Joystick ou <b>WASD / setas</b> pra andar<br>🌱 Botão verde (ou <b>E / Espaço</b>) pra plantar, colher e ordenhar<br>🔢 Teclas <b>1, 2, 3</b> trocam a semente</p>
+    <button id="btn-jogar">▶ JOGAR</button>
   </div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const CULTURAS = {
-  milho:   {nome:"Milho",   emoji:"🌽", broto:"🌱", tempo:12, preco:14},
-  cenoura: {nome:"Cenoura", emoji:"🥕", broto:"🌿", tempo:8,  preco:9},
-  abobora: {nome:"Abóbora", emoji:"🎃", broto:"🌱", tempo:20, preco:26},
+"use strict";
+/* ============ dados do jogo (mesma economia da versão 2D) ============ */
+var CULTURAS = {
+  milho:   {nome:"Milho",   emoji:"🌽", tempo:12, preco:14},
+  cenoura: {nome:"Cenoura", emoji:"🥕", tempo:8,  preco:9},
+  abobora: {nome:"Abóbora", emoji:"🎃", tempo:20, preco:26}
 };
-let moedas = 20, leite = 0, colheitas = 0, semente = "milho";
-let canteiros = Array.from({length:6}, () => ({cultura:null, plantadoEm:0}));
-let vacas = [{prontaEm:0},{prontaEm:0}];
-const nomesVacas = ["Mimosa","Flor","Estrela","Pipoca","Luna","Mel","Nuvem","Cacau"];
+var ORDEM = ["milho","cenoura","abobora"];
+var NOMES_VACAS = ["Mimosa","Flor","Estrela","Pipoca","Luna","Mel"];
+var MAX_CANTEIROS = 12, MAX_VACAS = 6;
+var POS_CANTEIROS = [];
+for (var r = 0; r < 3; r++) for (var c = 0; c < 4; c++)
+  POS_CANTEIROS.push({x:-9.6 + c*3.3, z:-4.2 + r*3.3});
+/* ordem de compra: os 6 primeiros formam o bloco inicial 3x2 */
+POS_CANTEIROS = [POS_CANTEIROS[0],POS_CANTEIROS[1],POS_CANTEIROS[2],
+                 POS_CANTEIROS[4],POS_CANTEIROS[5],POS_CANTEIROS[6],
+                 POS_CANTEIROS[3],POS_CANTEIROS[7],POS_CANTEIROS[8],
+                 POS_CANTEIROS[9],POS_CANTEIROS[10],POS_CANTEIROS[11]];
 
-const $ = id => document.getElementById(id);
-function msg(t){ $("msg").textContent = t; }
+var estado = {moedas:20, leite:0, cesta:0, colheitas:0, semente:"milho",
+              canteiros:[], vacas:[]};
+for (var i = 0; i < 6; i++) estado.canteiros.push({cultura:null, plantadoEm:0});
+estado.vacas = [{prontaEm:0},{prontaEm:0}];
+
+/* ============ progresso salvo ============ */
+var CHAVE_SAVE = "fazendinha-pixel-3d-v1";
+function salvar(){
+  try { localStorage.setItem(CHAVE_SAVE, JSON.stringify(estado)); } catch(e){}
+}
+function carregar(){
+  try {
+    var s = JSON.parse(localStorage.getItem(CHAVE_SAVE) || "null");
+    if (!s) return;
+    estado.moedas = +s.moedas || 0; estado.leite = +s.leite || 0;
+    estado.cesta = +s.cesta || 0; estado.colheitas = +s.colheitas || 0;
+    if (CULTURAS[s.semente]) estado.semente = s.semente;
+    if (Array.isArray(s.canteiros) && s.canteiros.length)
+      estado.canteiros = s.canteiros.slice(0, MAX_CANTEIROS).map(function(x){
+        return {cultura: CULTURAS[x.cultura] ? x.cultura : null, plantadoEm:+x.plantadoEm || 0};
+      });
+    if (Array.isArray(s.vacas) && s.vacas.length)
+      estado.vacas = s.vacas.slice(0, MAX_VACAS).map(function(x){ return {prontaEm:+x.prontaEm || 0}; });
+  } catch(e){}
+}
+carregar();
+
+/* ============ sons (WebAudio) ============ */
+var audioCtx = null;
+function som(freq, dur, tipo, vol, desliza){
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = tipo || "sine"; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (desliza) o.frequency.exponentialRampToValueAtTime(Math.max(30, desliza), audioCtx.currentTime + dur);
+    g.gain.setValueAtTime(vol || 0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch(e){}
+}
+function somMoeda(){ som(990,.09,"square",.07); setTimeout(function(){som(1320,.14,"square",.07);},70); }
+function somPlantar(){ som(300,.15,"sine",.14,140); }
+function somColher(){ som(660,.1,"triangle",.14); setTimeout(function(){som(880,.16,"triangle",.14);},90); }
+function somMuu(){ som(160,.45,"sawtooth",.07,95); }
+function somErro(){ som(180,.18,"square",.06,120); }
+
+/* ============ cena 3D ============ */
+var container = document.getElementById("cena");
+var renderer = new THREE.WebGLRenderer({antialias:false});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.BasicShadowMap; /* sombra quadradinha pixel */
+container.appendChild(renderer.domElement);
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 45, 95);
+var camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 200);
+
+scene.add(new THREE.HemisphereLight(0xcfefff, 0x5a8f3c, 0.85));
+var sol = new THREE.DirectionalLight(0xfff2c0, 0.95);
+sol.position.set(18, 30, 12);
+sol.castShadow = true;
+sol.shadow.mapSize.set(1024, 1024);
+sol.shadow.camera.left = -24; sol.shadow.camera.right = 24;
+sol.shadow.camera.top = 24; sol.shadow.camera.bottom = -24;
+sol.shadow.camera.far = 80; sol.shadow.bias = -0.002;
+scene.add(sol);
+
+var MATS = {};
+function mat(cor){
+  if (!MATS[cor]) MATS[cor] = new THREE.MeshLambertMaterial({color:cor});
+  return MATS[cor];
+}
+function caixa(pai, w,h,d, cor, x,y,z){
+  var m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(cor));
+  m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true;
+  pai.add(m); return m;
+}
+function esfera(pai, raio, cor, x,y,z){
+  var m = new THREE.Mesh(new THREE.SphereGeometry(raio, 10, 8), mat(cor));
+  m.position.set(x,y,z); m.castShadow = true;
+  pai.add(m); return m;
+}
+function texturaPixel(desenha, w, h){
+  var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  desenha(cv.getContext("2d"), w, h);
+  var t = new THREE.CanvasTexture(cv);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
+  return t;
+}
+function placa(texto, corFundo, corTexto){
+  var t = texturaPixel(function(ctx,w,h){
+    ctx.fillStyle = corFundo; ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle = corTexto; ctx.lineWidth = 6; ctx.strokeRect(3,3,w-6,h-6);
+    ctx.fillStyle = corTexto; ctx.font = "bold 34px sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(texto, w/2, h/2 + 2);
+  }, 256, 80);
+  return new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.06),
+                        new THREE.MeshBasicMaterial({map:t}));
+}
+
+/* chão xadrez pixel + caminho de terra */
+var texGrama = texturaPixel(function(ctx){
+  var cores = ["#7ec850","#74bd47","#86d158","#6db442"];
+  for (var y=0;y<8;y++) for (var x=0;x<8;x++){
+    ctx.fillStyle = cores[(x*3+y*5)%4]; ctx.fillRect(x*16,y*16,16,16);
+  }
+},128,128);
+texGrama.wrapS = texGrama.wrapT = THREE.RepeatWrapping; texGrama.repeat.set(14,11);
+var chao = new THREE.Mesh(new THREE.PlaneGeometry(56,44),
+                          new THREE.MeshLambertMaterial({map:texGrama}));
+chao.rotation.x = -Math.PI/2; chao.receiveShadow = true; scene.add(chao);
+
+var texTerra = texturaPixel(function(ctx){
+  ctx.fillStyle = "#c99a5b"; ctx.fillRect(0,0,64,64);
+  ctx.fillStyle = "#b98847";
+  for (var i=0;i<26;i++) ctx.fillRect((i*37)%60,(i*23)%60,6,4);
+},64,64);
+texTerra.wrapS = texTerra.wrapT = THREE.RepeatWrapping; texTerra.repeat.set(10,1);
+var caminho = new THREE.Mesh(new THREE.PlaneGeometry(30,2.6),
+                             new THREE.MeshLambertMaterial({map:texTerra}));
+caminho.rotation.x = -Math.PI/2; caminho.position.set(0,0.02,6.4);
+caminho.receiveShadow = true; scene.add(caminho);
+var caminho2 = caminho.clone();
+caminho2.rotation.z = Math.PI/2; caminho2.scale.set(0.55,1,1);
+caminho2.position.set(2.6,0.02,-1); scene.add(caminho2);
+
+/* cerca da fazenda + pasto */
+function cerca(x1,z1,x2,z2){
+  var g = new THREE.Group(); scene.add(g);
+  var dx = x2-x1, dz = z2-z1, comp = Math.hypot(dx,dz), n = Math.max(1, Math.round(comp/1.6));
+  for (var i=0;i<=n;i++)
+    caixa(g, .18,.95,.18, 0x9a6a35, x1+dx*i/n, .48, z1+dz*i/n);
+  [0.42,0.78].forEach(function(y){
+    var barra = caixa(g, comp,.12,.1, 0xb07f42, (x1+x2)/2, y, (z1+z2)/2);
+    barra.rotation.y = -Math.atan2(dz,dx);
+  });
+  return g;
+}
+cerca(-14,-10.5, 14,-10.5); cerca(-14,10.5, 14,10.5);
+cerca(-14,-10.5, -14,10.5); cerca(14,-10.5, 14,10.5);
+/* pasto das vacas (com porteirinha aberta no lado esquerdo) */
+cerca(4.2,-6.2, 13.2,-6.2); cerca(13.2,-6.2, 13.2,4.6);
+cerca(4.2,4.6, 13.2,4.6);
+cerca(4.2,-6.2, 4.2,-1.6); cerca(4.2,1.4, 4.2,4.6);
+
+/* celeiro + lojinha */
+function celeiro(x,z){
+  var g = new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+  caixa(g, 5.4,3.2,4, 0xc0392b, 0,1.6,0);
+  var telhado = caixa(g, 6,.35,4.7, 0x7b241c, 0,3.65,0); telhado.rotation.z = 0.0;
+  var t2 = caixa(g, 6,.3,2.9, 0x922b21, 0,4.15,-1.05); t2.rotation.x = 0.55;
+  var t3 = caixa(g, 6,.3,2.9, 0x922b21, 0,4.15,1.05); t3.rotation.x = -0.55;
+  caixa(g, 1.9,2.3,.15, 0x8a5a1d, 0,1.15,2.03);
+  caixa(g, 1.5,.18,.17, 0xf5deb3, 0,1.15,2.05).rotation.z = 0.85;
+  caixa(g, 1.5,.18,.17, 0xf5deb3, 0,1.15,2.05).rotation.z = -0.85;
+  caixa(g, .9,.9,.12, 0xfff3b0, -1.8,2.2,2.03);
+  caixa(g, .9,.9,.12, 0xfff3b0, 1.8,2.2,2.03);
+  var p = placa("FAZENDA", "#fff8dc", "#8a5a1d"); p.position.set(0,3.05,2.06); g.add(p);
+  return g;
+}
+celeiro(-9.5,-8.3);
+
+var lojinha = new THREE.Group(); lojinha.position.set(0.4,0,-8.6); scene.add(lojinha);
+caixa(lojinha, 4.2,1.1,1.6, 0x9a6a35, 0,.55,.6);                 /* balcão */
+[[-1.9,-.7],[1.9,-.7],[-1.9,1.1],[1.9,1.1]].forEach(function(p){
+  caixa(lojinha, .22,3,.22, 0x7a4a21, p[0],1.5,p[1]);
+});
+for (var ti=0; ti<6; ti++)
+  caixa(lojinha, .85,.16,2.6, ti%2 ? 0xffffff : 0xe74c3c, -2.1+ti*.85, 3.15, .2)
+    .rotation.x = 0.18;
+var placaLoja = placa("🛒 LOJINHA", "#2e7d32", "#ffffff");
+placaLoja.position.set(0,2.45,1.35); lojinha.add(placaLoja);
+esfera(lojinha,.42,0xf39c12,-1.2,1.45,.6); esfera(lojinha,.42,0xf39c12,-.35,1.45,.6);
+caixa(lojinha,.5,.75,.5,0xffffff,1.1,1.48,.6); caixa(lojinha,.52,.2,.52,0x4cc9f0,1.1,1.95,.6);
+
+/* árvores, flores, nuvens, solzinho */
+function arvore(x,z,s){
+  var g = new THREE.Group(); g.position.set(x,0,z); g.scale.setScalar(s||1); scene.add(g);
+  caixa(g,.5,1.6,.5,0x7a4a21,0,.8,0);
+  esfera(g,1.35,0x2e8b3a,0,2.5,0); esfera(g,.95,0x3aa845,-.85,1.95,.2);
+  esfera(g,.95,0x35963f,.85,2.0,-.2);
+  [[-.6,2.7,.9],[.7,2.4,.8],[0,3.2,.7],[-1,2.1,-.4]].forEach(function(p){
+    esfera(g,.17,0xe74c3c,p[0],p[1],p[2]);
+  });
+}
+arvore(-13,-6,1.15); arvore(13.2,-9,1.25); arvore(-13,8.6,1);
+arvore(12.6,8.8,1.1); arvore(-4.5,-9.3,.9); arvore(6.5,-9.2,1);
+var coresFlor = [0xff5d8f,0xffd60a,0xffffff,0xb388ff,0xff8c42];
+for (var fi=0; fi<46; fi++){
+  var fx = -13.4 + Math.random()*26.8, fz = -9.8 + Math.random()*19.6;
+  if (fx > 3.8 && fz > -6.6 && fz < 5) continue;              /* fora do pasto */
+  if (fx > -11.4 && fx < 3.4 && fz > -6 && fz < 4.2) continue; /* fora dos canteiros */
+  var flor = new THREE.Group(); flor.position.set(fx,0,fz); scene.add(flor);
+  caixa(flor,.07,.34,.07,0x2e8b3a,0,.17,0).castShadow = false;
+  esfera(flor,.15,coresFlor[fi%5],0,.42,0).castShadow = false;
+}
+var nuvens = [];
+for (var ni=0; ni<6; ni++){
+  var nuvem = new THREE.Group();
+  nuvem.position.set(-26+Math.random()*52, 13+Math.random()*5, -20+Math.random()*26);
+  var mNuvem = new THREE.MeshLambertMaterial({color:0xffffff, transparent:true, opacity:.92});
+  [[0,0,0,1.7],[1.5,-.2,.2,1.15],[-1.5,-.25,-.1,1.2],[.4,.55,-.3,1.05]].forEach(function(p){
+    var e = new THREE.Mesh(new THREE.SphereGeometry(p[3],9,7), mNuvem);
+    e.position.set(p[0],p[1],p[2]); e.scale.y = .55; nuvem.add(e);
+  });
+  scene.add(nuvem); nuvens.push(nuvem);
+}
+var solMesh = esfera(scene, 2.1, 0xffd60a, -24, 19, -34);
+solMesh.material = new THREE.MeshBasicMaterial({color:0xffd60a});
+solMesh.castShadow = false;
+
+/* ============ fazendeiro ============ */
+var jogador = new THREE.Group(); scene.add(jogador);
+var jCorpo = new THREE.Group(); jogador.add(jCorpo);
+caixa(jCorpo,.78,.85,.46,0x2b6cb0,0,1.02,0);                    /* macacão */
+caixa(jCorpo,.8,.3,.48,0xe74c3c,0,1.42,0);                      /* camisa */
+caixa(jCorpo,.62,.62,.58,0xf0bd91,0,1.92,0);                    /* cabeça */
+caixa(jCorpo,.14,.14,.06,0x222222,-.16,1.98,.3);                /* olhos */
+caixa(jCorpo,.14,.14,.06,0x222222,.16,1.98,.3);
+caixa(jCorpo,.26,.07,.06,0xb5651d,0,1.74,.3);                   /* sorriso */
+var chapeu = new THREE.Mesh(new THREE.CylinderGeometry(.42,.72,.16,12), mat(0xf4d35e));
+chapeu.position.y = 2.3; chapeu.castShadow = true; jCorpo.add(chapeu);
+caixa(jCorpo,.56,.34,.56,0xeab543,0,2.48,0);
+function membro(x,y,cor,w,h){
+  var piv = new THREE.Group(); piv.position.set(x,y,0); jCorpo.add(piv);
+  caixa(piv,w,h,w,cor,0,-h/2,0); return piv;
+}
+var bracoE = membro(-.52,1.5,0xe74c3c,.26,.72), bracoD = membro(.52,1.5,0xe74c3c,.26,.72);
+caixa(bracoE,.28,.24,.28,0xf0bd91,0,-.8,0); caixa(bracoD,.28,.24,.28,0xf0bd91,0,-.8,0);
+var pernaE = membro(-.22,.62,0x2b6cb0,.3,.6), pernaD = membro(.22,.62,0x2b6cb0,.3,.6);
+caixa(pernaE,.34,.18,.5,0x5a3a1a,0,-.62,.08); caixa(pernaD,.34,.18,.5,0x5a3a1a,0,-.62,.08);
+jogador.position.set(1.2,0,6.4);
+
+/* ============ canteiros 3D ============ */
+var texCanteiro = texturaPixel(function(ctx){
+  ctx.fillStyle = "#7a4a21"; ctx.fillRect(0,0,64,64);
+  ctx.fillStyle = "#8a5a2b";
+  for (var y=4;y<64;y+=14) ctx.fillRect(0,y,64,7);
+  ctx.fillStyle = "#5f3a18";
+  for (var i=0;i<20;i++) ctx.fillRect((i*29)%60,(i*17)%60,5,3);
+},64,64);
+var canteiros3D = [];   /* {grupo, planta, barra, barraFundo, anel, estagio} */
+
+function folhas(g, escala, cor){
+  for (var i=0;i<5;i++){
+    var a = i/5*Math.PI*2;
+    var f = caixa(g,.16*escala,.75*escala,.42*escala,cor,
+                  Math.cos(a)*.34*escala,.42*escala,Math.sin(a)*.34*escala);
+    f.rotation.z = Math.cos(a)*.65; f.rotation.x = -Math.sin(a)*.65;
+  }
+}
+function montarPlanta(tipo, estagio){
+  var g = new THREE.Group();
+  if (estagio === 0){                       /* brotinho */
+    caixa(g,.09,.4,.09,0x3aa845,0,.2,0);
+    esfera(g,.2,0x57cc5e,-.14,.45,0); esfera(g,.2,0x57cc5e,.14,.45,0);
+    return g;
+  }
+  if (estagio === 1){                       /* crescendo */
+    caixa(g,.13,.85,.13,0x2e8b3a,0,.42,0);
+    folhas(g,1.15,0x3aa845);
+    esfera(g,.34,0x57cc5e,0,.95,0);
+    return g;
+  }
+  /* maduro: cada cultura com a sua cara */
+  if (tipo === "milho"){
+    caixa(g,.15,1.9,.15,0x2e8b3a,0,.95,0);
+    folhas(g,1.5,0x35963f);
+    [[.34,1.25],[ -.34,1.55]].forEach(function(p){
+      var espiga = new THREE.Mesh(new THREE.CylinderGeometry(.17,.2,.72,8), mat(0xffd60a));
+      espiga.position.set(p[0],p[1],.1); espiga.rotation.z = p[0] > 0 ? -.5 : .5;
+      espiga.castShadow = true; g.add(espiga);
+    });
+    esfera(g,.3,0xf4d35e,0,2.05,0);
+  } else if (tipo === "cenoura"){
+    folhas(g,1.35,0x2e8b3a);
+    [[-.45,.2],[.45,.15],[0,-.45],[.1,.5]].forEach(function(p){
+      var cen = new THREE.Mesh(new THREE.ConeGeometry(.24,.85,8), mat(0xff7b1c));
+      cen.position.set(p[0],.34,p[1]); cen.rotation.x = Math.PI;
+      cen.castShadow = true; g.add(cen);
+      esfera(g,.17,0x57cc5e,p[0],.82,p[1]);
+    });
+  } else {                                  /* abóbora */
+    folhas(g,1.7,0x2e7d32);
+    [[-.5,.25,.52],[.55,-.2,.44],[0,.62,.38]].forEach(function(p){
+      var ab = esfera(g,p[2],0xf39c12,p[0],p[2]*.78,p[1]);
+      ab.scale.y = .78;
+      caixa(g,.13,.3,.13,0x5a7d2a,p[0],p[2]*1.55,p[1]);
+    });
+  }
+  return g;
+}
+function estagioDe(c){
+  if (!c.cultura) return -1;
+  var passou = (Date.now() - c.plantadoEm)/1000, tempo = CULTURAS[c.cultura].tempo;
+  if (passou >= tempo) return 2;
+  return passou >= tempo*0.45 ? 1 : 0;
+}
+function criarCanteiro3D(indice){
+  var pos = POS_CANTEIROS[indice];
+  var g = new THREE.Group(); g.position.set(pos.x,0,pos.z); scene.add(g);
+  var base = new THREE.Mesh(new THREE.BoxGeometry(2.5,.42,2.5),
+                            new THREE.MeshLambertMaterial({map:texCanteiro}));
+  base.position.y = .21; base.receiveShadow = true; base.castShadow = true; g.add(base);
+  [[0,-1.32,2.8,.16],[0,1.32,2.8,.16],[-1.32,0,.16,2.8],[1.32,0,.16,2.8]].forEach(function(p){
+    caixa(g,p[2],.3,p[3],0x9a6a35,p[0],.15,p[1]);
+  });
+  var anel = new THREE.Mesh(new THREE.TorusGeometry(1.55,.09,8,28),
+                            new THREE.MeshBasicMaterial({color:0xffd60a}));
+  anel.rotation.x = Math.PI/2; anel.position.y = .5; anel.visible = false; g.add(anel);
+  /* barrinha de crescimento */
+  var barra = new THREE.Group(); barra.position.y = 2.5; barra.visible = false; g.add(barra);
+  var fundo = new THREE.Mesh(new THREE.PlaneGeometry(1.5,.24),
+                             new THREE.MeshBasicMaterial({color:0x333333, transparent:true, opacity:.65}));
+  barra.add(fundo);
+  var geoFrente = new THREE.PlaneGeometry(1.42,.16); geoFrente.translate(.71,0,0);
+  var frente = new THREE.Mesh(geoFrente, new THREE.MeshBasicMaterial({color:0x7ee85e}));
+  frente.position.set(-.71,0,.01); barra.add(frente);
+  var item = {grupo:g, planta:null, barra:barra, frente:frente, anel:anel, estagio:-99, pop:0};
+  canteiros3D[indice] = item;
+  atualizarPlanta(indice, true);
+}
+function atualizarPlanta(indice, forcar){
+  var c = estado.canteiros[indice], item = canteiros3D[indice];
+  if (!c || !item) return;
+  var est = estagioDe(c);
+  if (!forcar && est === item.estagio) return;
+  item.estagio = est; item.pop = 0.001;
+  if (item.planta){ item.grupo.remove(item.planta); item.planta = null; }
+  if (est >= 0){
+    item.planta = montarPlanta(c.cultura, est);
+    item.planta.position.y = .42;
+    item.grupo.add(item.planta);
+  }
+  item.anel.visible = est === 2;
+  item.barra.visible = est === 0 || est === 1;
+}
+
+/* ============ vaquinhas 3D ============ */
+var texLeite = texturaPixel(function(ctx){
+  ctx.font = "52px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("🥛", 32, 36);
+},64,64);
+var vacas3D = [];
+function criarVaca3D(indice){
+  var g = new THREE.Group(); scene.add(g);
+  var corpo = caixa(g,1.9,1.05,1.05,0xffffff,0,1.15,0);
+  corpo.scale.set(1,1,1);
+  [[-.45,.55,.18],[.5,.45,-.2],[.1,1.45,.53],[-.7,1.2,-.53]].forEach(function(p){
+    var mancha = esfera(g,.34,0x3b2f2f,p[0],p[1]+.45,p[2]);
+    mancha.scale.set(1,.8,.35);
+  });
+  var cabeca = new THREE.Group(); cabeca.position.set(1.25,1.45,0); g.add(cabeca);
+  caixa(cabeca,.72,.72,.68,0xffffff,.1,0,0);
+  caixa(cabeca,.34,.42,.58,0xf7a8b8,.52,-.16,0);              /* focinho */
+  caixa(cabeca,.09,.09,.05,0x8a4a5a,.7,-.14,-.15);
+  caixa(cabeca,.09,.09,.05,0x8a4a5a,.7,-.14,.15);
+  caixa(cabeca,.12,.16,.06,0x222222,.42,.18,-.36);           /* olhos */
+  caixa(cabeca,.12,.16,.06,0x222222,.42,.18,.36);
+  caixa(cabeca,.34,.12,.3,0xf7a8b8,-.05,.3,-.52);            /* orelhas */
+  caixa(cabeca,.34,.12,.3,0xf7a8b8,-.05,.3,.52);
+  [[-.28],[.28]].forEach(function(p){                        /* chifrinhos */
+    var chifre = new THREE.Mesh(new THREE.ConeGeometry(.09,.34,7), mat(0xf5deb3));
+    chifre.position.set(-.12,.5,p[0]); chifre.castShadow = true; cabeca.add(chifre);
+  });
+  [[-.7,-.36],[.7,-.36],[-.7,.36],[.7,.36]].forEach(function(p){
+    caixa(g,.3,.72,.3,0xf2f2f2,p[0],.36,p[1]);
+    caixa(g,.34,.16,.34,0x3b2f2f,p[0],.08,p[1]);
+  });
+  esfera(g,.34,0xf7a8b8,-.55,.58,0).scale.y = .8;            /* úbere */
+  var rabo = caixa(g,.1,.85,.1,0xffffff,-1.02,1.15,0); rabo.rotation.z = .35;
+  esfera(g,.16,0x3b2f2f,-1.18,.72,0);
+  var balao = new THREE.Sprite(new THREE.SpriteMaterial({map:texLeite, transparent:true}));
+  balao.scale.set(.95,.95,1); balao.position.set(0,2.75,0); balao.visible = false;
+  g.add(balao);
+  var vaca = {grupo:g, cabeca:cabeca, balao:balao, rabo:rabo,
+              alvoX:8, alvoZ:0, espera:Math.random()*3, fase:Math.random()*9};
+  vaca.grupo.position.set(6.5 + (indice%3)*2.6, 0, -3.6 + Math.floor(indice/3)*4.6);
+  vaca.grupo.rotation.y = Math.random()*Math.PI*2;
+  vacas3D[indice] = vaca;
+}
+for (var ci=0; ci<estado.canteiros.length; ci++) criarCanteiro3D(ci);
+for (var vi=0; vi<estado.vacas.length; vi++) criarVaca3D(vi);
+
+/* ============ interface ============ */
+var $ = function(id){ return document.getElementById(id); };
+var msgTimer = null;
+function msg(t){
+  $("msg").textContent = t; $("msg").style.opacity = 1;
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(function(){ $("msg").style.opacity = .82; }, 4200);
+}
 function hud(){
-  $("moedas").textContent = moedas; $("leite").textContent = leite; $("colheitas").textContent = colheitas;
-  $("btn-vender-leite").disabled = leite === 0;
-  $("btn-canteiro").disabled = moedas < 60;
-  $("btn-vaca").disabled = moedas < 120;
+  $("moedas").textContent = estado.moedas;
+  $("leite").textContent = estado.leite;
+  $("cesta").textContent = estado.cesta;
+  $("colheitas").textContent = estado.colheitas;
+  $("btn-vender").disabled = estado.leite === 0 && estado.cesta === 0;
+  $("btn-vender").textContent = "🛒 Vender tudo (" + (estado.leite*8 + estado.cesta) + " 🪙)";
+  $("btn-canteiro").disabled = estado.moedas < 60 || estado.canteiros.length >= MAX_CANTEIROS;
+  $("btn-canteiro").textContent = estado.canteiros.length >= MAX_CANTEIROS
+    ? "🟫 Canteiros no máximo!" : "🟫 Novo canteiro (60 🪙)";
+  $("btn-vaca").disabled = estado.moedas < 120 || estado.vacas.length >= MAX_VACAS;
+  $("btn-vaca").textContent = estado.vacas.length >= MAX_VACAS
+    ? "🐮 Pasto cheio!" : "🐮 Nova vaquinha (120 🪙)";
 }
 function desenharSementes(){
-  $("sementes").innerHTML = Object.entries(CULTURAS).map(([id,c]) =>
-    `<button data-id="${id}" class="${id===semente?"ativa":""}">${c.emoji} ${c.nome}<br><small>cresce em ${c.tempo}s · vende por ${c.preco} 🪙</small></button>`).join("");
-  $("sementes").querySelectorAll("button").forEach(b => b.onclick = () => { semente = b.dataset.id; desenharSementes(); });
-}
-function estado(c){
-  if (!c.cultura) return {emoji:"🕳️", texto:"vazio — plantar", maduro:false};
-  const cult = CULTURAS[c.cultura];
-  const passou = (Date.now() - c.plantadoEm) / 1000;
-  if (passou >= cult.tempo) return {emoji:cult.emoji, texto:"pronto! colher ✨", maduro:true};
-  if (passou >= cult.tempo/2) return {emoji:"🌿", texto:"crescendo... " + Math.ceil(cult.tempo-passou) + "s", maduro:false};
-  return {emoji:cult.broto, texto:"brotinho... " + Math.ceil(cult.tempo-passou) + "s", maduro:false};
-}
-function desenharCanteiros(){
-  $("canteiros").innerHTML = canteiros.map((c,i)=>{
-    const e = estado(c);
-    return `<button class="canteiro ${e.maduro?"maduro":""}" data-i="${i}"><span class="emoji">${e.emoji}</span><small>${e.texto}</small></button>`;
+  $("sementes").innerHTML = ORDEM.map(function(id){
+    var c = CULTURAS[id];
+    return '<button data-id="' + id + '" class="' + (id===estado.semente?"ativa":"") + '">' +
+           c.emoji + " " + c.nome + "<small>cresce em " + c.tempo + "s · vende por " +
+           c.preco + " 🪙</small></button>";
   }).join("");
-  $("canteiros").querySelectorAll("button").forEach(b => b.onclick = () => tocarCanteiro(+b.dataset.i));
+  Array.prototype.forEach.call($("sementes").querySelectorAll("button"), function(b){
+    b.onclick = function(){
+      estado.semente = b.dataset.id; desenharSementes(); salvar();
+      som(700,.07,"triangle",.08);
+      msg(CULTURAS[estado.semente].emoji + " Semente de " +
+          CULTURAS[estado.semente].nome.toLowerCase() + " escolhida!");
+    };
+  });
 }
-function tocarCanteiro(i){
-  const c = canteiros[i], e = estado(c);
-  if (!c.cultura){
-    c.cultura = semente; c.plantadoEm = Date.now();
-    msg("🌱 Você plantou " + CULTURAS[semente].nome.toLowerCase() + "! Espere crescer...");
-  } else if (e.maduro){
-    const cult = CULTURAS[c.cultura];
-    moedas += cult.preco; colheitas++;
-    msg(cult.emoji + " Colheu " + cult.nome.toLowerCase() + " e vendeu por " + cult.preco + " moedas! 🪙");
-    c.cultura = null;
-  } else {
-    msg("⏳ Ainda está crescendo... tenha paciência, fazendeiro!");
-  }
-  hud(); desenharCanteiros();
+
+/* ============ ações ============ */
+function venderTudo(){
+  var total = estado.leite*8 + estado.cesta;
+  if (!total){ msg("🛒 Nada pra vender ainda. Colha ou tire leite primeiro!"); somErro(); return; }
+  estado.moedas += total; estado.leite = 0; estado.cesta = 0;
+  msg("🛒 Vendeu tudo por " + total + " moedas! 🪙");
+  somMoeda(); hud(); salvar();
 }
-function desenharVacas(){
-  const agora = Date.now();
-  $("vacas").innerHTML = vacas.map((v,i)=>{
-    const pronta = agora >= v.prontaEm;
-    const falta = Math.ceil((v.prontaEm - agora)/1000);
-    return `<button class="vaca ${pronta?"pronta":""}" data-i="${i}">
-      <span class="emoji">🐮</span><b>${nomesVacas[i % nomesVacas.length]}</b>
-      <small>${pronta ? "🥛 leite pronto — toque!" : "descansando... " + falta + "s"}</small></button>`;
-  }).join("");
-  $("vacas").querySelectorAll("button").forEach(b => b.onclick = () => ordenhar(+b.dataset.i));
-}
-function ordenhar(i){
-  const v = vacas[i];
-  if (Date.now() < v.prontaEm){ msg("🐮 A " + nomesVacas[i % nomesVacas.length] + " ainda está descansando..."); return; }
-  leite += 2; v.prontaEm = Date.now() + 30000;
-  msg("🥛 Muuu! Você tirou 2 leites da " + nomesVacas[i % nomesVacas.length] + ". Venda na lojinha!");
-  hud(); desenharVacas();
-}
-$("btn-vender-leite").onclick = () => {
-  if (!leite) return;
-  moedas += leite * 8;
-  msg("🛒 Vendeu todo o leite por " + (leite*8) + " moedas! 🪙");
-  leite = 0; hud();
-};
-$("btn-canteiro").onclick = () => {
-  if (moedas < 60) return;
-  moedas -= 60; canteiros.push({cultura:null, plantadoEm:0});
+$("btn-vender").onclick = venderTudo;
+$("btn-canteiro").onclick = function(){
+  if (estado.moedas < 60 || estado.canteiros.length >= MAX_CANTEIROS) return;
+  estado.moedas -= 60;
+  estado.canteiros.push({cultura:null, plantadoEm:0});
+  criarCanteiro3D(estado.canteiros.length - 1);
   msg("🟫 Canteiro novo prontinho pra plantar!");
-  hud(); desenharCanteiros();
+  somPlantar(); hud(); salvar();
 };
-$("btn-vaca").onclick = () => {
-  if (moedas < 120) return;
-  moedas -= 120; vacas.push({prontaEm:0});
-  msg("🐮 Uma vaquinha nova chegou na fazenda!");
-  hud(); desenharVacas();
+$("btn-vaca").onclick = function(){
+  if (estado.moedas < 120 || estado.vacas.length >= MAX_VACAS) return;
+  estado.moedas -= 120;
+  estado.vacas.push({prontaEm:0});
+  criarVaca3D(estado.vacas.length - 1);
+  msg("🐮 " + NOMES_VACAS[(estado.vacas.length-1) % NOMES_VACAS.length] +
+      " chegou na fazenda!");
+  somMuu(); hud(); salvar();
+};
+$("btn-reset").onclick = function(){
+  if (!confirm("Recomeçar a fazenda do zero? Moedas, canteiros e vaquinhas serão apagados.")) return;
+  try { localStorage.removeItem(CHAVE_SAVE); } catch(e){}
+  location.reload();
 };
 
-desenharSementes(); desenharCanteiros(); desenharVacas(); hud();
-setInterval(() => { desenharCanteiros(); desenharVacas(); }, 1000);
+var alvoAtual = null;   /* {tipo:'canteiro'|'vaca'|'loja', indice} */
+function distancia2D(a,b){ return Math.hypot(a.x-b.x, a.z-b.z); }
+function detectarAlvo(){
+  var p = jogador.position, melhor = null, melhorD = 1e9;
+  estado.canteiros.forEach(function(c,i){
+    var d = distancia2D(p, POS_CANTEIROS[i]);
+    if (d < 2.5 && d < melhorD){ melhorD = d; melhor = {tipo:"canteiro", indice:i}; }
+  });
+  vacas3D.forEach(function(v,i){
+    if (!v) return;
+    var d = distancia2D(p, v.grupo.position);
+    if (d < 2.7 && d < melhorD){ melhorD = d; melhor = {tipo:"vaca", indice:i}; }
+  });
+  var dLoja = distancia2D(p, {x:0.4, z:-6.9});
+  if (dLoja < 2.6 && dLoja < melhorD) melhor = {tipo:"loja"};
+  return melhor;
+}
+function textoAcao(alvo){
+  if (!alvo) return null;
+  if (alvo.tipo === "loja") return {botao:"🛒<br>Vender", prompt:"🛒 Lojinha — venda leite e colheita!"};
+  if (alvo.tipo === "vaca"){
+    var nome = NOMES_VACAS[alvo.indice % NOMES_VACAS.length];
+    var pronta = Date.now() >= estado.vacas[alvo.indice].prontaEm;
+    return {botao:"🥛<br>Ordenhar",
+            prompt: pronta ? "🐮 " + nome + " com leite pronto!"
+                           : "🐮 " + nome + " descansando... " +
+                             Math.ceil((estado.vacas[alvo.indice].prontaEm - Date.now())/1000) + "s"};
+  }
+  var c = estado.canteiros[alvo.indice], est = estagioDe(c);
+  if (est === -1) return {botao:"🌱<br>Plantar",
+    prompt:"🟫 Canteiro vazio — plantar " + CULTURAS[estado.semente].nome.toLowerCase() +
+           " " + CULTURAS[estado.semente].emoji};
+  var cult = CULTURAS[c.cultura];
+  if (est === 2) return {botao:"🧺<br>Colher", prompt:"✨ " + cult.nome + " maduro — colher!"};
+  return {botao:"⏳<br>Crescendo",
+          prompt:cult.emoji + " " + cult.nome + " crescendo... " +
+                 Math.ceil(cult.tempo - (Date.now()-c.plantadoEm)/1000) + "s"};
+}
+function agir(){
+  if (!jogando) return;
+  var alvo = alvoAtual;
+  if (!alvo){ msg("🚶 Ande até um canteiro, uma vaquinha ou a lojinha!"); somErro(); return; }
+  if (alvo.tipo === "loja"){ venderTudo(); return; }
+  if (alvo.tipo === "vaca"){
+    var v = estado.vacas[alvo.indice];
+    var nome = NOMES_VACAS[alvo.indice % NOMES_VACAS.length];
+    if (Date.now() < v.prontaEm){
+      msg("🐮 A " + nome + " ainda está descansando..."); somErro(); return;
+    }
+    estado.leite += 2; v.prontaEm = Date.now() + 30000;
+    msg("🥛 Muuu! Você tirou 2 leites da " + nome + ". Venda na lojinha!");
+    somMuu(); setTimeout(somMoeda, 250); hud(); salvar();
+    return;
+  }
+  var c = estado.canteiros[alvo.indice], est = estagioDe(c);
+  if (est === -1){
+    c.cultura = estado.semente; c.plantadoEm = Date.now();
+    atualizarPlanta(alvo.indice, true);
+    msg("🌱 Você plantou " + CULTURAS[estado.semente].nome.toLowerCase() + "! Espere crescer...");
+    somPlantar(); salvar();
+  } else if (est === 2){
+    var cult = CULTURAS[c.cultura];
+    estado.cesta += cult.preco; estado.colheitas++;
+    msg(cult.emoji + " Colheu " + cult.nome.toLowerCase() + "! Foi pra cesta (" +
+        cult.preco + " 🪙) — venda na lojinha 🛒");
+    c.cultura = null; atualizarPlanta(alvo.indice, true);
+    somColher(); hud(); salvar();
+  } else {
+    msg("⏳ Ainda está crescendo... tenha paciência, fazendeiro!"); somErro();
+  }
+}
+$("btn-acao").addEventListener("pointerdown", function(e){ e.preventDefault(); agir(); });
+
+/* ============ controles ============ */
+var teclas = {};
+window.addEventListener("keydown", function(e){
+  teclas[e.key.toLowerCase()] = true;
+  if (e.key === "e" || e.key === "E" || e.key === " "){ e.preventDefault(); agir(); }
+  var n = parseInt(e.key, 10);
+  if (n >= 1 && n <= 3){
+    estado.semente = ORDEM[n-1]; desenharSementes(); salvar();
+  }
+});
+window.addEventListener("keyup", function(e){ teclas[e.key.toLowerCase()] = false; });
+
+var joyVetor = {x:0, y:0}, joyAtivo = false;
+var joy = $("joy"), knob = $("joy-knob");
+function moverJoy(e){
+  var r = joy.getBoundingClientRect();
+  var dx = e.clientX - (r.left + r.width/2), dy = e.clientY - (r.top + r.height/2);
+  var d = Math.hypot(dx,dy), max = r.width/2 - 8;
+  if (d > max){ dx *= max/d; dy *= max/d; }
+  knob.style.transform = "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))";
+  joyVetor.x = dx/max; joyVetor.y = dy/max;
+}
+joy.addEventListener("pointerdown", function(e){
+  joyAtivo = true; joy.setPointerCapture(e.pointerId); moverJoy(e);
+});
+joy.addEventListener("pointermove", function(e){ if (joyAtivo) moverJoy(e); });
+["pointerup","pointercancel"].forEach(function(ev){
+  joy.addEventListener(ev, function(){
+    joyAtivo = false; joyVetor.x = 0; joyVetor.y = 0;
+    knob.style.transform = "translate(-50%,-50%)";
+  });
+});
+
+var jogando = false;
+$("btn-jogar").onclick = function(){
+  $("overlay").style.display = "none"; jogando = true;
+  som(660,.12,"triangle",.12); setTimeout(function(){ som(880,.18,"triangle",.12); },120);
+  msg("☀️ Bom dia, fazendeiro! Ande até um canteiro vazio e plante 🌱");
+};
+
+/* ============ loop ============ */
+var relogio = new THREE.Clock();
+var faseAndar = 0, anguloJogador = Math.PI, tempoTotal = 0, checagem = 0;
+var camAlvo = new THREE.Vector3();
+function redimensionar(){
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+window.addEventListener("resize", redimensionar);
+
+function animar(){
+  requestAnimationFrame(animar);
+  var dt = Math.min(relogio.getDelta(), 0.05);
+  tempoTotal += dt;
+
+  /* movimento do fazendeiro */
+  var mx = joyVetor.x, mz = joyVetor.y;
+  if (teclas["a"] || teclas["arrowleft"]) mx -= 1;
+  if (teclas["d"] || teclas["arrowright"]) mx += 1;
+  if (teclas["w"] || teclas["arrowup"]) mz -= 1;
+  if (teclas["s"] || teclas["arrowdown"]) mz += 1;
+  var mag = Math.hypot(mx,mz);
+  var andando = jogando && mag > 0.12;
+  if (andando){
+    mx /= Math.max(1,mag); mz /= Math.max(1,mag);
+    var vel = 6.2;
+    jogador.position.x += mx*vel*dt;
+    jogador.position.z += mz*vel*dt;
+    jogador.position.x = Math.max(-13.2, Math.min(13.2, jogador.position.x));
+    jogador.position.z = Math.max(-9.7, Math.min(9.7, jogador.position.z));
+    /* não atravessa celeiro nem lojinha */
+    [[-9.5,-8.3,3.4],[0.4,-8.6,2.7]].forEach(function(o){
+      var dx = jogador.position.x-o[0], dz = jogador.position.z-o[1];
+      var d = Math.hypot(dx,dz);
+      if (d < o[2] && d > 0.001){
+        jogador.position.x = o[0] + dx/d*o[2];
+        jogador.position.z = o[1] + dz/d*o[2];
+      }
+    });
+    var alvoAng = Math.atan2(mx, mz);
+    var dif = alvoAng - anguloJogador;
+    while (dif > Math.PI) dif -= Math.PI*2;
+    while (dif < -Math.PI) dif += Math.PI*2;
+    anguloJogador += dif * Math.min(1, dt*12);
+    faseAndar += dt*11;
+  }
+  jogador.rotation.y = anguloJogador;
+  var balanco = andando ? Math.sin(faseAndar) : 0;
+  bracoE.rotation.x = balanco*.85; bracoD.rotation.x = -balanco*.85;
+  pernaE.rotation.x = -balanco*.95; pernaD.rotation.x = balanco*.95;
+  jCorpo.position.y = andando ? Math.abs(Math.sin(faseAndar))*.12
+                              : Math.sin(tempoTotal*2)*.03;
+
+  /* câmera segue */
+  var retrato = camera.aspect < 0.85;
+  camAlvo.set(jogador.position.x, retrato ? 19 : 15.5,
+              jogador.position.z + (retrato ? 14.5 : 12));
+  camera.position.lerp(camAlvo, Math.min(1, dt*4.5));
+  camera.lookAt(jogador.position.x, 0.6, jogador.position.z - 1.2);
+
+  /* nuvens passeando */
+  nuvens.forEach(function(n){
+    n.position.x += dt*.55;
+    if (n.position.x > 34) n.position.x = -34;
+  });
+
+  /* vaquinhas passeiam no pasto */
+  vacas3D.forEach(function(v, i){
+    if (!v) return;
+    var pronta = Date.now() >= estado.vacas[i].prontaEm;
+    v.balao.visible = pronta;
+    if (pronta) v.balao.position.y = 2.75 + Math.sin(tempoTotal*3.4 + v.fase)*.14;
+    v.rabo.rotation.x = Math.sin(tempoTotal*4 + v.fase)*.5;
+    v.espera -= dt;
+    var dx = v.alvoX - v.grupo.position.x, dz = v.alvoZ - v.grupo.position.z;
+    var d = Math.hypot(dx,dz);
+    if (d < .35){
+      v.cabeca.rotation.z = Math.sin(tempoTotal*1.6 + v.fase) > .25 ? -.55 : 0; /* pastando */
+      if (v.espera <= 0){
+        v.alvoX = 5.6 + Math.random()*6.6;
+        v.alvoZ = -5 + Math.random()*8.4;
+        v.espera = 2.5 + Math.random()*4;
+      }
+    } else {
+      v.cabeca.rotation.z = 0;
+      var passo = Math.min(d, dt*.85);
+      v.grupo.position.x += dx/d*passo;
+      v.grupo.position.z += dz/d*passo;
+      var ang = Math.atan2(dx,dz) - Math.PI/2;   /* corpo da vaca aponta +x */
+      var dd = ang - v.grupo.rotation.y;
+      while (dd > Math.PI) dd -= Math.PI*2;
+      while (dd < -Math.PI) dd += Math.PI*2;
+      v.grupo.rotation.y += dd*Math.min(1, dt*4);
+      v.grupo.position.y = Math.abs(Math.sin(tempoTotal*6 + v.fase))*.05;
+    }
+  });
+
+  /* crescimento + barrinhas + brilho do maduro */
+  checagem -= dt;
+  var checarEstagio = checagem <= 0;
+  if (checarEstagio) checagem = 0.25;
+  canteiros3D.forEach(function(item, i){
+    if (!item) return;
+    if (checarEstagio) atualizarPlanta(i, false);
+    var c = estado.canteiros[i];
+    if (item.barra.visible && c.cultura){
+      var frac = Math.min(1, (Date.now()-c.plantadoEm)/1000 / CULTURAS[c.cultura].tempo);
+      item.frente.scale.x = Math.max(.02, frac);
+      item.barra.quaternion.copy(camera.quaternion);
+    }
+    if (item.anel.visible){
+      var pulso = 1 + Math.sin(tempoTotal*5 + i)*.07;
+      item.anel.scale.set(pulso,pulso,1);
+      if (item.planta) item.planta.position.y = .42 + Math.abs(Math.sin(tempoTotal*3.2+i))*.09;
+    }
+    if (item.planta && item.pop > 0){
+      item.pop = Math.min(1, item.pop + dt*3.2);
+      var s = 0.3 + 0.7*(1 - Math.pow(1-item.pop, 3));
+      item.planta.scale.setScalar(s);
+      if (item.pop >= 1) item.pop = 0;
+    }
+  });
+
+  /* alvo de interação */
+  if (jogando){
+    alvoAtual = detectarAlvo();
+    var info = textoAcao(alvoAtual);
+    if (info){
+      $("prompt").style.display = "block";
+      $("prompt").textContent = info.prompt;
+      $("btn-acao").innerHTML = info.botao;
+      $("btn-acao").disabled = false;
+    } else {
+      $("prompt").style.display = "none";
+      $("btn-acao").innerHTML = "🌱<br>Plantar";
+      $("btn-acao").disabled = true;
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+camera.position.set(1.2, 16, 19);
+desenharSementes(); hud(); animar();
+setInterval(salvar, 5000);
 </script>
 </body>
 </html>

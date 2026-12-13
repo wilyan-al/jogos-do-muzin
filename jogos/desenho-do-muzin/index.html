@@ -254,6 +254,35 @@
   }
   #mixUse { background: linear-gradient(135deg, #22c55e, #16a34a); }
   #mixCancel { background: #9ca3af; }
+
+  /* ---------- Estúdio 3D ---------- */
+  .btn-3d { background: linear-gradient(135deg, #22c55e, #0ea5e9); }
+  #stage3d {
+    flex: 1; min-height: 0; position: relative; overflow: hidden;
+    margin: 0 10px; border: 4px solid #fff; border-radius: 18px;
+    box-shadow: 0 10px 28px rgba(0,0,0,.25); background: #bae6fd;
+    touch-action: none;
+  }
+  #canvas3dWrap { position: absolute; inset: 0; }
+  #canvas3dWrap canvas { display: block; touch-action: none; }
+  #hint3d {
+    position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+    background: rgba(31,41,55,.78); color: #fff; padding: 7px 16px;
+    border-radius: 999px; font-weight: bold; font-size: 14px;
+    pointer-events: none; white-space: nowrap; max-width: 97%;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  #count3d {
+    position: absolute; top: 8px; left: 8px;
+    background: rgba(255,255,255,.88); color: #374151; padding: 5px 12px;
+    border-radius: 999px; font-weight: bold; font-size: 15px; pointer-events: none;
+  }
+  #toolbar3d {
+    background: rgba(255,255,255,.92); border-top: 3px solid #fff;
+    padding: 7px 8px calc(8px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 16px rgba(0,0,0,.1); margin-top: 8px;
+  }
+  .head-spacer { flex: 1; }
 </style>
 </head>
 <body>
@@ -266,7 +295,8 @@
   <button class="big-btn btn-free" id="btnFree"><span class="ico">✏️</span> Desenhar livre</button>
   <button class="big-btn btn-learn" id="btnLearn"><span class="ico">📖</span> Aprender a desenhar</button>
   <button class="big-btn btn-gal" id="btnGallery"><span class="ico">🖼️</span> Meus desenhos</button>
-  <div class="home-foot">Feito com 💛 pelo Muzin</div>
+    <button class="big-btn btn-3d" id="btnStudio"><span class="ico">🧊</span> Estúdio 3D</button>
+<div class="home-foot">Feito com 💛 pelo Muzin</div>
 </section>
 
 <!-- ======== APRENDER ======== -->
@@ -295,6 +325,7 @@
   <div id="drawHeader">
     <button class="head-btn" data-go="home" aria-label="Início" title="Início">🏠</button>
     <div class="spacer"></div>
+    <button class="head-btn" id="btnGo3D" aria-label="Estúdio 3D" title="Estúdio 3D">🧊</button>
     <button class="head-btn" id="btnUndo" aria-label="Desfazer" title="Desfazer">↩️</button>
     <button class="head-btn" id="btnRedo" aria-label="Refazer" title="Refazer">↪️</button>
     <button class="head-btn" id="btnZoomOut" aria-label="Diminuir zoom" title="Diminuir">🔍−</button>
@@ -359,6 +390,40 @@
   </footer>
 </section>
 
+<!-- ======== ESTÚDIO 3D ======== -->
+<section id="screen-3d" class="screen">
+  <div class="sub-header">
+    <button class="round-btn" data-go="home" aria-label="Início" title="Início">🏠</button>
+    <h2>🧊 Estúdio 3D</h2>
+    <div class="head-spacer"></div>
+    <button class="pill-btn" id="btnGo2D" title="Voltar pro desenho 2D">✏️ Desenho 2D</button>
+    <button class="round-btn" id="btn3dSave" aria-label="Guardar na galeria" title="Guardar na galeria">💾</button>
+    <button class="round-btn" id="btn3dPhoto" aria-label="Baixar foto da cena 3D" title="Baixar foto PNG">⬇️</button>
+    <button class="round-btn" id="btn3dClear" aria-label="Limpar a cena 3D" title="Limpar tudo">🗑️</button>
+  </div>
+  <main id="stage3d">
+    <div id="canvas3dWrap"></div>
+    <div id="count3d">🧊 0 formas</div>
+    <div id="hint3d">👆 Toque no chão pra colocar • 🔄 arraste pra girar • 🤏 pinça pra zoom</div>
+  </main>
+  <footer id="toolbar3d">
+    <div class="tool-row">
+      <button class="tool-btn selected" data-tool3d="place">👆<small>Colocar</small></button>
+      <button class="tool-btn" data-tool3d="paint">🎨<small>Pintar</small></button>
+      <button class="tool-btn" data-tool3d="erase">🧽<small>Apagar</small></button>
+      <div class="divider"></div>
+      <div id="shapeRow3d" style="display:flex;gap:7px;align-items:center"></div>
+    </div>
+    <div class="context-row">
+      <div id="currentColor3d" title="Cor de agora" style="flex:0 0 auto;width:50px;height:50px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 3px #7c3aed,0 3px 6px rgba(0,0,0,.25);background:#ef4444"></div>
+      <div id="colorRow3d" style="display:flex;gap:7px;align-items:center"></div>
+      <label class="picker-wrap" title="Escolher qualquer cor">🎨
+        <input type="color" id="colorPicker3d" value="#ef4444" aria-label="Escolher qualquer cor">
+      </label>
+    </div>
+  </footer>
+</section>
+
 <div id="toast"></div>
 
 <!-- ======== MISTURAR CORES ======== -->
@@ -380,6 +445,7 @@
   </div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -442,6 +508,7 @@ function showScreen(name) {
   $('screen-' + name).classList.add('active');
   if (name === 'draw') requestAnimationFrame(fitStage);
   if (name === 'gallery') renderGallery();
+  if (name !== '3d') s3.running = false;
 }
 document.querySelectorAll('[data-go]').forEach(b =>
   b.addEventListener('click', () => showScreen(b.dataset.go)));
@@ -1203,6 +1270,434 @@ function renderGallery() {
     grid.appendChild(card);
   });
 }
+
+/* ================= Estúdio 3D ================= */
+const s3 = {
+  inited: false, running: false, tool: 'place', shape: 'cube', color: '#ef4444',
+  items: [], pops: [], theta: 0.7, phi: 0.95, radius: 27,
+  renderer: null, scene: null, camera: null, ray: null
+};
+const SHAPES3D = [
+  { id: 'cube',     emoji: '🟦', name: 'Cubo' },
+  { id: 'sphere',   emoji: '🔴', name: 'Bola' },
+  { id: 'cone',     emoji: '🔺', name: 'Cone' },
+  { id: 'cylinder', emoji: '🛢️', name: 'Tubo' },
+  { id: 'pyramid',  emoji: '🔼', name: 'Pirâmide' },
+  { id: 'torus',    emoji: '🍩', name: 'Rosquinha' },
+  { id: 'star',     emoji: '⭐', name: 'Estrela' },
+  { id: 'heart',    emoji: '❤️', name: 'Coração' },
+  { id: 'tree',     emoji: '🌳', name: 'Árvore' },
+  { id: 'house',    emoji: '🏠', name: 'Casinha' }
+];
+let audio3d = null;
+function pop3d(freq) {
+  try {
+    if (!audio3d) audio3d = new (window.AudioContext || window.webkitAudioContext)();
+    if (audio3d.state === 'suspended') audio3d.resume();
+    const o = audio3d.createOscillator(), g = audio3d.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(freq, audio3d.currentTime);
+    o.frequency.exponentialRampToValueAtTime(freq * 1.8, audio3d.currentTime + 0.12);
+    g.gain.setValueAtTime(0.12, audio3d.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audio3d.currentTime + 0.16);
+    o.connect(g); g.connect(audio3d.destination);
+    o.start(); o.stop(audio3d.currentTime + 0.16);
+  } catch (e) { /* sem som, sem problema */ }
+}
+function mat3(color) { return new THREE.MeshLambertMaterial({ color: color }); }
+function mesh3(geo, color, x, y, z) {
+  const m = new THREE.Mesh(geo, mat3(color));
+  m.position.set(x || 0, y || 0, z || 0);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function starShape3d() {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 1.55 : 0.7;
+    const a = Math.PI / 2 + i * Math.PI / 5;
+    const x = r * Math.cos(a), y = r * Math.sin(a);
+    if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  return shape;
+}
+function heartShape3d() {
+  const s = new THREE.Shape();
+  s.moveTo(0, -1.25);
+  s.bezierCurveTo(-1.7, 0.05, -1.35, 1.25, -0.65, 1.25);
+  s.bezierCurveTo(-0.25, 1.25, 0, 0.95, 0, 0.65);
+  s.bezierCurveTo(0, 0.95, 0.25, 1.25, 0.65, 1.25);
+  s.bezierCurveTo(1.35, 1.25, 1.7, 0.05, 0, -1.25);
+  return s;
+}
+function extrude3d(shape, color, y) {
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.7, bevelEnabled: true, bevelThickness: 0.14,
+    bevelSize: 0.14, bevelSegments: 2, curveSegments: 18
+  });
+  geo.translate(0, 0, -0.35);
+  return mesh3(geo, color, 0, y, 0);
+}
+function makeShape3d(id, color) {
+  const g = new THREE.Group();
+  if (id === 'cube') {
+    g.add(mesh3(new THREE.BoxGeometry(2.1, 2.1, 2.1), color, 0, 1.05, 0));
+  } else if (id === 'sphere') {
+    g.add(mesh3(new THREE.SphereGeometry(1.3, 22, 17), color, 0, 1.3, 0));
+  } else if (id === 'cone') {
+    g.add(mesh3(new THREE.ConeGeometry(1.35, 2.8, 22), color, 0, 1.4, 0));
+  } else if (id === 'cylinder') {
+    g.add(mesh3(new THREE.CylinderGeometry(1.05, 1.05, 2.3, 22), color, 0, 1.15, 0));
+  } else if (id === 'pyramid') {
+    const p = mesh3(new THREE.ConeGeometry(1.7, 2.5, 4), color, 0, 1.25, 0);
+    p.rotation.y = Math.PI / 4;
+    g.add(p);
+  } else if (id === 'torus') {
+    g.add(mesh3(new THREE.TorusGeometry(1.05, 0.45, 14, 26), color, 0, 1.5, 0));
+  } else if (id === 'star') {
+    g.add(extrude3d(starShape3d(), color, 1.75));
+  } else if (id === 'heart') {
+    g.add(extrude3d(heartShape3d(), color, 1.55));
+  } else if (id === 'tree') {
+    g.add(mesh3(new THREE.CylinderGeometry(0.34, 0.48, 1.7, 12), '#92400e', 0, 0.85, 0));
+    g.add(mesh3(new THREE.SphereGeometry(1.45, 18, 14), color, 0, 2.9, 0));
+    g.add(mesh3(new THREE.SphereGeometry(1.0, 16, 12), color, 0.95, 2.25, 0.3));
+    g.add(mesh3(new THREE.SphereGeometry(0.9, 16, 12), color, -0.95, 2.35, -0.25));
+    g.add(mesh3(new THREE.SphereGeometry(0.22, 10, 8), '#ef4444', 0.8, 3.3, 1.05));
+    g.add(mesh3(new THREE.SphereGeometry(0.22, 10, 8), '#ef4444', -1.1, 2.9, 0.75));
+    g.add(mesh3(new THREE.SphereGeometry(0.22, 10, 8), '#facc15', 0.1, 3.9, 0.85));
+  } else if (id === 'house') {
+    g.add(mesh3(new THREE.BoxGeometry(3, 2.2, 2.7), color, 0, 1.1, 0));
+    const roof = mesh3(new THREE.ConeGeometry(2.55, 1.7, 4), '#b45309', 0, 3.05, 0);
+    roof.rotation.y = Math.PI / 4;
+    roof.scale.set(1, 1, 0.88);
+    g.add(roof);
+    g.add(mesh3(new THREE.BoxGeometry(0.85, 1.5, 0.14), '#92400e', 0, 0.75, 1.4));
+    g.add(mesh3(new THREE.BoxGeometry(0.7, 0.7, 0.14), '#bae6fd', -0.95, 1.45, 1.4));
+    g.add(mesh3(new THREE.BoxGeometry(0.7, 0.7, 0.14), '#bae6fd', 0.95, 1.45, 1.4));
+    g.add(mesh3(new THREE.BoxGeometry(0.5, 1.1, 0.5), '#9ca3af', 1.0, 3.3, -0.6));
+  }
+  g.userData.isItem = true;
+  g.userData.shapeId = id;
+  return g;
+}
+function updateCount3d() {
+  $('count3d').textContent = '🧊 ' + s3.items.length + (s3.items.length === 1 ? ' forma' : ' formas');
+}
+function place3d(id, color, x, z, faceCamera, silent) {
+  if (s3.items.length >= 140) { toast('Uau, quanta forma! 🧊 Apaga algumas pra colocar mais'); return null; }
+  const g = makeShape3d(id, color);
+  const d = Math.hypot(x, z);
+  if (d > 13.2) { x *= 13.2 / d; z *= 13.2 / d; }
+  g.position.set(x, 0, z);
+  g.rotation.y = faceCamera ? s3.theta : Math.random() * Math.PI * 2;
+  s3.scene.add(g);
+  s3.items.push(g);
+  s3.pops.push({ g: g, t: 0 });
+  updateCount3d();
+  if (!silent) pop3d(420 + Math.random() * 240);
+  return g;
+}
+function remove3d(g) {
+  s3.scene.remove(g);
+  g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  s3.items = s3.items.filter(i => i !== g);
+  updateCount3d();
+}
+function init3d() {
+  if (s3.inited) return true;
+  if (typeof THREE === 'undefined') {
+    toast('😢 O 3D não carregou — precisa de internet. Recarrega a página!');
+    return false;
+  }
+  const wrap = $('canvas3dWrap');
+  s3.renderer = new THREE.WebGLRenderer({ antialias: true });
+  s3.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  s3.renderer.shadowMap.enabled = true;
+  s3.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  wrap.appendChild(s3.renderer.domElement);
+  s3.scene = new THREE.Scene();
+  s3.scene.background = new THREE.Color(0xbae6fd);
+  s3.scene.fog = new THREE.Fog(0xbae6fd, 55, 120);
+  s3.camera = new THREE.PerspectiveCamera(52, 1, 0.1, 300);
+  s3.ray = new THREE.Raycaster();
+  s3.scene.add(new THREE.HemisphereLight(0xffffff, 0x86efac, 0.9));
+  const sun = new THREE.DirectionalLight(0xfff2d8, 0.95);
+  sun.position.set(18, 30, 12);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -20; sun.shadow.camera.right = 20;
+  sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
+  sun.shadow.camera.far = 90;
+  s3.scene.add(sun);
+  // plataforma redonda (grama) + borda
+  const platform = new THREE.Mesh(
+    new THREE.CylinderGeometry(15, 15.8, 1.2, 44), mat3('#4ade80'));
+  platform.position.y = -0.6;
+  platform.receiveShadow = true;
+  s3.scene.add(platform);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(15, 0.32, 10, 48), mat3('#ffffff'));
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.02;
+  s3.scene.add(rim);
+  const grid = new THREE.PolarGridHelper(14.6, 12, 6, 44, 0xffffff, 0xffffff);
+  grid.position.y = 0.03;
+  grid.material.transparent = true;
+  grid.material.opacity = 0.28;
+  s3.scene.add(grid);
+  // sol e nuvens de enfeite
+  const sunBall = mesh3(new THREE.SphereGeometry(2.6, 18, 14), '#fde047', -26, 19, -34);
+  sunBall.castShadow = false;
+  s3.scene.add(sunBall);
+  [[-20, 15, -26], [16, 17, -30], [26, 13, 6], [-28, 14, 10]].forEach(p => {
+    const cloud = new THREE.Group();
+    [[0, 0, 0, 2.6], [2.4, -0.3, 0.3, 1.9], [-2.4, -0.2, -0.2, 1.7]].forEach(b => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(b[3], 14, 10),
+        new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.94 }));
+      m.position.set(b[0], b[1], b[2]);
+      m.scale.y = 0.55;
+      cloud.add(m);
+    });
+    cloud.position.set(p[0], p[1], p[2]);
+    s3.scene.add(cloud);
+  });
+  bindPointer3d(s3.renderer.domElement);
+  s3.inited = true;
+  // ceninha de boas-vindas
+  place3d('house', '#f9a8d4', -5.5, -3.5, false, true);
+  place3d('tree', '#22c55e', 5.8, -4.2, false, true);
+  place3d('star', '#facc15', 0.5, 3.8, true, true);
+  place3d('sphere', '#38bdf8', -4.6, 3.4, false, true);
+  place3d('heart', '#ef4444', 5.2, 3.2, true, true);
+  return true;
+}
+function resize3d() {
+  if (!s3.inited) return;
+  const wrap = $('canvas3dWrap');
+  const w = Math.max(50, wrap.clientWidth), h = Math.max(50, wrap.clientHeight);
+  s3.renderer.setSize(w, h);
+  s3.camera.aspect = w / h;
+  s3.camera.updateProjectionMatrix();
+}
+function camera3d() {
+  const sp = Math.sin(s3.phi), cp = Math.cos(s3.phi);
+  s3.camera.position.set(
+    Math.sin(s3.theta) * sp * s3.radius,
+    cp * s3.radius + 1.2,
+    Math.cos(s3.theta) * sp * s3.radius
+  );
+  s3.camera.lookAt(0, 1.2, 0);
+}
+function loop3d() {
+  if (!s3.running) return;
+  requestAnimationFrame(loop3d);
+  for (let i = s3.pops.length - 1; i >= 0; i--) {
+    const p = s3.pops[i];
+    p.t += 0.055;
+    const t = Math.min(1, p.t);
+    const s = 0.2 + 0.8 * (1 - Math.pow(1 - t, 3)) + Math.sin(t * Math.PI) * 0.14;
+    p.g.scale.set(s, s, s);
+    if (t >= 1) { p.g.scale.set(1, 1, 1); s3.pops.splice(i, 1); }
+  }
+  camera3d();
+  s3.renderer.render(s3.scene, s3.camera);
+}
+function openStudio() {
+  showScreen('3d');
+  if (!init3d()) return;
+  requestAnimationFrame(() => {
+    resize3d();
+    if (!s3.running) { s3.running = true; loop3d(); }
+  });
+  toast('🧊 Toque no chão pra colocar formas!');
+}
+function tap3d(clientX, clientY) {
+  const rect = s3.renderer.domElement.getBoundingClientRect();
+  const ndc = new THREE.Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1
+  );
+  s3.ray.setFromCamera(ndc, s3.camera);
+  if (s3.tool === 'place') {
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const pt = new THREE.Vector3();
+    if (s3.ray.ray.intersectPlane(plane, pt)) {
+      const face = s3.shape === 'star' || s3.shape === 'heart' || s3.shape === 'house';
+      place3d(s3.shape, s3.color, pt.x, pt.z, face);
+    }
+    return;
+  }
+  const hits = s3.ray.intersectObjects(s3.items, true);
+  if (!hits.length) return;
+  let root = hits[0].object;
+  while (root && !root.userData.isItem) root = root.parent;
+  if (!root) return;
+  if (s3.tool === 'paint') {
+    root.traverse(o => { if (o.material && o.material.color) o.material.color.set(s3.color); });
+    s3.pops.push({ g: root, t: 0.45 });
+    pop3d(660);
+  } else if (s3.tool === 'erase') {
+    remove3d(root);
+    pop3d(240);
+    toast('Forma apagada 🧽');
+  }
+}
+function bindPointer3d(el) {
+  const pointers = new Map();
+  let downAt = null, pinchDist = 0;
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) downAt = { x: e.clientX, y: e.clientY, t: Date.now(), moved: 0 };
+    if (pointers.size === 2) {
+      const pts = [...pointers.values()];
+      pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      downAt = null;
+    }
+  });
+  el.addEventListener('pointermove', e => {
+    if (!pointers.has(e.pointerId)) return;
+    const prev = pointers.get(e.pointerId);
+    const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {
+      const pts = [...pointers.values()];
+      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      s3.radius = clamp(s3.radius * pinchDist / d, 12, 48);
+      pinchDist = d;
+      return;
+    }
+    if (downAt) {
+      downAt.moved += Math.abs(dx) + Math.abs(dy);
+      if (downAt.moved > 7) { // arrastar = girar a câmera
+        s3.theta -= dx * 0.008;
+        s3.phi = clamp(s3.phi - dy * 0.006, 0.22, 1.42);
+      }
+    }
+  });
+  function end(e) {
+    const wasTap = downAt && pointers.size === 1 &&
+      downAt.moved <= 7 && Date.now() - downAt.t < 500;
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) {
+      if (wasTap && e.type === 'pointerup') tap3d(e.clientX, e.clientY);
+      downAt = null;
+    }
+  }
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('wheel', e => {
+    e.preventDefault();
+    s3.radius = clamp(s3.radius * (e.deltaY < 0 ? 0.92 : 1.09), 12, 48);
+  }, { passive: false });
+}
+/* ferramentas, formas e cores do estúdio */
+function setTool3d(tool) {
+  s3.tool = tool;
+  document.querySelectorAll('[data-tool3d]').forEach(b =>
+    b.classList.toggle('selected', b.dataset.tool3d === tool));
+  $('hint3d').textContent =
+    tool === 'place' ? '👆 Toque no chão pra colocar • 🔄 arraste pra girar • 🤏 pinça pra zoom' :
+    tool === 'paint' ? '🎨 Toque numa forma pra pintar com a cor escolhida' :
+                       '🧽 Toque numa forma pra apagar';
+}
+document.querySelectorAll('[data-tool3d]').forEach(b =>
+  b.addEventListener('click', () => setTool3d(b.dataset.tool3d)));
+SHAPES3D.forEach(sh => {
+  const b = document.createElement('button');
+  b.className = 'tool-btn' + (sh.id === s3.shape ? ' selected' : '');
+  b.innerHTML = sh.emoji + '<small>' + sh.name + '</small>';
+  b.setAttribute('aria-label', 'Forma ' + sh.name);
+  b.addEventListener('click', () => {
+    s3.shape = sh.id;
+    document.querySelectorAll('#shapeRow3d .tool-btn').forEach(x => x.classList.remove('selected'));
+    b.classList.add('selected');
+    setTool3d('place');
+  });
+  $('shapeRow3d').appendChild(b);
+});
+function setColor3d(hex) {
+  s3.color = hex;
+  $('currentColor3d').style.background = hex;
+  $('colorPicker3d').value = hex;
+  document.querySelectorAll('#colorRow3d .color-btn').forEach(b =>
+    b.classList.toggle('selected', b.dataset.color.toLowerCase() === hex.toLowerCase()));
+}
+PALETTE.forEach(hex => {
+  const b = document.createElement('button');
+  b.className = 'color-btn';
+  b.dataset.color = hex;
+  b.style.background = hex;
+  b.setAttribute('aria-label', 'Cor ' + hex);
+  b.addEventListener('click', () => setColor3d(hex));
+  $('colorRow3d').appendChild(b);
+});
+$('colorPicker3d').addEventListener('input', e => setColor3d(e.target.value));
+setColor3d('#ef4444');
+/* botões do estúdio */
+$('btnStudio').addEventListener('click', openStudio);
+$('btnGo3D').addEventListener('click', openStudio);
+$('btnGo2D').addEventListener('click', () => showScreen('draw'));
+$('btn3dClear').addEventListener('click', () => {
+  if (!s3.items.length) { toast('A cena já tá limpinha ✨'); return; }
+  if (!confirm('Apagar todas as formas 3D? 🗑️')) return;
+  while (s3.items.length) remove3d(s3.items[0]);
+  pop3d(200);
+  toast('Cena limpinha! ✨ Coloca formas novas 👆');
+});
+function photo3d() { // desenha e fotografa o canvas na mesma hora
+  camera3d();
+  s3.renderer.render(s3.scene, s3.camera);
+  return s3.renderer.domElement;
+}
+$('btn3dPhoto').addEventListener('click', () => {
+  if (!init3d()) return;
+  photo3d().toBlob(blob => {
+    if (!blob) { toast('Ops! Não deu pra tirar a foto 😢'); return; }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'minha-arte-3d.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast('Foto da cena 3D baixando! 📸🧊');
+  }, 'image/png');
+});
+$('btn3dSave').addEventListener('click', () => {
+  if (!init3d()) return;
+  const img = photo3d().toDataURL('image/jpeg', 0.88);
+  const gal = loadGallery();
+  gal.unshift({ id: Date.now(), img: img });
+  while (gal.length > 30) gal.pop();
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(gal));
+    toast('Arte 3D guardada na galeria! 💾🧊');
+  } catch (e) {
+    toast('Ops! A galeria tá cheia 😢 Apaga um desenho velho');
+  }
+});
+window.addEventListener('resize', () => {
+  if ($('screen-3d').classList.contains('active')) resize3d();
+});
+document.addEventListener('keydown', e => {
+  if (!$('screen-3d').classList.contains('active') || !s3.inited) return;
+  if (e.key === 'ArrowLeft') s3.theta += 0.14;
+  else if (e.key === 'ArrowRight') s3.theta -= 0.14;
+  else if (e.key === 'ArrowUp') s3.phi = clamp(s3.phi - 0.09, 0.22, 1.42);
+  else if (e.key === 'ArrowDown') s3.phi = clamp(s3.phi + 0.09, 0.22, 1.42);
+  else if (e.key === '+' || e.key === '=') s3.radius = clamp(s3.radius * 0.9, 12, 48);
+  else if (e.key === '-') s3.radius = clamp(s3.radius * 1.11, 12, 48);
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && s3.items.length) {
+    remove3d(s3.items[s3.items.length - 1]);
+    toast('Última forma apagada ↩️');
+  } else return;
+  e.preventDefault();
+});
 
 /* ================= Início ================= */
 setBackground(BACKGROUNDS[0], false);

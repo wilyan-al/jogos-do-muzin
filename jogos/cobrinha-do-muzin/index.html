@@ -2,133 +2,593 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Cobrinha do Muzin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Cobrinha do Muzin 3D</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:radial-gradient(700px 420px at 50% -10%,#1d5c38,#0b2417 70%);color:#eafff1;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:14px}
-  h1{margin:4px 0 2px;font-size:clamp(24px,5vw,36px)}
-  .placar{display:flex;gap:18px;font-weight:800;font-size:17px;margin:6px 0 12px}
-  .placar span{background:rgba(255,255,255,.1);padding:6px 14px;border-radius:999px}
-  canvas{background:#0e2f1c;border:3px solid #3ddc84;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.5);width:min(92vw,480px);height:min(92vw,480px);touch-action:none}
-  .msg{min-height:28px;font-weight:700;text-align:center;margin:12px 0 4px;font-size:17px}
-  button{border:0;cursor:pointer;font-weight:800;border-radius:999px}
-  #btn-jogar{background:linear-gradient(135deg,#ffb703,#ff8c42);color:#2a1600;padding:13px 34px;font-size:18px;box-shadow:0 8px 22px rgba(255,183,3,.4)}
-  .controles{display:grid;grid-template-columns:64px 64px 64px;grid-template-rows:64px 64px 64px;gap:8px;margin-top:14px}
-  .controles button{background:rgba(255,255,255,.13);color:#fff;font-size:28px;border:1px solid rgba(255,255,255,.25)}
-  .controles button:active{background:#3ddc84;color:#06281a}
-  .vazio{visibility:hidden}
-  small{color:#a7d8bb;margin-top:12px;text-align:center}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden}
+  body{font-family:"Segoe UI",system-ui,sans-serif;background:#7ed6a5;color:#12351f;
+    touch-action:none;user-select:none;-webkit-user-select:none}
+  #cena{position:fixed;inset:0}
+  #cena canvas{display:block}
+
+  #hud{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;gap:8px;
+    padding:calc(8px + env(safe-area-inset-top)) 10px 8px;justify-content:center;
+    flex-wrap:wrap;pointer-events:none}
+  .pilula{background:rgba(255,255,255,.88);border:3px solid #1d7a44;border-radius:999px;
+    padding:5px 14px;font-weight:800;font-size:16px;box-shadow:0 4px 0 rgba(18,53,31,.35);
+    white-space:nowrap}
+  .pilula button{pointer-events:auto;border:0;background:none;font:inherit;cursor:pointer;padding:0}
+  #pilulaMaca{display:none;align-items:center;gap:4px}
+  #setaMaca{display:inline-block;transition:transform .15s linear}
+
+  #cartao{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    background:rgba(11,36,23,.45);padding:14px}
+  #cartao .caixa{background:#fffbe8;border:4px solid #1d7a44;border-radius:24px;
+    box-shadow:0 14px 40px rgba(0,0,0,.35);max-width:480px;width:100%;max-height:94dvh;
+    overflow-y:auto;padding:22px;text-align:center}
+  #cartao h1{margin:0 0 4px;font-size:clamp(28px,7vw,40px);color:#14713c}
+  #cartao .sub{margin:0 0 12px;font-weight:700;color:#5b7a63}
+  #cartao ul{text-align:left;margin:0 auto 16px;max-width:400px;padding-left:22px;
+    line-height:1.55;font-size:15px}
+  #msg{font-weight:800;font-size:18px;margin:0 0 14px;min-height:24px}
+  .btnGrande{border:0;cursor:pointer;font-weight:800;border-radius:999px;font-size:20px;
+    padding:14px 42px;background:linear-gradient(135deg,#ffb703,#ff8c42);color:#2a1600;
+    box-shadow:0 6px 0 #b25f00;font-family:inherit}
+  .btnGrande:active{transform:translateY(4px);box-shadow:0 2px 0 #b25f00}
+  .escondido{display:none !important}
+
+  #controles{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:10;
+    display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:6px}
+  #controles button{border:3px solid rgba(255,255,255,.9);border-radius:18px;cursor:pointer;
+    background:rgba(20,90,50,.55);color:#fff;font-size:26px;font-weight:800;
+    box-shadow:0 4px 0 rgba(0,0,0,.3);touch-action:none;font-family:inherit}
+  #controles button:active{background:#3ddc84;color:#06281a;transform:translateY(3px)}
+  #controles .vazio{visibility:hidden}
+  @media (min-width:900px) and (pointer:fine){ #controles{opacity:.55} }
 </style>
 </head>
 <body>
-<h1>🐍 Cobrinha do Muzin</h1>
-<div class="placar"><span>🍎 Pontos: <b id="pontos">0</b></span><span>🏆 Recorde: <b id="recorde">0</b></span></div>
-<canvas id="tela" width="480" height="480"></canvas>
-<div class="msg" id="msg">Aperte Jogar e coma as maçãs!</div>
-<button id="btn-jogar">▶ Jogar</button>
+<div id="cena"></div>
 
-<div class="controles" aria-label="Controles">
-  <span class="vazio"></span><button data-dir="cima">⬆️</button><span class="vazio"></span>
-  <button data-dir="esquerda">⬅️</button><button data-dir="baixo">⬇️</button><button data-dir="direita">➡️</button>
+<div id="hud">
+  <span class="pilula">🍎 Pontos: <b id="pontos">0</b></span>
+  <span class="pilula">🏆 Recorde: <b id="recorde">0</b></span>
+  <span class="pilula" id="pilulaMaca">🍎 <span id="setaMaca">⬆️</span></span>
+  <span class="pilula"><button id="btnPausa" title="Pausar (Espaço)">⏸️</button></span>
+  <span class="pilula"><button id="btnSom" title="Som ligado/desligado">🔊</button></span>
 </div>
-<small>No computador: setas do teclado ou WASD · Espaço pausa<br>No celular: botões ou deslize o dedo na tela do jogo</small>
 
+<div id="cartao">
+  <div class="caixa">
+    <h1>🐍 Cobrinha do Muzin</h1>
+    <p class="sub">Agora em 3D! A câmera segue a cobrinha na arena.</p>
+    <ul>
+      <li>🍎 Coma as maçãs pra crescer e ganhar <b>10 pontos</b> cada.</li>
+      <li>💨 Quanto mais maçãs, mais rápida a cobrinha fica!</li>
+      <li>🧱 Não bata na cerca nem no seu próprio corpo.</li>
+      <li>⌨️ No computador: <b>setas</b> ou <b>WASD</b> · <b>Espaço</b> pausa.</li>
+      <li>📱 No celular: botões na tela ou <b>deslize o dedo</b>.</li>
+    </ul>
+    <p id="msg">Pronto pra comer maçãs?</p>
+    <button class="btnGrande" id="btnJogar">▶ Jogar</button>
+  </div>
+</div>
+
+<div id="controles" aria-label="Controles">
+  <span class="vazio"></span><button data-dir="cima" aria-label="Cima">⬆️</button><span class="vazio"></span>
+  <button data-dir="esquerda" aria-label="Esquerda">⬅️</button><button data-dir="baixo" aria-label="Baixo">⬇️</button><button data-dir="direita" aria-label="Direita">➡️</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const tela = document.getElementById("tela"), ctx = tela.getContext("2d");
-const CEL = 24, GRADE = 20;
-let cobra, dir, proxDir, maca, pontos, recorde = +(localStorage.getItem("cobrinha-recorde") || 0);
-let jogando = false, pausado = false, timer = null, velocidade = 150;
-document.getElementById("recorde").textContent = recorde;
+"use strict";
+/* ===== Cobrinha do Muzin 3D =====
+   Regras da versão 2D mantidas: grade 20x20, parede e corpo matam,
+   +10 pontos por maçã, velocidade 150ms -> -4ms por maçã (mín. ~75ms),
+   recorde em localStorage "cobrinha-recorde". */
+var GRADE = 20;
+var cobra, cobraAnt, dir, filaDir, maca, pontos;
+var recorde = +(localStorage.getItem("cobrinha-recorde") || 0);
+var estado = "menu"; // menu | jogando | pausado | fim
+var velocidade = 150, acumulador = 0, ultimoTempo = 0, pulso = 0;
+var somLigado = true, audioCtx = null;
 
-function novaMaca(){
-  while (true){
-    const p = {x: Math.floor(Math.random()*GRADE), y: Math.floor(Math.random()*GRADE)};
-    if (!cobra.some(s => s.x===p.x && s.y===p.y)) return p;
-  }
+var elPontos = document.getElementById("pontos");
+var elRecorde = document.getElementById("recorde");
+var elMsg = document.getElementById("msg");
+var elCartao = document.getElementById("cartao");
+var elBtnJogar = document.getElementById("btnJogar");
+var elPilulaMaca = document.getElementById("pilulaMaca");
+var elSetaMaca = document.getElementById("setaMaca");
+elRecorde.textContent = recorde;
+
+/* ===== Sons simples (WebAudio) ===== */
+function bip(freq, dur, tipo, vol, atraso) {
+  if (!somLigado) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var t = audioCtx.currentTime + (atraso || 0);
+    var osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = tipo || "sine"; osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol || 0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + dur);
+  } catch (e) { /* sem som, sem problema */ }
 }
-function desenhar(){
-  ctx.fillStyle = "#0e2f1c"; ctx.fillRect(0,0,480,480);
-  ctx.fillStyle = "rgba(255,255,255,.045)";
-  for (let x=0;x<GRADE;x++) for (let y=0;y<GRADE;y++) if ((x+y)%2===0) ctx.fillRect(x*CEL,y*CEL,CEL,CEL);
-  // maçã
-  ctx.font = "20px serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
-  ctx.fillText("🍎", maca.x*CEL+CEL/2, maca.y*CEL+CEL/2+1);
-  // cobra
-  cobra.forEach((s,i)=>{
-    const r = i===0 ? 10 : 9;
-    ctx.fillStyle = i===0 ? "#3ddc84" : (i%2 ? "#27b96a" : "#2ecc71");
-    ctx.beginPath(); ctx.roundRect(s.x*CEL+2, s.y*CEL+2, CEL-4, CEL-4, r); ctx.fill();
+function somComer() { bip(660, 0.09, "sine", 0.14); bip(990, 0.12, "sine", 0.12, 0.07); }
+function somFim() { bip(392, 0.18, "triangle", 0.14); bip(311, 0.18, "triangle", 0.14, 0.16); bip(233, 0.32, "triangle", 0.14, 0.32); }
+function somComecar() { bip(523, 0.1, "sine", 0.12); bip(784, 0.14, "sine", 0.12, 0.09); }
+
+/* ===== Cena 3D ===== */
+var cena = new THREE.Scene();
+cena.background = new THREE.Color(0x8fdcff);
+cena.fog = new THREE.Fog(0x8fdcff, 34, 70);
+
+var camera = new THREE.PerspectiveCamera(50, 1, 0.1, 120);
+var renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+document.getElementById("cena").appendChild(renderer.domElement);
+
+cena.add(new THREE.HemisphereLight(0xffffff, 0x4d9e63, 0.85));
+var sol = new THREE.DirectionalLight(0xfff3d6, 0.85);
+sol.position.set(10, 18, 6);
+sol.castShadow = true;
+sol.shadow.mapSize.set(1024, 1024);
+sol.shadow.camera.left = -16; sol.shadow.camera.right = 16;
+sol.shadow.camera.top = 16; sol.shadow.camera.bottom = -16;
+sol.shadow.camera.far = 50;
+cena.add(sol); cena.add(sol.target);
+
+function mundoX(gx) { return gx - GRADE / 2 + 0.5; }
+function mundoZ(gy) { return gy - GRADE / 2 + 0.5; }
+
+/* Chão xadrezinho da arena (textura desenhada em canvas) */
+(function chao() {
+  var c = document.createElement("canvas"); c.width = c.height = 256;
+  var g = c.getContext("2d"), cel = 256 / GRADE;
+  for (var x = 0; x < GRADE; x++) for (var y = 0; y < GRADE; y++) {
+    g.fillStyle = (x + y) % 2 ? "#5ecb6e" : "#6fdb7d";
+    g.fillRect(x * cel, y * cel, cel, cel);
+  }
+  var tex = new THREE.CanvasTexture(c);
+  var chaoArena = new THREE.Mesh(
+    new THREE.PlaneGeometry(GRADE, GRADE),
+    new THREE.MeshLambertMaterial({ map: tex }));
+  chaoArena.rotation.x = -Math.PI / 2;
+  chaoArena.receiveShadow = true;
+  cena.add(chaoArena);
+
+  var grama = new THREE.Mesh(
+    new THREE.PlaneGeometry(140, 140),
+    new THREE.MeshLambertMaterial({ color: 0x46b45e }));
+  grama.rotation.x = -Math.PI / 2; grama.position.y = -0.02;
+  grama.receiveShadow = true;
+  cena.add(grama);
+})();
+
+/* Cerca de arbustinhos ao redor da arena */
+(function cerca() {
+  var geo = new THREE.SphereGeometry(0.55, 10, 8);
+  var matA = new THREE.MeshLambertMaterial({ color: 0x1d8a4c });
+  var matB = new THREE.MeshLambertMaterial({ color: 0x27a75a });
+  var limite = GRADE / 2 + 0.5;
+  for (var i = -GRADE / 2; i <= GRADE / 2; i++) {
+    [[i, -limite], [i, limite], [-limite, i], [limite, i]].forEach(function (p, k) {
+      var arbusto = new THREE.Mesh(geo, (i + k) % 2 ? matA : matB);
+      arbusto.position.set(p[0], 0.42, p[1]);
+      arbusto.scale.y = 0.85;
+      cena.add(arbusto);
+    });
+  }
+})();
+
+/* Árvores, flores e nuvens pra enfeitar (geometria simples) */
+(function enfeites() {
+  var troncoGeo = new THREE.CylinderGeometry(0.22, 0.3, 1.4, 7);
+  var copaGeo = new THREE.SphereGeometry(1.05, 12, 9);
+  var troncoMat = new THREE.MeshLambertMaterial({ color: 0x8a5a33 });
+  var copaMats = [0x2fae5f, 0x3ec46e, 0x27a75a].map(function (cor) {
+    return new THREE.MeshLambertMaterial({ color: cor });
   });
-  // olhinhos
-  const c = cobra[0];
-  ctx.fillStyle = "#06281a";
-  ctx.beginPath(); ctx.arc(c.x*CEL+9, c.y*CEL+10, 2.6, 0, 7); ctx.arc(c.x*CEL+16, c.y*CEL+10, 2.6, 0, 7); ctx.fill();
-}
-function passo(){
-  if (pausado) return;
-  dir = proxDir;
-  const cabeca = {x: cobra[0].x + dir.x, y: cobra[0].y + dir.y};
-  if (cabeca.x<0 || cabeca.y<0 || cabeca.x>=GRADE || cabeca.y>=GRADE ||
-      cobra.some(s => s.x===cabeca.x && s.y===cabeca.y)) return fim();
-  cobra.unshift(cabeca);
-  if (cabeca.x===maca.x && cabeca.y===maca.y){
-    pontos += 10;
-    document.getElementById("pontos").textContent = pontos;
-    maca = novaMaca();
-    if (velocidade > 75){ velocidade -= 4; clearInterval(timer); timer = setInterval(passo, velocidade); }
-  } else cobra.pop();
-  desenhar();
-}
-function fim(){
-  jogando = false; clearInterval(timer);
-  if (pontos > recorde){ recorde = pontos; localStorage.setItem("cobrinha-recorde", recorde); document.getElementById("recorde").textContent = recorde; }
-  document.getElementById("msg").textContent = "💥 Fim de jogo! Você fez " + pontos + " pontos.";
-  document.getElementById("btn-jogar").textContent = "↻ Jogar de novo";
-  document.getElementById("btn-jogar").style.display = "";
-}
-function comecar(){
-  cobra = [{x:10,y:10},{x:9,y:10},{x:8,y:10}];
-  dir = proxDir = {x:1,y:0};
-  pontos = 0; velocidade = 150; pausado = false;
-  document.getElementById("pontos").textContent = 0;
-  maca = novaMaca(); desenhar();
-  jogando = true;
-  document.getElementById("msg").textContent = "Vai, cobrinha! 🐍🍎";
-  document.getElementById("btn-jogar").style.display = "none";
-  clearInterval(timer); timer = setInterval(passo, velocidade);
-}
-function virar(x,y){
-  if (!jogando) return;
-  if (dir.x === -x && dir.y === -y) return; // não vira pra trás
-  proxDir = {x,y};
-}
-document.getElementById("btn-jogar").onclick = comecar;
-const dirs = {cima:[0,-1], baixo:[0,1], esquerda:[-1,0], direita:[1,0]};
-document.querySelectorAll("[data-dir]").forEach(b=>{
-  b.addEventListener("pointerdown", e=>{ e.preventDefault(); const d = dirs[b.dataset.dir]; virar(d[0],d[1]); });
-});
-addEventListener("keydown", e=>{
-  const mapa = {ArrowUp:"cima",KeyW:"cima",ArrowDown:"baixo",KeyS:"baixo",ArrowLeft:"esquerda",KeyA:"esquerda",ArrowRight:"direita",KeyD:"direita"};
-  if (mapa[e.code]){ e.preventDefault(); const d = dirs[mapa[e.code]]; virar(d[0],d[1]); }
-  if (e.code === "Space"){
-    e.preventDefault();
-    if (!jogando) comecar();
-    else { pausado = !pausado; document.getElementById("msg").textContent = pausado ? "⏸ Pausado — espaço pra continuar" : "Vai, cobrinha! 🐍🍎"; }
-  }
-});
-let toque = null;
-tela.addEventListener("touchstart", e=>{ toque = e.touches[0]; }, {passive:true});
-tela.addEventListener("touchmove", e=>{
-  if (!toque) return;
-  const t = e.touches[0], dx = t.clientX - toque.clientX, dy = t.clientY - toque.clientY;
-  if (Math.abs(dx) < 24 && Math.abs(dy) < 24) return;
-  if (Math.abs(dx) > Math.abs(dy)) virar(dx>0?1:-1, 0); else virar(0, dy>0?1:-1);
-  toque = t;
-}, {passive:true});
+  var posArvores = [[-14, -13], [14, -12], [-15, 4], [15, 6], [-13, 14], [13, 14], [0, -16], [-7, -15], [8, -15]];
+  posArvores.forEach(function (p, i) {
+    var arvore = new THREE.Group();
+    var tronco = new THREE.Mesh(troncoGeo, troncoMat); tronco.position.y = 0.7;
+    var copa = new THREE.Mesh(copaGeo, copaMats[i % 3]); copa.position.y = 2.1;
+    var copa2 = new THREE.Mesh(copaGeo, copaMats[(i + 1) % 3]);
+    copa2.position.set(0.6, 1.6, 0.3); copa2.scale.setScalar(0.65);
+    arvore.add(tronco, copa, copa2);
+    arvore.position.set(p[0], 0, p[1]);
+    arvore.scale.setScalar(0.9 + (i % 4) * 0.18);
+    cena.add(arvore);
+  });
 
-// tela inicial
-cobra = [{x:10,y:10},{x:9,y:10},{x:8,y:10}]; maca = {x:14,y:10}; desenhar();
+  var florGeo = new THREE.SphereGeometry(0.14, 8, 6);
+  var florCores = [0xff5d8f, 0xffd23f, 0xffffff, 0xb197fc, 0xff922b];
+  for (var i = 0; i < 42; i++) {
+    var flor = new THREE.Mesh(florGeo, new THREE.MeshLambertMaterial({ color: florCores[i % 5] }));
+    var ang = Math.random() * Math.PI * 2, raio = 12.5 + Math.random() * 9;
+    flor.position.set(Math.cos(ang) * raio, 0.16, Math.sin(ang) * raio);
+    cena.add(flor);
+  }
+
+  var nuvemGeo = new THREE.SphereGeometry(1, 10, 8);
+  var nuvemMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  window.__nuvens = [];
+  for (var n = 0; n < 6; n++) {
+    var nuvem = new THREE.Group();
+    [[0, 0, 0, 1.5], [1.4, -0.2, 0.2, 1.05], [-1.4, -0.25, -0.1, 0.95]].forEach(function (p) {
+      var bola = new THREE.Mesh(nuvemGeo, nuvemMat);
+      bola.position.set(p[0], p[1], p[2]); bola.scale.set(p[3], p[3] * 0.55, p[3] * 0.8);
+      nuvem.add(bola);
+    });
+    nuvem.position.set(-26 + n * 10, 11 + (n % 3) * 2.2, -20 + (n % 2) * 16);
+    cena.add(nuvem);
+    window.__nuvens.push(nuvem);
+  }
+})();
+
+/* Maçã 3D */
+var grupoMaca = new THREE.Group();
+(function montarMaca() {
+  var corpo = new THREE.Mesh(
+    new THREE.SphereGeometry(0.42, 16, 12),
+    new THREE.MeshLambertMaterial({ color: 0xe03131 }));
+  corpo.scale.y = 0.92; corpo.castShadow = true;
+  var cabinho = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.045, 0.06, 0.34, 6),
+    new THREE.MeshLambertMaterial({ color: 0x7a4a21 }));
+  cabinho.position.y = 0.48; cabinho.rotation.z = 0.25;
+  var folha = new THREE.Mesh(
+    new THREE.SphereGeometry(0.2, 8, 6),
+    new THREE.MeshLambertMaterial({ color: 0x37b24d }));
+  folha.scale.set(1.3, 0.35, 0.7);
+  folha.position.set(0.22, 0.55, 0); folha.rotation.z = -0.5;
+  grupoMaca.add(corpo, cabinho, folha);
+  cena.add(grupoMaca);
+})();
+
+/* Cobrinha: cabeça com olhinhos + corpo de esferas (pool de meshes) */
+var geoCorpo = new THREE.SphereGeometry(0.44, 14, 10);
+var matCorpoA = new THREE.MeshLambertMaterial({ color: 0x2ecc71 });
+var matCorpoB = new THREE.MeshLambertMaterial({ color: 0x27b96a });
+var matBarriga = new THREE.MeshLambertMaterial({ color: 0xd3f9d8 });
+var meshesCorpo = [];
+
+var grupoCabeca = new THREE.Group();
+(function montarCabeca() {
+  var cabeca = new THREE.Mesh(
+    new THREE.SphereGeometry(0.52, 16, 12),
+    new THREE.MeshLambertMaterial({ color: 0x3ddc84 }));
+  cabeca.castShadow = true;
+  grupoCabeca.add(cabeca);
+  var olhoGeo = new THREE.SphereGeometry(0.13, 10, 8);
+  var pupilaGeo = new THREE.SphereGeometry(0.065, 8, 6);
+  var olhoMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  var pupilaMat = new THREE.MeshLambertMaterial({ color: 0x12351f });
+  [-0.2, 0.2].forEach(function (x) {
+    var olho = new THREE.Mesh(olhoGeo, olhoMat);
+    olho.position.set(x, 0.2, 0.4);
+    var pupila = new THREE.Mesh(pupilaGeo, pupilaMat);
+    pupila.position.set(x, 0.22, 0.51);
+    grupoCabeca.add(olho, pupila);
+  });
+  var bochechaGeo = new THREE.SphereGeometry(0.11, 8, 6);
+  var bochechaMat = new THREE.MeshLambertMaterial({ color: 0xffa8c5 });
+  [-0.36, 0.36].forEach(function (x) {
+    var b = new THREE.Mesh(bochechaGeo, bochechaMat);
+    b.position.set(x, -0.08, 0.34); b.scale.set(1, 0.7, 0.6);
+    grupoCabeca.add(b);
+  });
+  var lingua = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.04, 0.3),
+    new THREE.MeshLambertMaterial({ color: 0xff5d73 }));
+  lingua.position.set(0, -0.16, 0.58);
+  grupoCabeca.add(lingua);
+  cena.add(grupoCabeca);
+})();
+
+function meshSegmento(i) {
+  while (meshesCorpo.length <= i) {
+    var m = new THREE.Mesh(geoCorpo, meshesCorpo.length % 2 ? matCorpoA : matCorpoB);
+    m.castShadow = true;
+    cena.add(m);
+    meshesCorpo.push(m);
+  }
+  return meshesCorpo[i];
+}
+
+/* Partículas de coraçãozinho/estrelinha ao comer (pool simples) */
+var particulas = [];
+(function montarParticulas() {
+  var geo = new THREE.SphereGeometry(0.09, 6, 5);
+  var cores = [0xff5d8f, 0xffd23f, 0xff922b, 0x3ddc84];
+  for (var i = 0; i < 16; i++) {
+    var m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: cores[i % 4] }));
+    m.visible = false;
+    cena.add(m);
+    particulas.push({ mesh: m, vx: 0, vy: 0, vz: 0, vida: 0 });
+  }
+})();
+function explodirParticulas(x, z) {
+  particulas.forEach(function (p) {
+    var ang = Math.random() * Math.PI * 2;
+    p.mesh.position.set(x, 0.7, z);
+    p.vx = Math.cos(ang) * (1 + Math.random() * 1.6);
+    p.vz = Math.sin(ang) * (1 + Math.random() * 1.6);
+    p.vy = 2.6 + Math.random() * 2;
+    p.vida = 0.65;
+    p.mesh.visible = true;
+  });
+}
+
+/* ===== Lógica do jogo ===== */
+function novaMaca() {
+  while (true) {
+    var p = { x: Math.floor(Math.random() * GRADE), y: Math.floor(Math.random() * GRADE) };
+    if (!cobra.some(function (s) { return s.x === p.x && s.y === p.y; })) return p;
+  }
+}
+
+function reiniciar() {
+  cobra = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
+  cobraAnt = cobra.map(function (s) { return { x: s.x, y: s.y }; });
+  dir = { x: 1, y: 0 };
+  filaDir = [];
+  pontos = 0; velocidade = 150; acumulador = 0; pulso = 0;
+  elPontos.textContent = 0;
+  maca = novaMaca();
+}
+
+function comecar() {
+  reiniciar();
+  estado = "jogando";
+  elCartao.classList.add("escondido");
+  elBtnJogar.textContent = "▶ Jogar";
+  document.getElementById("btnPausa").textContent = "⏸️";
+  somComecar();
+}
+
+function fimDeJogo() {
+  estado = "fim";
+  somFim();
+  var novoRecorde = pontos > recorde;
+  if (novoRecorde) {
+    recorde = pontos;
+    localStorage.setItem("cobrinha-recorde", recorde);
+    elRecorde.textContent = recorde;
+  }
+  elMsg.textContent = "💥 Fim de jogo! Você fez " + pontos + " pontos." +
+    (novoRecorde && pontos > 0 ? " 🏆 Novo recorde!" : "");
+  elBtnJogar.textContent = "↻ Jogar de novo";
+  elCartao.classList.remove("escondido");
+}
+
+function alternarPausa() {
+  if (estado === "jogando") {
+    estado = "pausado";
+    elMsg.textContent = "⏸️ Pausado — aperte Espaço ou o botão pra continuar.";
+    elBtnJogar.textContent = "▶ Continuar";
+    elCartao.classList.remove("escondido");
+    document.getElementById("btnPausa").textContent = "▶️";
+  } else if (estado === "pausado") {
+    estado = "jogando";
+    elCartao.classList.add("escondido");
+    document.getElementById("btnPausa").textContent = "⏸️";
+  }
+}
+
+function passo() {
+  if (filaDir.length) dir = filaDir.shift();
+  var cabeca = { x: cobra[0].x + dir.x, y: cobra[0].y + dir.y };
+  if (cabeca.x < 0 || cabeca.y < 0 || cabeca.x >= GRADE || cabeca.y >= GRADE ||
+      cobra.some(function (s) { return s.x === cabeca.x && s.y === cabeca.y; })) {
+    fimDeJogo();
+    return;
+  }
+  cobraAnt = cobra.map(function (s) { return { x: s.x, y: s.y }; });
+  cobra.unshift(cabeca);
+  if (cabeca.x === maca.x && cabeca.y === maca.y) {
+    pontos += 10;
+    elPontos.textContent = pontos;
+    if (pontos > recorde) elRecorde.textContent = pontos;
+    explodirParticulas(mundoX(maca.x), mundoZ(maca.y));
+    somComer();
+    pulso = 1;
+    maca = novaMaca();
+    if (velocidade > 75) velocidade -= 4;
+    /* segmento novo nasce na posição do rabo anterior (interpolação suave) */
+    cobraAnt.push({ x: cobraAnt[cobraAnt.length - 1].x, y: cobraAnt[cobraAnt.length - 1].y });
+  } else {
+    cobra.pop();
+  }
+}
+
+function virar(x, y) {
+  if (estado !== "jogando") return;
+  var ultima = filaDir.length ? filaDir[filaDir.length - 1] : dir;
+  if (ultima.x === -x && ultima.y === -y) return; // não vira pra trás
+  if (ultima.x === x && ultima.y === y) return;
+  if (filaDir.length < 3) filaDir.push({ x: x, y: y });
+}
+
+/* ===== Desenho / animação ===== */
+var camAlvo = new THREE.Vector3(0, 0, 0);
+var camPosDesejada = new THREE.Vector3();
+var cabecaSuave = new THREE.Vector3();
+
+function posicaoSuave(i, alfa, destino) {
+  var atual = cobra[i];
+  var ant = cobraAnt[Math.min(i, cobraAnt.length - 1)] || atual;
+  destino.set(
+    mundoX(ant.x + (atual.x - ant.x) * alfa),
+    0.46,
+    mundoZ(ant.y + (atual.y - ant.y) * alfa));
+  return destino;
+}
+
+var tmpV = new THREE.Vector3();
+function desenhar(alfa, tempo, dt) {
+  /* corpo */
+  for (var i = 1; i < cobra.length; i++) {
+    var m = meshSegmento(i - 1);
+    m.visible = true;
+    posicaoSuave(i, alfa, m.position);
+    var afina = Math.max(0.55, 1 - i * 0.012);
+    var ondula = 1 + Math.sin(tempo * 0.012 - i * 0.9) * 0.05;
+    m.scale.set(afina * ondula, afina * 0.92, afina * ondula);
+  }
+  for (var j = cobra.length - 1; j < meshesCorpo.length; j++) meshesCorpo[j].visible = false;
+
+  /* cabeça */
+  posicaoSuave(0, alfa, cabecaSuave);
+  grupoCabeca.position.copy(cabecaSuave);
+  grupoCabeca.position.y = 0.52 + Math.sin(tempo * 0.01) * 0.04;
+  var angAlvo = Math.atan2(dir.x, dir.y);
+  var dif = angAlvo - grupoCabeca.rotation.y;
+  while (dif > Math.PI) dif -= Math.PI * 2;
+  while (dif < -Math.PI) dif += Math.PI * 2;
+  grupoCabeca.rotation.y += dif * Math.min(1, dt * 14);
+  var escalaPulso = 1 + pulso * 0.22;
+  grupoCabeca.scale.setScalar(escalaPulso);
+
+  /* maçã pulando e girando */
+  grupoMaca.position.set(mundoX(maca.x), 0.55 + Math.abs(Math.sin(tempo * 0.005)) * 0.22, mundoZ(maca.y));
+  grupoMaca.rotation.y = tempo * 0.003;
+
+  /* partículas */
+  particulas.forEach(function (p) {
+    if (p.vida <= 0) return;
+    p.vida -= dt;
+    if (p.vida <= 0) { p.mesh.visible = false; return; }
+    p.vy -= 9 * dt;
+    p.mesh.position.x += p.vx * dt;
+    p.mesh.position.y += p.vy * dt;
+    p.mesh.position.z += p.vz * dt;
+    p.mesh.scale.setScalar(Math.max(0.2, p.vida / 0.65));
+  });
+
+  /* nuvens passeando */
+  window.__nuvens.forEach(function (nuvem, i) {
+    nuvem.position.x += dt * (0.35 + i * 0.06);
+    if (nuvem.position.x > 34) nuvem.position.x = -34;
+  });
+
+  /* câmera suave seguindo a cabeça (terceira pessoa / isométrica) */
+  tmpV.copy(cabecaSuave);
+  tmpV.x += dir.x * 1.4; tmpV.z += dir.y * 1.4;
+  camAlvo.lerp(tmpV, Math.min(1, dt * 4.5));
+  var aspecto = camera.aspect || 1;
+  var afastar = Math.min(1.85, Math.max(1, 1.12 / aspecto));
+  camPosDesejada.set(
+    camAlvo.x,
+    15.5 * afastar,
+    camAlvo.z + 9.5 * afastar);
+  camera.position.lerp(camPosDesejada, Math.min(1, dt * 4.5));
+  camera.lookAt(camAlvo.x, 0, camAlvo.z);
+
+  /* sol acompanha pra sombra ficar nítida perto da cobrinha */
+  sol.position.set(camAlvo.x + 10, 18, camAlvo.z + 6);
+  sol.target.position.set(camAlvo.x, 0, camAlvo.z);
+
+  /* setinha pra maçã quando ela está longe */
+  var dx = maca.x - cobra[0].x, dy = maca.y - cobra[0].y;
+  if (estado === "jogando" && Math.abs(dx) + Math.abs(dy) > 7) {
+    elPilulaMaca.style.display = "inline-flex";
+    elSetaMaca.style.transform = "rotate(" + (Math.atan2(dx, -dy) * 180 / Math.PI) + "deg)";
+  } else {
+    elPilulaMaca.style.display = "none";
+  }
+}
+
+function laco(tempo) {
+  requestAnimationFrame(laco);
+  var dt = Math.min(0.05, (tempo - ultimoTempo) / 1000 || 0.016);
+  ultimoTempo = tempo;
+  if (pulso > 0) pulso = Math.max(0, pulso - dt * 4);
+
+  var alfa = 1;
+  if (estado === "jogando") {
+    acumulador += dt * 1000;
+    while (acumulador >= velocidade && estado === "jogando") {
+      acumulador -= velocidade;
+      passo();
+    }
+    alfa = Math.min(1, acumulador / velocidade);
+  }
+  desenhar(alfa, tempo, dt);
+  renderer.render(cena, camera);
+}
+
+function redimensionar() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", redimensionar);
+redimensionar();
+
+/* ===== Controles ===== */
+var DIRS = { cima: [0, -1], baixo: [0, 1], esquerda: [-1, 0], direita: [1, 0] };
+document.querySelectorAll("[data-dir]").forEach(function (b) {
+  b.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    var d = DIRS[b.dataset.dir];
+    virar(d[0], d[1]);
+  });
+});
+elBtnJogar.addEventListener("click", function () {
+  if (estado === "pausado") alternarPausa(); else comecar();
+});
+document.getElementById("btnPausa").addEventListener("click", alternarPausa);
+document.getElementById("btnSom").addEventListener("click", function () {
+  somLigado = !somLigado;
+  this.textContent = somLigado ? "🔊" : "🔇";
+  if (somLigado) bip(784, 0.1, "sine", 0.12);
+});
+
+window.addEventListener("keydown", function (e) {
+  var mapa = { ArrowUp: "cima", KeyW: "cima", ArrowDown: "baixo", KeyS: "baixo",
+               ArrowLeft: "esquerda", KeyA: "esquerda", ArrowRight: "direita", KeyD: "direita" };
+  if (mapa[e.code]) {
+    e.preventDefault();
+    var d = DIRS[mapa[e.code]];
+    virar(d[0], d[1]);
+  }
+  if (e.code === "Space" || e.code === "Enter") {
+    e.preventDefault();
+    if (estado === "menu" || estado === "fim") comecar();
+    else alternarPausa();
+  }
+  if (e.code === "KeyP" || e.code === "Escape") alternarPausa();
+});
+
+/* Deslizar o dedo na tela */
+var toque = null;
+renderer.domElement.addEventListener("touchstart", function (e) {
+  toque = e.touches[0];
+}, { passive: true });
+renderer.domElement.addEventListener("touchmove", function (e) {
+  if (!toque) return;
+  var t = e.touches[0];
+  var dx = t.clientX - toque.clientX, dy = t.clientY - toque.clientY;
+  if (Math.abs(dx) < 24 && Math.abs(dy) < 24) return;
+  if (Math.abs(dx) > Math.abs(dy)) virar(dx > 0 ? 1 : -1, 0);
+  else virar(0, dy > 0 ? 1 : -1);
+  toque = t;
+}, { passive: true });
+
+/* Cena inicial atrás do cartão */
+reiniciar();
+maca = { x: 14, y: 10 };
+camera.position.set(0, 16, 11);
+requestAnimationFrame(laco);
 </script>
 </body>
 </html>

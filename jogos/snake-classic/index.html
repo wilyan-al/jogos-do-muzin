@@ -1,69 +1,576 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="theme-color" content="#4b6969">
-  <title>Snake</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#3a4a52">
+<title>Snake Classic 3D</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden}
+  body{
+    font-family:"Courier New",ui-monospace,monospace;color:#e8f0e8;
+    background:radial-gradient(900px 600px at 50% -10%,#5b7a72,#24383a 75%);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    touch-action:none;user-select:none;-webkit-user-select:none;
+    padding:8px;
+  }
+
+  /* ===== Moldura de celular antigo ===== */
+  #celular{
+    width:min(94vw,360px);
+    background:linear-gradient(160deg,#6b7f8c,#46565f 45%,#37454d);
+    border-radius:44px 44px 52px 52px / 36px 36px 60px 60px;
+    border:3px solid #232e34;
+    box-shadow:0 24px 50px rgba(0,0,0,.55),inset 0 2px 3px rgba(255,255,255,.35),inset 0 -6px 12px rgba(0,0,0,.35);
+    padding:16px 20px 20px;
+    display:flex;flex-direction:column;align-items:center;
+  }
+  #altofalante{width:74px;height:7px;border-radius:4px;background:#232e34;
+    box-shadow:inset 0 2px 3px #000,0 1px 0 rgba(255,255,255,.25);margin-bottom:12px}
+  #marca{font-size:11px;letter-spacing:5px;color:#c7d3d8;font-weight:bold;margin-bottom:8px;
+    text-shadow:0 1px 1px rgba(0,0,0,.6)}
+
+  /* Tela LCD verde */
+  #molduraTela{
+    width:100%;background:#1c262b;border-radius:14px;padding:10px;
+    box-shadow:inset 0 3px 10px #000,0 1px 0 rgba(255,255,255,.2);
+  }
+  #tela{
+    position:relative;width:100%;aspect-ratio:1/1.04;border-radius:6px;overflow:hidden;
+    background:#a7af98;
+    box-shadow:inset 0 0 24px rgba(38,54,38,.55);
+  }
+  #cena{position:absolute;inset:0}
+  #cena canvas{display:block;width:100% !important;height:100% !important;image-rendering:pixelated}
+  /* listrinhas de LCD por cima da tela */
+  #tela::after{
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:5;
+    background:repeating-linear-gradient(0deg,rgba(20,38,26,.10) 0 1px,transparent 1px 3px);
+  }
+  #placar{
+    position:absolute;top:0;left:0;right:0;z-index:6;display:flex;justify-content:space-between;
+    padding:6px 10px;color:#14261a;font-weight:bold;font-size:15px;letter-spacing:1px;
+    text-shadow:1px 1px 0 rgba(167,175,152,.8);pointer-events:none;
+  }
+  #placar small{display:block;font-size:9px;letter-spacing:2px}
+  #placar .dir{text-align:right}
+
+  .sobreposicao{
+    position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;
+    background:rgba(120,132,105,.55);padding:12px;text-align:center;color:#14261a;
+  }
+  .sobreposicao .caixa{
+    background:rgba(167,175,152,.95);border:3px solid #14261a;border-radius:4px;
+    box-shadow:4px 4px 0 rgba(20,38,26,.45);padding:16px 14px;width:100%;max-width:250px;
+  }
+  .logo{font-size:34px;font-weight:bold;letter-spacing:8px;line-height:1}
+  .sub{font-size:11px;letter-spacing:4px;margin:4px 0 10px}
+  .sobreposicao p{font-size:12px;line-height:1.5;margin:0 0 12px;font-weight:bold}
+  .btnLcd{
+    font-family:inherit;font-weight:bold;letter-spacing:2px;cursor:pointer;width:100%;
+    background:#14261a;color:#a7af98;border:3px solid #14261a;border-radius:4px;
+    padding:11px 10px;font-size:15px;box-shadow:3px 3px 0 rgba(20,38,26,.5);
+  }
+  .btnLcd:active{transform:translate(2px,2px);box-shadow:1px 1px 0 rgba(20,38,26,.5)}
+  .btnLcd.claro{background:transparent;color:#14261a;margin-top:8px;padding:8px;font-size:12px}
+  .finalRotulo{font-size:10px;letter-spacing:3px;margin-top:6px}
+  .finalPontos{font-size:40px;font-weight:bold;line-height:1.1;margin-bottom:10px}
+  .escondido{display:none !important}
+
+  /* Teclas de função (soft keys) + navegação */
+  #funcoes{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:12px}
+  .teclaFuncao{
+    font-family:inherit;font-weight:bold;font-size:12px;letter-spacing:1px;cursor:pointer;
+    width:86px;height:34px;border-radius:17px;border:2px solid #232e34;color:#e8f0e8;
+    background:linear-gradient(180deg,#7d919d,#55666f);
+    box-shadow:0 3px 0 #232e34,inset 0 1px 0 rgba(255,255,255,.4);
+  }
+  .teclaFuncao:active{transform:translateY(2px);box-shadow:0 1px 0 #232e34}
+  #btnCentro{
+    width:52px;height:40px;border-radius:50%;border:3px solid #232e34;cursor:pointer;
+    background:radial-gradient(circle at 50% 35%,#93a8b3,#55666f 70%);
+    box-shadow:0 3px 0 #232e34,inset 0 1px 2px rgba(255,255,255,.5);
+    color:#e8f0e8;font-size:16px;font-family:inherit;font-weight:bold;
+  }
+  #btnCentro:active{transform:translateY(2px);box-shadow:0 1px 0 #232e34}
+
+  /* Teclado numérico estilo celular antigo: 2/4/6/8 movem a cobrinha */
+  #teclado{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;margin-top:12px}
+  .tecla{
+    font-family:inherit;cursor:pointer;border:2px solid #232e34;color:#eef4ee;
+    background:linear-gradient(180deg,#71848f,#4c5b64);
+    border-radius:50% / 62%;height:44px;
+    box-shadow:0 3px 0 #232e34,inset 0 1px 0 rgba(255,255,255,.35);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;
+  }
+  .tecla b{font-size:17px}
+  .tecla small{font-size:8px;letter-spacing:2px;color:#c7d3d8}
+  .tecla:active{transform:translateY(2px);box-shadow:0 1px 0 #232e34;background:linear-gradient(180deg,#5d707a,#3e4c54)}
+  .tecla.seta b{color:#c6f2c6}
+
+  #dica{margin-top:10px;font-size:12px;text-align:center;color:#cfe0d2;max-width:360px;line-height:1.45}
+  @media (max-height:760px){
+    #celular{padding:10px 16px 14px}
+    #altofalante{margin-bottom:6px}
+    #marca{display:none}
+    .tecla{height:38px}
+    #dica{display:none}
+  }
+</style>
 </head>
 <body>
-  <main class="game">
-    <header class="top">
-      <div class="score">
-        <strong id="score">0</strong>
-        <span>Score</span>
-      </div>
-      <div class="best">
-        <strong id="best">0</strong>
-        <span>Your Best</span>
-      </div>
-    </header>
 
-    <section class="highscores">
-      <div class="hs-title">HIGH SCORES</div>
-      <div class="tabs">
-        <span class="active">Today</span>
-        <span>Weekly</span>
-        <span>AllTime</span>
-      </div>
-      <div class="records">
-        <div><b id="todayScore">0</b><small>by You</small></div>
-        <div><b id="weeklyScore">0</b><small>by You</small></div>
-        <div><b id="allTimeScore">0</b><small>by You</small></div>
-      </div>
-    </section>
+<div id="celular">
+  <div id="altofalante"></div>
+  <div id="marca">MUZIN&nbsp;3310</div>
 
-    <section class="board-wrap" id="boardWrap">
-      <canvas id="board"></canvas>
+  <div id="molduraTela">
+    <div id="tela">
+      <div id="cena"></div>
+      <div id="placar">
+        <div><small>PONTOS</small><span id="pontos">0</span></div>
+        <div class="dir"><small>RECORDE</small><span id="recorde">0</span></div>
+      </div>
 
-      <div class="start-screen" id="startScreen">
-        <div class="start-card">
+      <div class="sobreposicao" id="telaInicio">
+        <div class="caixa">
           <div class="logo">SNAKE</div>
-          <div class="subtitle">classic</div>
-          <button id="playBtn">JOGAR</button>
-          <div class="hint">Use as setas, WASD ou deslize</div>
+          <div class="sub">classic 3D</div>
+          <p>Coma os bloquinhos, cresça e não bata em você nem nos blocos dos cantos.<br>
+             Atravessar a borda sai do outro lado!</p>
+          <button class="btnLcd" id="btnJogar">▶ JOGAR</button>
+          <p style="margin:10px 0 0;font-size:11px">Setas, WASD, teclas 2·4·6·8 ou deslize o dedo</p>
         </div>
       </div>
 
-      <div class="game-over" id="gameOver">
-        <div class="over-card">
-          <div class="over-title">GAME OVER</div>
-          <div class="final-label">SCORE</div>
-          <div class="final-score" id="finalScore">0</div>
-          <button id="againBtn">JOGAR NOVAMENTE</button>
-          <button class="secondary" id="menuBtn">MENU</button>
+      <div class="sobreposicao escondido" id="telaFim">
+        <div class="caixa">
+          <div class="logo" style="font-size:24px;letter-spacing:4px">FIM DE JOGO</div>
+          <div class="finalRotulo">PONTOS</div>
+          <div class="finalPontos" id="pontosFinais">0</div>
+          <p id="msgFim"></p>
+          <button class="btnLcd" id="btnDeNovo">↻ JOGAR DE NOVO</button>
+          <button class="btnLcd claro" id="btnMenu">MENU</button>
         </div>
       </div>
-    </section>
 
-    <div class="touch-controls" aria-label="Controles">
-      <button data-dir="up" class="up">▲</button>
-      <button data-dir="left" class="left">◀</button>
-      <button data-dir="down" class="down">▼</button>
-      <button data-dir="right" class="right">▶</button>
+      <div class="sobreposicao escondido" id="telaPausa">
+        <div class="caixa">
+          <div class="logo" style="font-size:24px;letter-spacing:4px">PAUSA</div>
+          <p style="margin-top:8px">A cobrinha está descansando…</p>
+          <button class="btnLcd" id="btnContinuar">▶ CONTINUAR</button>
+        </div>
+      </div>
     </div>
-  </main>
-  <script src="script.js"></script>
+  </div>
+
+  <div id="funcoes">
+    <button class="teclaFuncao" id="btnEsq">JOGAR</button>
+    <button id="btnCentro" title="Pausar / continuar">⏸</button>
+    <button class="teclaFuncao" id="btnDir">PAUSA</button>
+  </div>
+
+  <div id="teclado" aria-label="Teclado do celular">
+    <button class="tecla" data-tecla="1"><b>1</b><small>∞</small></button>
+    <button class="tecla seta" data-dir="cima"><b>2 ▲</b><small>ABC</small></button>
+    <button class="tecla" data-tecla="3"><b>3</b><small>DEF</small></button>
+    <button class="tecla seta" data-dir="esquerda"><b>4 ◀</b><small>GHI</small></button>
+    <button class="tecla" data-tecla="5"><b>5</b><small>JKL</small></button>
+    <button class="tecla seta" data-dir="direita"><b>6 ▶</b><small>MNO</small></button>
+    <button class="tecla" data-tecla="7"><b>7</b><small>PQRS</small></button>
+    <button class="tecla seta" data-dir="baixo"><b>8 ▼</b><small>TUV</small></button>
+    <button class="tecla" data-tecla="9"><b>9</b><small>WXYZ</small></button>
+    <button class="tecla" data-tecla="*"><b>*</b><small>SOM</small></button>
+    <button class="tecla" data-tecla="0"><b>0</b><small>+</small></button>
+    <button class="tecla" data-tecla="#"><b>#</b><small></small></button>
+  </div>
+</div>
+
+<p id="dica">📱 Igualzinho ao celular antigo: use as teclas <b>2 ▲ · 4 ◀ · 6 ▶ · 8 ▼</b>,
+as setas/WASD do teclado ou deslize o dedo na tela. <b>Espaço</b> pausa · <b>*</b> liga/desliga o som.</p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* ===== Snake Classic 3D =====
+   Regras da versão anterior mantidas: grade 24x24, sem paredes (atravessa
+   a borda e sai do outro lado), blocos sólidos nos cantos matam, +1 ponto
+   por comida, velocidade 240ms -> -5ms por ponto (mín. 72ms),
+   recorde em localStorage "snakeBest". Visual: 3D monocromático verde,
+   como a telinha LCD de um celular antigo. */
+var TAM = 24;
+var OBSTACULOS = [
+  [3,2],[4,2],[5,2],[3,3],[3,4],
+  [20,2],[21,2],[22,2],[22,3],[22,4],
+  [22,19],[22,20],[22,21],[20,21],[21,21]
+];
+var cobra, cobraAnt, dir, filaDir, comida, pontos;
+var recorde = +(localStorage.getItem("snakeBest") || 0);
+var estado = "menu"; // menu | jogando | pausado | fim
+var velocidade = 240, acumulador = 0, ultimoTempo = 0;
+var somLigado = true, audioCtx = null;
+
+var elPontos = document.getElementById("pontos");
+var elRecorde = document.getElementById("recorde");
+elRecorde.textContent = recorde;
+
+/* ===== Bipes retrô (WebAudio, onda quadrada) ===== */
+function bip(freq, dur, atraso) {
+  if (!somLigado) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var t = audioCtx.currentTime + (atraso || 0);
+    var osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = "square"; osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.045, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + dur);
+  } catch (e) { /* sem som, sem problema */ }
+}
+function somTecla() { bip(1046, 0.05); }
+function somComer() { bip(880, 0.06); bip(1318, 0.09, 0.06); }
+function somFim() { bip(659, 0.14); bip(523, 0.14, 0.15); bip(392, 0.3, 0.3); }
+
+/* ===== Cena 3D monocromática verde ===== */
+var cena = new THREE.Scene();
+cena.background = new THREE.Color(0xa7af98);
+
+var camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
+camera.position.set(0, 30, 16.5);
+camera.lookAt(0, 0, 0.6);
+
+var renderer = new THREE.WebGLRenderer({ antialias: false });
+renderer.setPixelRatio(1); /* resolução baixa de propósito: pixels de LCD */
+document.getElementById("cena").appendChild(renderer.domElement);
+
+cena.add(new THREE.HemisphereLight(0xdfe8d0, 0x6d7a5e, 0.95));
+var luz = new THREE.DirectionalLight(0xffffff, 0.55);
+luz.position.set(8, 20, 6);
+cena.add(luz); /* sem sombras: leve no celular */
+
+function mundoX(gx) { return gx - TAM / 2 + 0.5; }
+function mundoZ(gy) { return gy - TAM / 2 + 0.5; }
+
+/* Chão quadriculado em tons de verde (textura de pixels) */
+(function chao() {
+  var c = document.createElement("canvas"); c.width = c.height = 240;
+  var g = c.getContext("2d"), cel = 240 / TAM;
+  for (var x = 0; x < TAM; x++) for (var y = 0; y < TAM; y++) {
+    g.fillStyle = "#a7af98";
+    g.fillRect(x * cel, y * cel, cel, cel);
+    g.fillStyle = (x + y) % 2 ? "#9ca38e" : "#a2aa93";
+    g.fillRect(x * cel + 1, y * cel + 1, cel - 2, cel - 2);
+  }
+  var tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.NearestFilter;
+  var chaoMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(TAM, TAM),
+    new THREE.MeshLambertMaterial({ map: tex }));
+  chaoMesh.rotation.x = -Math.PI / 2;
+  cena.add(chaoMesh);
+
+  /* moldurinha baixa ao redor (sem parede: dá pra atravessar!) */
+  var matMoldura = new THREE.MeshLambertMaterial({ color: 0x55634c });
+  var geoLonga = new THREE.BoxGeometry(TAM + 0.6, 0.35, 0.35);
+  var geoCurta = new THREE.BoxGeometry(0.35, 0.35, TAM + 0.6);
+  [[0, -TAM / 2 - 0.15, geoLonga], [0, TAM / 2 + 0.15, geoLonga],
+   [-TAM / 2 - 0.15, 0, geoCurta], [TAM / 2 + 0.15, 0, geoCurta]].forEach(function (p) {
+    var m = new THREE.Mesh(p[2], matMoldura);
+    m.position.set(p[0], 0.17, p[1]);
+    cena.add(m);
+  });
+})();
+
+/* Blocos dos cantos (obstáculos sólidos) */
+(function obstaculos() {
+  var geo = new THREE.BoxGeometry(0.92, 0.92, 0.92);
+  var mat = new THREE.MeshLambertMaterial({ color: 0x2c3d2a });
+  var matTopo = new THREE.MeshLambertMaterial({ color: 0x43573f });
+  OBSTACULOS.forEach(function (p) {
+    var bloco = new THREE.Mesh(geo, mat);
+    bloco.position.set(mundoX(p[0]), 0.46, mundoZ(p[1]));
+    var topo = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.14, 0.6), matTopo);
+    topo.position.set(mundoX(p[0]), 0.99, mundoZ(p[1]));
+    cena.add(bloco, topo);
+  });
+})();
+
+/* Comida: bloquinho escuro piscando, como no LCD */
+var grupoComida = new THREE.Group();
+(function montarComida() {
+  var bloco = new THREE.Mesh(
+    new THREE.BoxGeometry(0.72, 0.72, 0.72),
+    new THREE.MeshLambertMaterial({ color: 0x14261a }));
+  bloco.position.y = 0.42;
+  var miolo = new THREE.Mesh(
+    new THREE.BoxGeometry(0.36, 0.2, 0.36),
+    new THREE.MeshLambertMaterial({ color: 0x7d8c6d }));
+  miolo.position.y = 0.85;
+  grupoComida.add(bloco, miolo);
+  cena.add(grupoComida);
+})();
+
+/* Cobrinha de cubinhos (pool de meshes) */
+var geoSegmento = new THREE.BoxGeometry(0.9, 0.9, 0.9);
+var matCorpo = new THREE.MeshLambertMaterial({ color: 0x1d3020 });
+var matCorpoClaro = new THREE.MeshLambertMaterial({ color: 0x2c4630 });
+var meshesCorpo = [];
+function meshSegmento(i) {
+  while (meshesCorpo.length <= i) {
+    var m = new THREE.Mesh(geoSegmento, meshesCorpo.length % 2 ? matCorpoClaro : matCorpo);
+    cena.add(m);
+    meshesCorpo.push(m);
+  }
+  return meshesCorpo[i];
+}
+
+/* Cabeça com olhinhos claros */
+var grupoCabeca = new THREE.Group();
+(function montarCabeca() {
+  var cabeca = new THREE.Mesh(
+    new THREE.BoxGeometry(0.96, 0.96, 0.96),
+    new THREE.MeshLambertMaterial({ color: 0x101f14 }));
+  grupoCabeca.add(cabeca);
+  var olhoGeo = new THREE.BoxGeometry(0.16, 0.16, 0.06);
+  var olhoMat = new THREE.MeshBasicMaterial({ color: 0xa7af98 });
+  [-0.22, 0.22].forEach(function (x) {
+    var olho = new THREE.Mesh(olhoGeo, olhoMat);
+    olho.position.set(x, 0.14, 0.5);
+    grupoCabeca.add(olho);
+  });
+  cena.add(grupoCabeca);
+})();
+
+/* ===== Lógica do jogo ===== */
+function ehObstaculo(x, y) {
+  return OBSTACULOS.some(function (p) { return p[0] === x && p[1] === y; });
+}
+function novaComida() {
+  while (true) {
+    var p = { x: Math.floor(Math.random() * TAM), y: Math.floor(Math.random() * TAM) };
+    var naCobra = cobra.some(function (s) { return s.x === p.x && s.y === p.y; });
+    if (!naCobra && !ehObstaculo(p.x, p.y)) return p;
+  }
+}
+function reiniciar() {
+  cobra = [{ x: 10, y: 12 }, { x: 9, y: 12 }, { x: 8, y: 12 }, { x: 7, y: 12 }];
+  cobraAnt = cobra.map(function (s) { return { x: s.x, y: s.y }; });
+  dir = { x: 1, y: 0 };
+  filaDir = [];
+  pontos = 0; velocidade = 240; acumulador = 0;
+  elPontos.textContent = 0;
+  comida = novaComida();
+}
+function mostrar(id) {
+  ["telaInicio", "telaFim", "telaPausa"].forEach(function (t) {
+    document.getElementById(t).classList.toggle("escondido", t !== id);
+  });
+}
+function comecar() {
+  reiniciar();
+  estado = "jogando";
+  mostrar(null);
+  bip(784, 0.07); bip(1046, 0.1, 0.08);
+}
+function irMenu() {
+  reiniciar();
+  estado = "menu";
+  mostrar("telaInicio");
+}
+function fimDeJogo() {
+  estado = "fim";
+  somFim();
+  var novoRecorde = pontos > recorde;
+  if (novoRecorde) {
+    recorde = pontos;
+    localStorage.setItem("snakeBest", recorde);
+    elRecorde.textContent = recorde;
+  }
+  document.getElementById("pontosFinais").textContent = pontos;
+  document.getElementById("msgFim").textContent =
+    novoRecorde && pontos > 0 ? "🏆 Novo recorde!" : "Recorde: " + recorde;
+  mostrar("telaFim");
+}
+function alternarPausa() {
+  if (estado === "jogando") { estado = "pausado"; mostrar("telaPausa"); }
+  else if (estado === "pausado") { estado = "jogando"; mostrar(null); }
+}
+
+function passo() {
+  if (filaDir.length) dir = filaDir.shift();
+  var cabeca = cobra[0];
+  /* Sem paredes: atravessou a borda, sai do outro lado. */
+  var proxima = {
+    x: (cabeca.x + dir.x + TAM) % TAM,
+    y: (cabeca.y + dir.y + TAM) % TAM
+  };
+  var bateuCorpo = cobra.some(function (s) { return s.x === proxima.x && s.y === proxima.y; });
+  if (bateuCorpo || ehObstaculo(proxima.x, proxima.y)) { fimDeJogo(); return; }
+
+  cobraAnt = cobra.map(function (s) { return { x: s.x, y: s.y }; });
+  cobra.unshift(proxima);
+  if (proxima.x === comida.x && proxima.y === comida.y) {
+    pontos++;
+    elPontos.textContent = pontos;
+    if (pontos > recorde) elRecorde.textContent = pontos;
+    somComer();
+    velocidade = Math.max(72, 240 - pontos * 5);
+    comida = novaComida();
+    cobraAnt.push({ x: cobraAnt[cobraAnt.length - 1].x, y: cobraAnt[cobraAnt.length - 1].y });
+  } else {
+    cobra.pop();
+  }
+}
+
+function virar(x, y) {
+  if (estado !== "jogando") return;
+  var ultima = filaDir.length ? filaDir[filaDir.length - 1] : dir;
+  if (ultima.x === -x && ultima.y === -y) return; // não vira pra trás
+  if (ultima.x === x && ultima.y === y) return;
+  if (filaDir.length < 3) filaDir.push({ x: x, y: y });
+}
+
+/* ===== Desenho / animação ===== */
+function posicaoSuave(i, alfa, destino) {
+  var atual = cobra[i];
+  var ant = cobraAnt[Math.min(i, cobraAnt.length - 1)] || atual;
+  /* Atravessou a borda? Teleporta em vez de deslizar pela tela toda. */
+  if (Math.abs(atual.x - ant.x) > 1 || Math.abs(atual.y - ant.y) > 1) ant = atual;
+  destino.set(
+    mundoX(ant.x + (atual.x - ant.x) * alfa),
+    0.47,
+    mundoZ(ant.y + (atual.y - ant.y) * alfa));
+  return destino;
+}
+
+function desenhar(alfa, tempo) {
+  for (var i = 1; i < cobra.length; i++) {
+    var m = meshSegmento(i - 1);
+    m.visible = true;
+    posicaoSuave(i, alfa, m.position);
+  }
+  for (var j = cobra.length - 1; j < meshesCorpo.length; j++) meshesCorpo[j].visible = false;
+
+  posicaoSuave(0, alfa, grupoCabeca.position);
+  grupoCabeca.rotation.y = Math.atan2(dir.x, dir.y);
+
+  /* comida piscando igual LCD */
+  grupoComida.position.set(mundoX(comida.x), 0, mundoZ(comida.y));
+  var pisca = Math.floor(tempo / 280) % 2 === 0;
+  grupoComida.scale.setScalar(pisca ? 1 : 0.78);
+  grupoComida.rotation.y = tempo * 0.0016;
+}
+
+function laco(tempo) {
+  requestAnimationFrame(laco);
+  var dt = Math.min(0.05, (tempo - ultimoTempo) / 1000 || 0.016);
+  ultimoTempo = tempo;
+
+  var alfa = 1;
+  if (estado === "jogando") {
+    acumulador += dt * 1000;
+    while (acumulador >= velocidade && estado === "jogando") {
+      acumulador -= velocidade;
+      passo();
+    }
+    alfa = Math.min(1, acumulador / velocidade);
+  }
+  desenhar(alfa, tempo);
+  renderer.render(cena, camera);
+}
+
+function redimensionar() {
+  var tela = document.getElementById("tela");
+  var w = tela.clientWidth, h = tela.clientHeight;
+  if (!w || !h) return;
+  /* Renderiza em metade da resolução e estica com pixels quadradinhos. */
+  renderer.setSize(Math.max(2, Math.floor(w / 2)), Math.max(2, Math.floor(h / 2)), false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", redimensionar);
+redimensionar();
+
+/* ===== Controles ===== */
+var DIRS = { cima: [0, -1], baixo: [0, 1], esquerda: [-1, 0], direita: [1, 0] };
+document.querySelectorAll("[data-dir]").forEach(function (b) {
+  b.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    somTecla();
+    var d = DIRS[b.dataset.dir];
+    virar(d[0], d[1]);
+  });
+});
+document.querySelectorAll("[data-tecla]").forEach(function (b) {
+  b.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    var t = b.dataset.tecla;
+    if (t === "*") {
+      somLigado = !somLigado;
+      if (somLigado) somTecla();
+    } else if (t === "5") {
+      somTecla();
+      alternarPausa();
+    } else {
+      somTecla();
+    }
+  });
+});
+document.getElementById("btnJogar").addEventListener("click", comecar);
+document.getElementById("btnDeNovo").addEventListener("click", comecar);
+document.getElementById("btnMenu").addEventListener("click", irMenu);
+document.getElementById("btnContinuar").addEventListener("click", alternarPausa);
+document.getElementById("btnCentro").addEventListener("click", function () {
+  somTecla();
+  if (estado === "menu" || estado === "fim") comecar(); else alternarPausa();
+});
+document.getElementById("btnEsq").addEventListener("click", function () {
+  somTecla();
+  if (estado === "pausado") alternarPausa(); else comecar();
+});
+document.getElementById("btnDir").addEventListener("click", function () {
+  somTecla();
+  alternarPausa();
+});
+
+window.addEventListener("keydown", function (e) {
+  var mapa = { ArrowUp: "cima", KeyW: "cima", Digit2: "cima", Numpad8: "cima",
+               ArrowDown: "baixo", KeyS: "baixo", Digit8: "baixo", Numpad2: "baixo",
+               ArrowLeft: "esquerda", KeyA: "esquerda", Digit4: "esquerda", Numpad4: "esquerda",
+               ArrowRight: "direita", KeyD: "direita", Digit6: "direita", Numpad6: "direita" };
+  if (mapa[e.code]) {
+    e.preventDefault();
+    var d = DIRS[mapa[e.code]];
+    virar(d[0], d[1]);
+  }
+  if (e.code === "Space" || e.code === "Enter") {
+    e.preventDefault();
+    if (estado === "menu" || estado === "fim") comecar();
+    else alternarPausa();
+  }
+  if (e.code === "KeyP" || e.code === "Escape") alternarPausa();
+});
+
+/* Deslizar o dedo na tela */
+var toque = null;
+var elTela = document.getElementById("tela");
+elTela.addEventListener("touchstart", function (e) { toque = e.touches[0]; }, { passive: true });
+elTela.addEventListener("touchmove", function (e) {
+  if (!toque) return;
+  var t = e.touches[0];
+  var dx = t.clientX - toque.clientX, dy = t.clientY - toque.clientY;
+  if (Math.abs(dx) < 22 && Math.abs(dy) < 22) return;
+  if (Math.abs(dx) > Math.abs(dy)) virar(dx > 0 ? 1 : -1, 0);
+  else virar(0, dy > 0 ? 1 : -1);
+  toque = t;
+}, { passive: true });
+
+/* Cena inicial atrás da tela de início */
+reiniciar();
+requestAnimationFrame(laco);
+</script>
 </body>
 </html>

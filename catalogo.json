@@ -5,8 +5,8 @@
         "cor": "linear-gradient(135deg,#14532d,#3ddc84)",
         "emoji": "🐍"
       },
-      "categoria": "Clássicos",
-      "descricao": "O clássico jogo da cobrinha: coma as maçãs, cresça e não bata na parede nem em você mesmo. Funciona com setas do teclado ou botões na tela do celular.",
+      "categoria": "3D",
+      "descricao": "Cobrinha 3D fofinha numa arena gramada: coma as maçãs, cresça, acelere e não bata na parede nem em você mesmo. Setas, WASD, botões ou deslize o dedo.",
       "destaque": true,
       "id": "cobrinha-do-muzin",
       "tipo": "web",
@@ -19,7 +19,7 @@
         "emoji": "🐮"
       },
       "categoria": "Fazenda",
-      "descricao": "Plante milho, cenoura e abóbora, colha quando estiver maduro e tire leite das vaquinhas para ganhar moedas. Um gostinho da Cidadezinha Pixel, direto no navegador.",
+      "descricao": "Fazendinha 3D: plante milho, cenoura e abóbora, colha quando brilhar, tire leite das vaquinhas, venda na lojinha e compre mais canteiros e vacas.",
       "destaque": true,
       "id": "fazendinha-pixel",
       "tipo": "web",
@@ -30,7 +30,7 @@
       "id": "missao-do-pix",
       "titulo": "Wilyan: Missão do Pix",
       "categoria": "Aventura",
-      "descricao": "Edição de aniversário: desvie dos boletos e bugs, pegue as moedas e sobreviva a mais um ano. Arraste o personagem ou use os controles na tela.",
+      "descricao": "Missão do Pix em 3D: corra pela cidadezinha à noite desviando de boletos, bugs, ferramentas e Palios, pegue as moedas e chegue na festa de aniversário.",
       "capa": {
         "emoji": "💸",
         "cor": "linear-gradient(135deg,#0f766e,#2dd4bf)"
@@ -54,7 +54,7 @@
       "id": "snake-classic",
       "titulo": "Snake Classic",
       "categoria": "Clássicos",
-      "descricao": "O Snake clássico com visual de celular antigo: coma, cresça e bata seu recorde. Setas, WASD ou deslize o dedo.",
+      "descricao": "Snake 3D dentro de um celular antigo verdinho: coma, cresça, atravesse as bordas e bata seu recorde. Teclas 2, 4, 6 e 8 ou deslize o dedo.",
       "capa": {
         "emoji": "📱",
         "cor": "linear-gradient(135deg,#365314,#84cc16)"
@@ -66,7 +66,7 @@
       "id": "rei-do-chopp-rpg",
       "titulo": "O Rei do Chopp RPG",
       "categoria": "RPG",
-      "descricao": "A Saga da Praça Alemã: explore a cidade festiva, embarque as bobinas no caminhão, quebre barris e desafie o Barão do Chopp.",
+      "descricao": "RPG 3D na Praça Alemã: converse com o povo da festa, embarque as bobinas, quebre barris, dance a polca e desafie o Barão do Chopp.",
       "capa": {
         "emoji": "👑",
         "cor": "linear-gradient(135deg,#78350f,#f59e0b)"
@@ -104,7 +104,7 @@
       "id": "imperio-sobrevivencia",
       "titulo": "Império da Sobrevivência",
       "categoria": "Estratégia",
-      "descricao": "Comande sua aldeia: colete madeira, pedra e comida, construa casas, fazendas e torres e defenda tudo dos lobos à noite.",
+      "descricao": "RTS 3D: comande aldeões coletando madeira, pedra e comida, construa casas, fazendas e torres e defenda a aldeia dos lobos à noite.",
       "capa": {
         "emoji": "🏰",
         "cor": "linear-gradient(135deg,#713f12,#eab308)"
@@ -116,7 +116,7 @@
       "id": "desenho-do-muzin",
       "titulo": "Desenho do Muzin",
       "categoria": "Desenho",
-      "descricao": "Desenhe com pincéis, baldinho de tinta, carimbos e cores misturadas. Aprenda passo a passo com contorno-guia e guarde seus desenhos.",
+      "descricao": "Desenhe em 2D com pincéis, baldinho e carimbos, aprenda passo a passo e monte ceninhas no Estúdio 3D com cubos, estrelas, árvores e casinhas.",
       "capa": {
         "emoji": "🎨",
         "cor": "linear-gradient(135deg,#be185d,#f472b6)"
@@ -128,7 +128,7 @@
       "id": "chykengun",
       "titulo": "Chykengun",
       "categoria": "Ação",
-      "descricao": "Galinhas x porcos 5v5 contra robôs: invada a base inimiga, roube a maleta de dinheiro e entregue na sua base. Armas engraçadas: lança-ovos, espingarda de milho e canhão de melancia!",
+      "descricao": "Shooter 3D galinhas x porcos 5v5 contra robôs: invada a base inimiga, roube a maleta de dinheiro e entregue na sua base. Lança-ovos, espingarda de milho e canhão de melancia!",
       "capa": {
         "emoji": "🐔",
         "cor": "linear-gradient(135deg,#b45309,#f59e0b)"
