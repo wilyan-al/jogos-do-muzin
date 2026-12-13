@@ -63,7 +63,7 @@ fetch("catalogo.json?v=" + Date.now())
     document.getElementById("emoji").textContent = (j.capa && j.capa.emoji) || "🎮";
     document.getElementById("descricao").textContent = j.descricao || "";
     if (j.url) {
-      tela.src = j.url;
+      tela.src = j.url + (j.url.includes("?") ? "&" : "?") + "v=" + Date.now(); // sem cache: sempre a versão nova do jogo
       document.getElementById("btn-direto").href = j.url;
     } else {
       document.getElementById("moldura").style.display = "none";

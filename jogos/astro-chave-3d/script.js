@@ -346,8 +346,8 @@
     camera.lookAt(0, 0, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(initSize.width, initSize.height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
@@ -421,7 +421,7 @@
 
     function buildSpaceshipInterior() {
       // Iluminação Interna da Nave
-      const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.82);
+      const ambientLight = new THREE.AmbientLight(0xb6c6e2, 1.05);
       scene.add(ambientLight);
 
       const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
@@ -437,7 +437,7 @@
       // Piso Metálico Principal da Nave
       const floorGeo = new THREE.BoxGeometry(SHIP_HALF_WIDTH * 2, 1.2, totalLen);
       const floorMat = new THREE.MeshStandardMaterial({
-        color: 0x0f172a,
+        color: 0x1b2a4a,
         roughness: 0.55,
         metalness: 0.45
       });
@@ -1833,6 +1833,7 @@
 
     document.getElementById('btn-start-game').addEventListener('click', () => {
       sfx.init();
+      resizeRenderer();
       resetGame();
     });
 
@@ -2273,12 +2274,15 @@
       renderer.render(scene, camera);
     }
 
-    window.addEventListener('resize', () => {
+    function resizeRenderer() {
       const size = getViewportSize();
+      if (!size.width || !size.height) return;
       camera.aspect = size.width / size.height;
       camera.updateProjectionMatrix();
       renderer.setSize(size.width, size.height);
-    });
+    }
+    window.addEventListener('resize', resizeRenderer);
+    window.addEventListener('orientationchange', () => setTimeout(resizeRenderer, 250));
 
     // Gerador de pacote .ZIP contendo index.html, style.css e script.js separados
     async function downloadProjectZip() {
@@ -2329,7 +2333,10 @@
     document.getElementById('btn-download-zip')?.addEventListener('click', downloadProjectZip);
     document.getElementById('btn-download-zip-end')?.addEventListener('click', downloadProjectZip);
 
-    window.onload = function () {
-      renderWeaponBar();
-      animate();
-    };
+    // Inicia já (script no fim do body = DOM pronto). NÃO esperar window.onload:
+    // fontes/CDN lentos atrasavam o load e o canvas ficava preto com o HUD aparecendo.
+    renderWeaponBar();
+    resizeRenderer();
+    animate();
+    setTimeout(resizeRenderer, 300);
+    window.addEventListener('load', resizeRenderer);
