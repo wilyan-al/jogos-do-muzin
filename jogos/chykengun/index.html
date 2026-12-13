@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Chykengun — Galinhas x Porcos</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#3d7a2e;font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+  #game{position:fixed;inset:0;display:block}
+  .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(90,160,60,.92),rgba(28,66,22,.96));z-index:20;padding:14px;overflow-y:auto}
+  .card{background:#fffbe9;border:5px solid #8a5a2b;border-radius:24px;max-width:640px;width:100%;padding:22px 24px;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.45);color:#3a2a16}
+  .card h1{font-size:clamp(30px,7vw,50px);letter-spacing:1px;color:#c0392b;text-shadow:2px 2px 0 #ffd54d}
+  .card h2{font-size:clamp(24px,6vw,38px);color:#c0392b}
+  .sub{font-size:clamp(14px,3.4vw,18px);font-weight:700;margin:4px 0 12px}
+  .how{text-align:left;background:#fff3cd;border:2px dashed #c9973f;border-radius:14px;padding:12px 16px;font-size:15px;line-height:1.55;margin-bottom:12px}
+  .warn{background:#e3f2fd;border:2px solid #64b5f6;border-radius:12px;padding:9px 12px;font-size:14px;font-weight:700;color:#0d47a1;margin-bottom:14px}
+  .teams{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .teamBtn{flex:1;min-width:190px;border:none;cursor:pointer;border-radius:18px;padding:16px 10px;font-size:21px;font-weight:900;color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.28);transition:transform .08s;font-family:inherit}
+  .teamBtn:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.28)}
+  .teamBtn small{display:block;font-size:13px;font-weight:700;opacity:.95;margin-top:4px}
+  #btnChicken{background:linear-gradient(180deg,#f5a623,#e67e22)}
+  #btnPig{background:linear-gradient(180deg,#f48fb1,#e91e63)}
+  .again{background:linear-gradient(180deg,#66bb6a,#2e7d32);color:#fff;border:none;cursor:pointer;border-radius:16px;padding:15px 30px;font-size:20px;font-weight:900;box-shadow:0 6px 0 rgba(0,0,0,.28);font-family:inherit;margin:6px}
+  .again:active{transform:translateY(4px)}
+  .controls{font-size:13px;color:#6d5636;margin-top:12px;line-height:1.6}
+  #record{font-size:14px;font-weight:800;color:#8a5a2b;margin-top:8px;min-height:18px}
+  #hud{position:fixed;top:0;left:0;right:0;z-index:10;pointer-events:none;display:none}
+  #topbar{display:flex;justify-content:center;align-items:center;gap:10px;padding:8px}
+  .pill{background:rgba(30,25,15,.78);color:#fff;border:2px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 16px;font-size:clamp(15px,3.6vw,21px);font-weight:900;text-shadow:1px 1px 2px #000;white-space:nowrap}
+  #msg{position:fixed;top:58px;left:0;right:0;text-align:center;z-index:10;pointer-events:none;font-size:clamp(17px,4.4vw,26px);font-weight:900;color:#fff;text-shadow:2px 2px 0 #000,-1px -1px 0 #000;opacity:0;transition:opacity .25s}
+  #status{position:fixed;left:10px;bottom:10px;z-index:10;pointer-events:none;background:rgba(30,25,15,.78);color:#fff;border-radius:14px;padding:9px 13px;font-size:16px;font-weight:800;line-height:1.45;border:2px solid rgba(255,255,255,.3)}
+  #weapons{position:fixed;right:10px;bottom:10px;z-index:11;display:none;gap:6px}
+  .wbtn{pointer-events:auto;cursor:pointer;background:rgba(30,25,15,.82);color:#fff;border:3px solid rgba(255,255,255,.35);border-radius:13px;padding:6px 8px;font-size:20px;text-align:center;font-family:inherit;min-width:54px}
+  .wbtn small{display:block;font-size:10px;font-weight:800}
+  .wbtn.sel{border-color:#ffd54d;background:rgba(120,85,0,.9)}
+  .wbtn.locked{opacity:.75}
+  #touchUI{position:fixed;inset:0;z-index:9;pointer-events:none;display:none}
+  #joyBase{position:absolute;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.16);border:3px solid rgba(255,255,255,.45);display:none}
+  #joyKnob{position:absolute;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.65);border:3px solid rgba(0,0,0,.25)}
+  .tbtn{position:absolute;pointer-events:auto;border-radius:50%;border:3px solid rgba(255,255,255,.55);color:#fff;font-weight:900;font-family:inherit;display:flex;align-items:center;justify-content:center;text-shadow:1px 1px 2px #000}
+  #btnFire{right:22px;bottom:96px;width:92px;height:92px;font-size:34px;background:rgba(211,47,47,.72)}
+  #btnSwap{right:128px;bottom:76px;width:64px;height:64px;font-size:26px;background:rgba(25,118,210,.72)}
+  @media (max-width:700px){ #weapons{bottom:auto;top:104px;right:6px;flex-direction:column} .wbtn{min-width:46px;padding:4px 5px;font-size:17px} #status{font-size:13px;bottom:8px} }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div id="topbar">
+    <div class="pill" id="scorePill">🐔 0 x 0 🐷</div>
+    <div class="pill" id="timerPill">⏱️ 5:00</div>
+  </div>
+</div>
+<div id="msg"></div>
+<div id="status"></div>
+<div id="weapons"></div>
+<div id="touchUI">
+  <div id="joyBase"><div id="joyKnob"></div></div>
+  <button class="tbtn" id="btnFire">🔫</button>
+  <button class="tbtn" id="btnSwap">🔄</button>
+</div>
+
+<div class="overlay" id="startScreen">
+  <div class="card">
+    <h1>🐔 CHYKENGUN 🐷</h1>
+    <div class="sub">Galinhas x Porcos com armas engraçadas!</div>
+    <div class="how">
+      💼 <b>Objetivo:</b> invada a base inimiga, pegue a <b>maleta de dinheiro</b> e traga pra sua base pra fazer ponto. Quem roubar <b>3 maletas</b> vence — ou quem tiver mais pontos em <b>5 minutos</b>!<br>
+      🐢 Carregando a maleta você anda mais devagar. Se cair, a maleta fica no chão: o dono pode encostar nela pra devolver pra base!<br>
+      🪙 Abata inimigos pra ganhar moedas e comprar armas: estilingue, lança-ovos 🥚, espingarda de milho 🌽, rifle de cenoura 🥕 e canhão de melancia 🍉.
+    </div>
+    <div class="warn">📱 Versão web: você + robôs (bots) — o multiplayer com amigos continua no APK no mesmo Wi-Fi.</div>
+    <div class="sub">Escolha seu time:</div>
+    <div class="teams">
+      <button class="teamBtn" id="btnChicken">🐔 GALINHAS<small>base do celeiro, à esquerda</small></button>
+      <button class="teamBtn" id="btnPig">🐷 PORCOS<small>base da lama, à direita</small></button>
+    </div>
+    <div id="record"></div>
+    <div class="controls">⌨️ <b>WASD / setas</b> andar &nbsp;•&nbsp; 🖱️ <b>mouse</b> mirar, <b>clique / espaço</b> atirar &nbsp;•&nbsp; <b>1–5 / Q</b> trocar ou comprar arma &nbsp;•&nbsp; <b>P</b> pausar<br>📱 No celular: joystick virtual + botão 🔫 atirar + 🔄 trocar arma</div>
+  </div>
+</div>
+
+<div class="overlay" id="endScreen" style="display:none">
+  <div class="card">
+    <h2 id="endTitle">🏆 Vitória!</h2>
+    <div class="sub" id="endText"></div>
+    <div class="how" id="endStats" style="text-align:center"></div>
+    <button class="again" id="btnAgain">▶️ Jogar de novo</button>
+    <button class="again" id="btnMenu" style="background:linear-gradient(180deg,#ffa726,#ef6c00)">🏠 Trocar de time</button>
+    <div id="record2"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ================= CHYKENGUN WEB — 2D top-down, arquivo único =================
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';}
+window.addEventListener('resize',resize);resize();
+
+const WORLD={w:1680,h:1040};
+const WEAPONS=[
+ {name:'Estilingue',icon:'🪃',proj:'🪨',dmg:13,rate:330,range:440,pspeed:560,pellets:1,spread:0.03,cost:0,splash:0,kick:2},
+ {name:'Lança-ovos',icon:'🥚',proj:'🥚',dmg:19,rate:270,range:500,pspeed:600,pellets:1,spread:0.04,cost:30,splash:0,kick:3},
+ {name:'Espingarda de milho',icon:'🌽',proj:'🌽',dmg:9,rate:780,range:360,pspeed:640,pellets:5,spread:0.24,cost:60,splash:0,kick:7},
+ {name:'Rifle de cenoura',icon:'🥕',proj:'🥕',dmg:15,rate:145,range:650,pspeed:820,pellets:1,spread:0.025,cost:90,splash:0,kick:2},
+ {name:'Canhão de melancia',icon:'🍉',proj:'🍉',dmg:46,rate:1150,range:580,pspeed:520,pellets:1,spread:0.02,cost:140,splash:78,kick:10}
+];
+const CHICKEN_NAMES=['Você','Pipoca','Cocoricó','Pintinha','Zé Galo'];
+const PIG_NAMES=['Você','Bacon','Torresmo','Rosinha','Chuleta'];
+// obstáculos simétricos (caixas, fardos, cercas)
+const OBSTACLES=[];
+(function buildObstacles(){
+  const half=[
+    {x:330,y:180,w:90,h:90,t:'crate'},{x:330,y:770,w:90,h:90,t:'crate'},
+    {x:560,y:420,w:70,h:200,t:'hay'},{x:250,y:470,w:150,h:46,t:'fence'},
+    {x:660,y:130,w:120,h:56,t:'fence'},{x:660,y:854,w:120,h:56,t:'fence'},
+    {x:470,y:640,w:80,h:80,t:'crate'}
+  ];
+  half.forEach(o=>{OBSTACLES.push(o);OBSTACLES.push({x:WORLD.w-o.x-o.w,y:o.y,w:o.w,h:o.h,t:o.t});});
+  OBSTACLES.push({x:WORLD.w/2-55,y:WORLD.h/2-55,w:110,h:110,t:'hay'});
+  OBSTACLES.push({x:WORLD.w/2-40,y:120,w:80,h:80,t:'crate'});
+  OBSTACLES.push({x:WORLD.w/2-40,y:WORLD.h-200,w:80,h:80,t:'crate'});
+})();
+const BASES={
+  chicken:{x:130,y:WORLD.h/2,r:118,color:'#f39c12',label:'CELEIRO 🐔'},
+  pig:{x:WORLD.w-130,y:WORLD.h/2,r:118,color:'#e91e63',label:'LAMA 🐷'}
+};
+let state='menu',playerTeam='chicken',paused=false;
+let fighters=[],bullets=[],pickups=[],particles=[],floaters=[];
+let briefcases={},score={chicken:0,pig:0},timeLeft=300,lastTs=0,shake=0,pickupTimer=4,msgTimer=null;
+let cam={x:0,y:0},gameNow=0;
+const keys={},mouse={x:W/2,y:H/2,down:false};
+const joy={active:false,id:null,ox:0,oy:0,dx:0,dy:0};
+let touchFire=false,isTouch=false;
+
+// ---------- recorde ----------
+function loadRecord(){try{return JSON.parse(localStorage.getItem('chykengun_record')||'{}');}catch(e){return{};}}
+function saveRecord(r){try{localStorage.setItem('chykengun_record',JSON.stringify(r));}catch(e){}}
+function recordText(){const r=loadRecord();if(!r.games)return'🏅 Nenhuma partida ainda — bora estrear!';return '🏅 Partidas: '+r.games+' • Vitórias: '+(r.wins||0)+' • Maletas roubadas (recorde): '+(r.bestCaptures||0)+' • Abates (recorde): '+(r.bestKills||0);}
+document.getElementById('record').textContent=recordText();
+
+// ---------- som WebAudio ----------
+let AC=null;
+function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC;}
+function beep(freq,dur,type,vol,slide){const ac=audio();if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type=type||'square';o.frequency.setValueAtTime(freq,ac.currentTime);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),ac.currentTime+dur);g.gain.setValueAtTime(vol||0.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+dur);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+dur);}
+function sShoot(w){beep([500,700,300,900,160][w],0.12,'square',0.05,-200);}
+function sHit(){beep(220,0.08,'sawtooth',0.06,-120);}
+function sDie(){beep(600,0.35,'sawtooth',0.09,-500);}
+function sPickup(){beep(880,0.1,'sine',0.09);setTimeout(()=>beep(1320,0.12,'sine',0.09),70);}
+function sScore(){[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,0.18,'triangle',0.12),i*110));}
+function sCoin(){beep(1560,0.07,'sine',0.06);}
+
+// ---------- utilidades ----------
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const rand=(a,b)=>a+Math.random()*(b-a);
+function angleDiff(a,b){let d=a-b;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;return d;}
+function circleRect(cx,cy,r,o){const nx=clamp(cx,o.x,o.x+o.w),ny=clamp(cy,o.y,o.y+o.h);return Math.hypot(cx-nx,cy-ny)<r;}
+function collide(f){
+  f.x=clamp(f.x,34,WORLD.w-34);f.y=clamp(f.y,34,WORLD.h-34);
+  for(const o of OBSTACLES){if(circleRect(f.x,f.y,f.r,o)){
+    const nx=clamp(f.x,o.x,o.x+o.w),ny=clamp(f.y,o.y,o.y+o.h);
+    let dx=f.x-nx,dy=f.y-ny;const d=Math.hypot(dx,dy);
+    if(d<0.01){f.y=o.y-f.r;continue;}
+    f.x=nx+dx/d*f.r;f.y=ny+dy/d*f.r;
+  }}
+}
+function lineBlocked(x1,y1,x2,y2){for(let t=0.08;t<0.95;t+=0.07){const x=x1+(x2-x1)*t,y=y1+(y2-y1)*t;for(const o of OBSTACLES){if(x>o.x&&x<o.x+o.w&&y>o.y&&y<o.y+o.h)return true;}}return false;}
+function showMsg(t){const el=document.getElementById('msg');el.textContent=t;el.style.opacity=1;clearTimeout(msgTimer);msgTimer=setTimeout(()=>el.style.opacity=0,2600);}
+function floater(x,y,text,color){floaters.push({x:x,y:y,text:text,color:color||'#fff',life:1.1});}
+function burst(x,y,color,n){for(let i=0;i<(n||10);i++){const a=rand(0,Math.PI*2),s=rand(40,190);particles.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.3,.7),color:color,r:rand(2,5)});}}
+
+// ---------- criação da partida ----------
+function spawnPos(team,i){const b=BASES[team];const off=[[-30,-70],[-30,70],[40,-110],[40,110],[55,0]][i];return{x:b.x+off[0]*(team==='chicken'?1:-1),y:b.y+off[1]};}
+function makeFighter(team,i,isPlayer){
+  const p=spawnPos(team,i);
+  return{team:team,idx:i,isPlayer:!!isPlayer,x:p.x,y:p.y,r:22,hp:120,maxHp:120,alive:true,respawn:0,
+    angle:team==='chicken'?0:Math.PI,speed:isPlayer?238:rand(198,224),weapon:0,owned:[true,false,false,false,false],
+    coins:isPlayer?20:0,kills:0,deaths:0,captures:0,lastShot:0,invuln:1.5,carrying:false,
+    role:['attacker','defender','hunter','attacker','hunter'][i],think:rand(0,.3),tx:p.x,ty:p.y,strafe:Math.random()<.5?-1:1,walkPhase:rand(0,6),
+    name:(team==='chicken'?CHICKEN_NAMES:PIG_NAMES)[isPlayer?0:(i===0?1:i)]};
+}
+function startGame(team){
+  playerTeam=team;audio();
+  fighters=[];bullets=[];pickups=[];particles=[];floaters=[];
+  score={chicken:0,pig:0};timeLeft=300;gameNow=0;paused=false;pickupTimer=3;
+  for(let i=0;i<5;i++)fighters.push(makeFighter('chicken',i,team==='chicken'&&i===0));
+  for(let i=0;i<5;i++)fighters.push(makeFighter('pig',i,team==='pig'&&i===0));
+  briefcases={
+    chicken:{team:'chicken',x:BASES.chicken.x,y:BASES.chicken.y,homeX:BASES.chicken.x,homeY:BASES.chicken.y,carrier:null,dropCd:0},
+    pig:{team:'pig',x:BASES.pig.x,y:BASES.pig.y,homeX:BASES.pig.x,homeY:BASES.pig.y,carrier:null,dropCd:0}
+  };
+  for(let i=0;i<6;i++)spawnPickup();
+  document.getElementById('startScreen').style.display='none';
+  document.getElementById('endScreen').style.display='none';
+  document.getElementById('hud').style.display='block';
+  document.getElementById('weapons').style.display='flex';
+  if(isTouch)document.getElementById('touchUI').style.display='block';
+  buildWeaponBar();state='playing';
+  showMsg(team==='chicken'?'🐔 Roube a maleta dos porcos! 💼':'🐷 Roube a maleta das galinhas! 💼');
+}
+function player(){return fighters.find(f=>f.isPlayer);}
+function enemyTeam(t){return t==='chicken'?'pig':'chicken';}
+function spawnPickup(){
+  const kinds=['heart','coin','coin','weapon','heart'];
+  let x,y,tries=0;
+  do{x=rand(280,WORLD.w-280);y=rand(90,WORLD.h-90);tries++;}while(tries<20&&OBSTACLES.some(o=>circleRect(x,y,26,o)));
+  pickups.push({x:x,y:y,kind:kinds[Math.floor(Math.random()*kinds.length)],bob:rand(0,6)});
+}
+
+// ---------- armas / combate ----------
+function tryEquip(f,idx,announce){
+  if(f.owned[idx]){f.weapon=idx;if(announce)showMsg(WEAPONS[idx].icon+' '+WEAPONS[idx].name);buildWeaponBar();return true;}
+  if(f.coins>=WEAPONS[idx].cost){f.coins-=WEAPONS[idx].cost;f.owned[idx]=true;f.weapon=idx;
+    if(announce){showMsg('🛒 Comprou '+WEAPONS[idx].icon+' '+WEAPONS[idx].name+'!');sPickup();}
+    buildWeaponBar();return true;}
+  if(announce)showMsg('🪙 Faltam moedas! '+WEAPONS[idx].icon+' custa '+WEAPONS[idx].cost+' (você tem '+f.coins+')');
+  return false;
+}
+function cycleWeapon(f){
+  for(let k=1;k<=5;k++){const idx=(f.weapon+k)%5;if(f.owned[idx]||f.coins>=WEAPONS[idx].cost){tryEquip(f,idx,f.isPlayer);return;}}
+  if(f.isPlayer)showMsg('🪙 Junte moedas abatendo inimigos pra comprar armas!');
+}
+function shoot(f,now){
+  if(now===undefined)now=gameNow;
+  const w=WEAPONS[f.weapon];
+  if(now-f.lastShot<w.rate*(f.isPlayer?1:2.1)||!f.alive)return;
+  f.lastShot=now;
+  for(let i=0;i<w.pellets;i++){
+    const a=f.angle+rand(-w.spread,w.spread)+(w.pellets>1?(i-(w.pellets-1)/2)*0.09:0);
+    bullets.push({x:f.x+Math.cos(f.angle)*30,y:f.y+Math.sin(f.angle)*30,vx:Math.cos(a)*w.pspeed,vy:Math.sin(a)*w.pspeed,
+      team:f.team,owner:f,dmg:w.dmg,range:w.range,traveled:0,icon:w.proj,splash:w.splash,weapon:f.weapon});
+  }
+  f.x-=Math.cos(f.angle)*w.kick*0.35;f.y-=Math.sin(f.angle)*w.kick*0.35;
+  burst(f.x+Math.cos(f.angle)*34,f.y+Math.sin(f.angle)*34,'#ffd54d',3);
+  if(f.isPlayer||dist(f,player())<620)sShoot(f.weapon);
+}
+function hurt(victim,dmg,attacker){
+  if(!victim.alive||victim.invuln>0)return;
+  if(attacker&&!attacker.isPlayer)dmg=Math.max(1,Math.round(dmg*0.6)); // bots batem mais fraco que o jogador
+  if(victim.carrying)dmg=Math.max(1,Math.round(dmg*0.45)); // maleta protege um pouco quem carrega
+  victim.hp-=dmg;burst(victim.x,victim.y,victim.team==='chicken'?'#ffffff':'#f8bbd0',6);
+  if(victim.isPlayer){shake=Math.max(shake,5);sHit();}
+  if(attacker&&attacker.isPlayer)floater(victim.x,victim.y-34,'-'+dmg,'#ffe082');
+  if(victim.hp<=0)kill(victim,attacker);
+}
+function kill(victim,attacker){
+  victim.alive=false;victim.deaths++;victim.hp=0;victim.respawn=3;
+  burst(victim.x,victim.y,'⭐',0);burst(victim.x,victim.y,victim.team==='chicken'?'#fff':'#f48fb1',22);
+  floater(victim.x,victim.y-40,'💫 caiu!','#fff');
+  if(victim.carrying){
+    const bc=briefcases[enemyTeam(victim.team)];
+    bc.carrier=null;bc.x=victim.x;bc.y=victim.y;bc.dropCd=0.9;victim.carrying=false;
+    showMsg('💼 A maleta caiu no chão!');
+  }
+  if(attacker&&attacker!==victim){
+    attacker.kills++;attacker.coins+=20;
+    if(attacker.isPlayer){floater(attacker.x,attacker.y-44,'+20 🪙','#ffd54d');sCoin();}
+    if(!attacker.isPlayer)botMaybeBuy(attacker);
+  }
+  if(victim.isPlayer){showMsg('💫 Você caiu! Voltando pra base em 3s…');sDie();}
+  else if(attacker&&attacker.isPlayer)sDie();
+}
+function botMaybeBuy(f){
+  for(let i=4;i>=1;i--){if(!f.owned[i]&&f.coins>=WEAPONS[i].cost){f.coins-=WEAPONS[i].cost;f.owned[i]=true;f.weapon=i;return;}}
+}
+function respawn(f){
+  const p=spawnPos(f.team,f.idx);f.x=p.x;f.y=p.y;f.hp=f.maxHp;f.alive=true;f.invuln=1.6;f.carrying=false;
+  burst(f.x,f.y,'#a5d6a7',12);
+}
+
+// ---------- maletas ----------
+function updateBriefcases(dt){
+  for(const key of['chicken','pig']){
+    const bc=briefcases[key];bc.dropCd=Math.max(0,bc.dropCd-dt);
+    if(bc.carrier){
+      bc.x=bc.carrier.x;bc.y=bc.carrier.y-34;
+      const home=BASES[bc.carrier.team];
+      if(Math.hypot(bc.carrier.x-home.x,bc.carrier.y-home.y)<home.r){
+        const carrier=bc.carrier;carrier.carrying=false;carrier.captures++;carrier.coins+=50;
+        score[carrier.team]++;sScore();
+        showMsg((carrier.team==='chicken'?'🐔 GALINHAS':'🐷 PORCOS')+' roubaram uma maleta! 💼 '+score.chicken+' x '+score.pig);
+        burst(home.x,home.y,'#ffd54d',36);floater(home.x,home.y-70,'+1 💼','#ffd54d');
+        bc.carrier=null;bc.x=bc.homeX;bc.y=bc.homeY;bc.dropCd=1;
+        if(score[carrier.team]>=3){endGame();return;}
+      }
+      continue;
+    }
+    if(bc.dropCd>0)continue;
+    for(const f of fighters){
+      if(!f.alive||Math.hypot(f.x-bc.x,f.y-bc.y)>42)continue;
+      if(f.team!==bc.team){
+        bc.carrier=f;f.carrying=true;sPickup();
+        showMsg(f.isPlayer?'💼 Você pegou a maleta! Corre pra sua base! 🐢':(f.team==='chicken'?'🐔':'🐷')+' '+f.name+' pegou a maleta!');
+      }else if(Math.hypot(bc.x-bc.homeX,bc.y-bc.homeY)>10){
+        bc.x=bc.homeX;bc.y=bc.homeY;sPickup();
+        showMsg((bc.team==='chicken'?'🐔':'🐷')+' Maleta devolvida pra base!');
+        burst(bc.x,bc.y,'#90caf9',14);
+      }
+      break;
+    }
+  }
+}
+
+// ---------- IA dos bots ----------
+function botThink(f,dt){
+  f.think-=dt;
+  const foe=enemyTeam(f.team),myBase=BASES[f.team],foeBase=BASES[foe];
+  const myCase=briefcases[f.team],foeCase=briefcases[foe];
+  let target=null,goal=null,wantShoot=false;
+  // inimigo visível mais próximo
+  let nearest=null,nd=1e9;
+  for(const e of fighters){if(e.team!==f.team&&e.alive){const d=dist(f,e);if(d<nd){nd=d;nearest=e;}}}
+  const w=WEAPONS[f.weapon];
+  if(f.carrying){goal={x:myBase.x,y:myBase.y};}
+  else if(myCase.carrier&&myCase.carrier.team!==f.team&&f.role!=='attacker'){target=myCase.carrier;goal={x:target.x,y:target.y};}
+  else if(f.role==='defender'){
+    const intruder=fighters.filter(e=>e.team!==f.team&&e.alive&&Math.hypot(e.x-myBase.x,e.y-myBase.y)<360)
+      .sort((a,b)=>Math.hypot(a.x-myBase.x,a.y-myBase.y)-Math.hypot(b.x-myBase.x,b.y-myBase.y))[0];
+    if(intruder){target=intruder;goal={x:intruder.x,y:intruder.y};}
+    else if(Math.hypot(myCase.x-myCase.homeX,myCase.y-myCase.homeY)>10&&!myCase.carrier){goal={x:myCase.x,y:myCase.y};}
+    else goal={x:myBase.x+(f.team==='chicken'?120:-120),y:myBase.y+(f.idx%2?130:-130)};
+  }
+  else if(f.role==='attacker'){
+    if(foeCase.carrier&&foeCase.carrier.team===f.team&&foeCase.carrier!==f){goal={x:foeCase.carrier.x,y:foeCase.carrier.y};}
+    else goal={x:foeCase.x,y:foeCase.y};
+  }
+  else{ // hunter
+    if(foeCase.carrier&&foeCase.carrier.team===f.team){goal={x:foeCase.carrier.x,y:foeCase.carrier.y};}
+    else if(nearest&&nd<560){target=nearest;goal={x:nearest.x,y:nearest.y};}
+    else goal={x:WORLD.w/2+rand(-60,60),y:f.idx===2?300:740};
+  }
+  if(f.hp<32&&!f.carrying){ // recua pra curar na base
+    const heart=pickups.find(p=>p.kind==='heart');
+    goal=heart?{x:heart.x,y:heart.y}:{x:myBase.x,y:myBase.y};
+  }
+  if((f.carrying||f.role==='attacker')&&f.hp>=32){
+    const laneY=f.idx===0?215:(f.idx===3?825:520);
+    const goingRight=(f.team==='chicken')!==!!f.carrying;
+    if(goingRight&&f.x<WORLD.w/2-80)goal={x:WORLD.w/2,y:laneY};
+    if(!goingRight&&f.x>WORLD.w/2+80)goal={x:WORLD.w/2,y:laneY};
+  }
+  if(f.think<=0){f.think=rand(.25,.5);f.tx=goal.x+rand(-40,40);f.ty=goal.y+rand(-40,40);
+    if(Math.random()<.25)f.strafe*=-1;}
+  // movimento com desvio simples de obstáculos
+  let dx=f.tx-f.x,dy=f.ty-f.y;const d=Math.hypot(dx,dy);
+  let mx=0,my=0;
+  if(d>26){mx=dx/d;my=dy/d;}
+  const probeX=f.x+mx*70,probeY=f.y+my*70;
+  if(OBSTACLES.some(o=>circleRect(probeX,probeY,f.r+6,o))){const px=-my*f.strafe,py=mx*f.strafe;mx=px;my=py;}
+  // mantém distância de tiro
+  if(nearest&&nd<w.range*0.92&&!lineBlocked(f.x,f.y,nearest.x,nearest.y)){
+    target=nearest;wantShoot=true;
+    if(nd<170&&!f.carrying){mx=(f.x-nearest.x)/nd;my=(f.y-nearest.y)/nd;}
+    else if(nd<w.range*0.55){mx=-Math.sin(f.angle)*f.strafe*0.7;my=Math.cos(f.angle)*f.strafe*0.7;}
+  }
+  const sp=f.speed*(f.carrying?0.8:1);
+  f.x+=mx*sp*dt;f.y+=my*sp*dt;
+  if(mx||my)f.walkPhase+=dt*11;
+  if(target&&wantShoot){
+    const lead=nd/w.pspeed*0.55;
+    const aim=Math.atan2((target.y)-f.y,(target.x)-f.x)+rand(-0.15,0.15);
+    f.angle+=clamp(angleDiff(aim,f.angle),-dt*7,dt*7);
+    if(Math.abs(angleDiff(aim,f.angle))<0.22&&nd<w.range)shoot(f);
+  }else if(mx||my){
+    const a=Math.atan2(my,mx);f.angle+=clamp(angleDiff(a,f.angle),-dt*8,dt*8);
+  }
+  collide(f);
+}
+
+// ---------- jogador ----------
+function updatePlayer(f,dt){
+  let mx=0,my=0;
+  if(keys['a']||keys['arrowleft'])mx-=1;
+  if(keys['d']||keys['arrowright'])mx+=1;
+  if(keys['w']||keys['arrowup'])my-=1;
+  if(keys['s']||keys['arrowdown'])my+=1;
+  if(joy.active&&(Math.abs(joy.dx)>0.14||Math.abs(joy.dy)>0.14)){mx=joy.dx;my=joy.dy;}
+  const len=Math.hypot(mx,my);
+  if(len>0.01){mx/=Math.max(1,len);my/=Math.max(1,len);
+    const sp=f.speed*(f.carrying?0.8:1);
+    f.x+=mx*sp*dt;f.y+=my*sp*dt;f.walkPhase+=dt*12;
+  }
+  if(isTouch){
+    let nearest=null,nd=1e9;
+    for(const e of fighters){if(e.team!==f.team&&e.alive){const d=dist(f,e);if(d<nd){nd=d;nearest=e;}}}
+    if(touchFire&&nearest&&nd<WEAPONS[f.weapon].range+60&&!lineBlocked(f.x,f.y,nearest.x,nearest.y)){
+      f.angle=Math.atan2(nearest.y-f.y,nearest.x-f.x);
+    }else if(len>0.14)f.angle=Math.atan2(my,mx);
+    if(touchFire)shoot(f);
+  }else{
+    const wx=cam.x+mouse.x,wy=cam.y+mouse.y;
+    f.angle=Math.atan2(wy-f.y,wx-f.x);
+    if(mouse.down||keys[' '])shoot(f);
+  }
+  collide(f);
+}
+
+// ---------- atualização geral ----------
+function update(dt){
+  if(state!=='playing'||paused)return;
+  timeLeft-=dt;gameNow+=dt*1000;
+  if(timeLeft<=0){timeLeft=0;endGame();return;}
+  pickupTimer-=dt;
+  if(pickupTimer<=0){pickupTimer=rand(4,7);if(pickups.length<9)spawnPickup();}
+  for(const f of fighters){
+    f.invuln=Math.max(0,f.invuln-dt);
+    if(!f.alive){f.respawn-=dt;if(f.respawn<=0)respawn(f);continue;}
+    // cura devagar na própria base
+    const b=BASES[f.team];
+    if(Math.hypot(f.x-b.x,f.y-b.y)<b.r&&f.hp<f.maxHp)f.hp=Math.min(f.maxHp,f.hp+16*dt);
+    if(f.isPlayer)updatePlayer(f,dt);else botThink(f,dt);
+  }
+  // separação suave entre lutadores
+  for(let i=0;i<fighters.length;i++)for(let j=i+1;j<fighters.length;j++){
+    const a=fighters[i],b=fighters[j];if(!a.alive||!b.alive)continue;
+    const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+    if(d>0.01&&d<44){const push=(44-d)/2;a.x-=dx/d*push;a.y-=dy/d*push;b.x+=dx/d*push;b.y+=dy/d*push;}
+  }
+  // projéteis
+  for(const bl of bullets){
+    const step=Math.hypot(bl.vx,bl.vy)*dt;bl.traveled+=step;bl.x+=bl.vx*dt;bl.y+=bl.vy*dt;
+    if(bl.traveled>bl.range||bl.x<8||bl.x>WORLD.w-8||bl.y<8||bl.y>WORLD.h-8){bl.dead=true;continue;}
+    if(OBSTACLES.some(o=>bl.x>o.x&&bl.x<o.x+o.w&&bl.y>o.y&&bl.y<o.y+o.h)){
+      bl.dead=true;burst(bl.x,bl.y,'#c9973f',5);
+      if(bl.splash)splash(bl);
+      continue;
+    }
+    for(const f of fighters){
+      if(!f.alive||f.team===bl.team)continue;
+      if(Math.hypot(f.x-bl.x,f.y-bl.y)<f.r+7){
+        bl.dead=true;
+        if(bl.splash)splash(bl);else hurt(f,bl.dmg,bl.owner);
+        break;
+      }
+    }
+  }
+  bullets=bullets.filter(b=>!b.dead);
+  // pickups
+  for(const p of pickups){
+    p.bob+=dt*4;
+    for(const f of fighters){
+      if(!f.alive||Math.hypot(f.x-p.x,f.y-p.y)>40)continue;
+      if(p.kind==='heart'){if(f.hp>=f.maxHp&&!f.isPlayer)continue;f.hp=Math.min(f.maxHp,f.hp+45);floater(f.x,f.y-38,'❤️ +45','#ff8a80');}
+      else if(p.kind==='coin'){f.coins+=25;floater(f.x,f.y-38,'+25 🪙','#ffd54d');if(f.isPlayer)sCoin();}
+      else{const idx=1+Math.floor(Math.random()*4);f.owned[idx]=true;f.weapon=idx;floater(f.x,f.y-38,WEAPONS[idx].icon+' '+WEAPONS[idx].name,'#a5d6a7');if(f.isPlayer){showMsg('🎁 Pegou '+WEAPONS[idx].icon+' '+WEAPONS[idx].name+'!');buildWeaponBar();}}
+      if(f.isPlayer)sPickup();
+      p.dead=true;burst(p.x,p.y,'#fff59d',10);break;
+    }
+  }
+  pickups=pickups.filter(p=>!p.dead);
+  updateBriefcases(dt);
+  for(const pt of particles){pt.x+=pt.vx*dt;pt.y+=pt.vy*dt;pt.vx*=0.92;pt.vy*=0.92;pt.life-=dt;}
+  particles=particles.filter(p=>p.life>0);
+  for(const fl of floaters){fl.y-=42*dt;fl.life-=dt;}
+  floaters=floaters.filter(f=>f.life>0);
+  shake=Math.max(0,shake-dt*22);
+  const pl=player();
+  cam.x=clamp(pl.x-W/2,0,Math.max(0,WORLD.w-W));
+  cam.y=clamp(pl.y-H/2,0,Math.max(0,WORLD.h-H));
+  if(WORLD.w<W)cam.x=(WORLD.w-W)/2;
+  if(WORLD.h<H)cam.y=(WORLD.h-H)/2;
+  updateHUD();
+}
+function splash(bl){
+  burst(bl.x,bl.y,'#ef5350',20);burst(bl.x,bl.y,'#66bb6a',10);
+  if(dist(bl,player())<560){beep(120,0.25,'sawtooth',0.1,-70);shake=Math.max(shake,4);}
+  for(const f of fighters){
+    if(!f.alive||f.team===bl.team)continue;
+    const d=Math.hypot(f.x-bl.x,f.y-bl.y);
+    if(d<bl.splash+f.r)hurt(f,Math.round(bl.dmg*(d<40?1:0.55)),bl.owner);
+  }
+}
+function endGame(){
+  if(state!=='playing')return;
+  state='ended';
+  const mine=score[playerTeam],theirs=score[enemyTeam(playerTeam)];
+  const won=mine>theirs,draw=mine===theirs;
+  const pl=player();
+  const r=loadRecord();r.games=(r.games||0)+1;if(won)r.wins=(r.wins||0)+1;
+  r.bestCaptures=Math.max(r.bestCaptures||0,pl.captures);r.bestKills=Math.max(r.bestKills||0,pl.kills);
+  saveRecord(r);
+  document.getElementById('endTitle').textContent=draw?'🤝 Empate!':(won?'🏆 VITÓRIA!':'😢 Derrota…');
+  document.getElementById('endText').textContent=
+    (playerTeam==='chicken'?'🐔 Galinhas':'🐷 Porcos')+' '+mine+' x '+theirs+' '+(playerTeam==='chicken'?'Porcos 🐷':'Galinhas 🐔')+
+    (draw?' — ninguém levou as maletas!':won?' — vocês roubaram as maletas! 💼🎉':' — os bots inimigos levaram essa…');
+  document.getElementById('endStats').innerHTML='💼 Maletas suas: <b>'+pl.captures+'</b> &nbsp;•&nbsp; 🎯 Abates: <b>'+pl.kills+'</b> &nbsp;•&nbsp; 💫 Quedas: <b>'+pl.deaths+'</b> &nbsp;•&nbsp; 🪙 Moedas: <b>'+pl.coins+'</b>';
+  document.getElementById('record2').textContent=recordText();
+  document.getElementById('endScreen').style.display='flex';
+  document.getElementById('touchUI').style.display='none';
+  if(won)sScore();
+}
+
+// ---------- HUD ----------
+function buildWeaponBar(){
+  const bar=document.getElementById('weapons');const pl=player();if(!pl)return;
+  bar.innerHTML='';
+  WEAPONS.forEach((w,i)=>{
+    const b=document.createElement('button');
+    b.className='wbtn'+(pl.weapon===i?' sel':'')+(pl.owned[i]?'':' locked');
+    b.innerHTML=w.icon+'<small>'+(pl.owned[i]?w.name.split(' ')[0]:w.cost+' 🪙')+'</small>';
+    b.title=w.name+(pl.owned[i]?'':' — '+w.cost+' moedas');
+    b.addEventListener('click',()=>{audio();tryEquip(pl,i,true);});
+    bar.appendChild(b);
+  });
+}
+function updateHUD(){
+  const pl=player();if(!pl)return;
+  document.getElementById('scorePill').textContent='🐔 '+score.chicken+' x '+score.pig+' 🐷  (primeiro a 3 💼)';
+  const m=Math.floor(timeLeft/60),s=Math.floor(timeLeft%60);
+  document.getElementById('timerPill').textContent='⏱️ '+m+':'+String(s).padStart(2,'0')+(paused?' ⏸️ PAUSADO':'');
+  const hearts='❤️'.repeat(Math.max(0,Math.ceil(pl.hp/20)))+'🖤'.repeat(Math.max(0,5-Math.ceil(pl.hp/20)));
+  const w=WEAPONS[pl.weapon];
+  document.getElementById('status').innerHTML=
+    (pl.alive?hearts:'💫 voltando em '+Math.ceil(pl.respawn)+'s…')+'<br>'+
+    w.icon+' '+w.name+' &nbsp; 🪙 '+pl.coins+'<br>'+
+    (pl.carrying?'💼 COM A MALETA! Corre pra base!':'🎯 Abates: '+pl.kills+' • 💼 '+pl.captures);
+}
+
+// ---------- desenho ----------
+function drawChicken(f){
+  ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.angle);
+  const bob=Math.sin(f.walkPhase)*2;
+  ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(0,16,20,7,0,0,Math.PI*2);ctx.fill();
+  // rabo
+  ctx.fillStyle='#e8e0cc';
+  for(let i=-1;i<=1;i++){ctx.save();ctx.rotate(i*0.45);ctx.beginPath();ctx.ellipse(-24,-4,13,5,-0.5,0,Math.PI*2);ctx.fill();ctx.restore();}
+  // corpo branco
+  ctx.fillStyle='#ffffff';ctx.strokeStyle='#cbbfa5';ctx.lineWidth=2;
+  ctx.beginPath();ctx.ellipse(0,bob*0.3,23,19,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  // asa
+  ctx.fillStyle='#f1e8d2';ctx.beginPath();ctx.ellipse(-3,10+bob*0.4,14,8,0.35,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.ellipse(-3,-10-bob*0.4,14,8,-0.35,0,Math.PI*2);ctx.fill();ctx.stroke();
+  // cabeça
+  ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(17,0,13,0,Math.PI*2);ctx.fill();ctx.stroke();
+  // crista vermelha
+  ctx.fillStyle='#e53935';
+  [-7,0,7].forEach(off=>{ctx.beginPath();ctx.arc(14+Math.abs(off)*0.15,off,5.2,0,Math.PI*2);ctx.fill();});
+  // bico laranja
+  ctx.fillStyle='#fb8c00';ctx.beginPath();ctx.moveTo(27,-5);ctx.lineTo(40,0);ctx.lineTo(27,5);ctx.closePath();ctx.fill();
+  // olhos
+  ctx.fillStyle='#222';ctx.beginPath();ctx.arc(20,-6,2.6,0,Math.PI*2);ctx.arc(20,6,2.6,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+function drawPig(f){
+  ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.angle);
+  const bob=Math.sin(f.walkPhase)*2;
+  ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(0,16,21,7,0,0,Math.PI*2);ctx.fill();
+  // rabinho enrolado
+  ctx.strokeStyle='#ec407a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(-26,0,5,0,Math.PI*1.6);ctx.stroke();
+  // corpo rosa
+  ctx.fillStyle='#f8a5c2';ctx.strokeStyle='#e5739e';ctx.lineWidth=2;
+  ctx.beginPath();ctx.ellipse(0,bob*0.3,24,20,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  // patinhas
+  ctx.fillStyle='#f48fb1';
+  [[-13,15],[11,15],[-13,-15],[11,-15]].forEach(p=>{ctx.beginPath();ctx.ellipse(p[0],p[1]+bob*0.3,7,5,0,0,Math.PI*2);ctx.fill();});
+  // cabeça
+  ctx.fillStyle='#f8a5c2';ctx.beginPath();ctx.arc(17,0,14,0,Math.PI*2);ctx.fill();ctx.stroke();
+  // orelhas
+  ctx.fillStyle='#ec407a';
+  ctx.beginPath();ctx.ellipse(10,-12,6,4,-0.6,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.ellipse(10,12,6,4,0.6,0,Math.PI*2);ctx.fill();
+  // focinho
+  ctx.fillStyle='#f06292';ctx.strokeStyle='#d81b60';
+  ctx.beginPath();ctx.ellipse(29,0,7,9,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#880e4f';ctx.beginPath();ctx.arc(30,-3.5,1.8,0,Math.PI*2);ctx.arc(30,3.5,1.8,0,Math.PI*2);ctx.fill();
+  // olhos
+  ctx.fillStyle='#222';ctx.beginPath();ctx.arc(19,-7,2.6,0,Math.PI*2);ctx.arc(19,7,2.6,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+function drawFighter(f){
+  if(!f.alive)return;
+  if(f.invuln>0&&Math.floor(performance.now()/120)%2===0)ctx.globalAlpha=0.45;
+  // anel do time
+  ctx.strokeStyle=f.isPlayer?'#ffd54d':(f.team==='chicken'?'rgba(243,156,18,.85)':'rgba(233,30,99,.85)');
+  ctx.lineWidth=f.isPlayer?4:3;
+  ctx.beginPath();ctx.ellipse(f.x,f.y+15,25,10,0,0,Math.PI*2);ctx.stroke();
+  if(f.team==='chicken')drawChicken(f);else drawPig(f);
+  ctx.globalAlpha=1;
+  // arma na frente
+  ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.angle);
+  ctx.font='19px serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(WEAPONS[f.weapon].icon,34,13);
+  ctx.restore();
+  if(f.carrying){ctx.font='24px serif';ctx.textAlign='center';ctx.fillText('💼',f.x,f.y-40+Math.sin(performance.now()/160)*3);}
+  // nome + vida
+  ctx.font='bold 12px sans-serif';ctx.textAlign='center';
+  ctx.fillStyle='rgba(0,0,0,.55)';const label=(f.isPlayer?'⭐ ':'')+f.name;
+  const tw=ctx.measureText(label).width+10;
+  ctx.beginPath();ctx.roundRect(f.x-tw/2,f.y-46,tw,16,8);ctx.fill();
+  ctx.fillStyle='#fff';ctx.fillText(label,f.x,f.y-34);
+  ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(f.x-23,f.y+24,46,7);
+  ctx.fillStyle=f.hp>50?'#66bb6a':(f.hp>25?'#ffa726':'#ef5350');
+  ctx.fillRect(f.x-22,f.y+25,44*clamp(f.hp/f.maxHp,0,1),5);
+}
+function drawObstacle(o){
+  if(o.t==='crate'){
+    ctx.fillStyle='#b07a3f';ctx.fillRect(o.x,o.y,o.w,o.h);
+    ctx.fillStyle='#c98d4e';ctx.fillRect(o.x+5,o.y+5,o.w-10,o.h-10);
+    ctx.strokeStyle='#7c5325';ctx.lineWidth=4;ctx.strokeRect(o.x+3,o.y+3,o.w-6,o.h-6);
+    ctx.beginPath();ctx.moveTo(o.x+4,o.y+4);ctx.lineTo(o.x+o.w-4,o.y+o.h-4);
+    ctx.moveTo(o.x+o.w-4,o.y+4);ctx.lineTo(o.x+4,o.y+o.h-4);ctx.stroke();
+  }else if(o.t==='hay'){
+    ctx.fillStyle='#e6c34a';ctx.beginPath();ctx.roundRect(o.x,o.y,o.w,o.h,16);ctx.fill();
+    ctx.strokeStyle='#b7952c';ctx.lineWidth=3;ctx.stroke();
+    ctx.strokeStyle='rgba(150,115,30,.6)';ctx.lineWidth=2;
+    for(let i=1;i<5;i++){ctx.beginPath();ctx.moveTo(o.x+o.w*i/5,o.y+6);ctx.lineTo(o.x+o.w*i/5,o.y+o.h-6);ctx.stroke();}
+    ctx.font='22px serif';ctx.textAlign='center';ctx.fillText('🌾',o.x+o.w/2,o.y+o.h/2+8);
+  }else{ // cerca
+    ctx.fillStyle='#8a5a2b';ctx.fillRect(o.x,o.y+o.h/2-5,o.w,10);
+    const n=Math.max(2,Math.round((o.w>o.h?o.w:o.h)/34));
+    ctx.fillStyle='#a06a35';
+    for(let i=0;i<=n;i++){const px=o.x+(o.w-12)*i/n;ctx.fillRect(px,o.y+2,12,o.h-4);}
+    ctx.strokeStyle='#6d4520';ctx.lineWidth=2;ctx.strokeRect(o.x,o.y+2,o.w,o.h-4);
+  }
+}
+function draw(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle='#2e5c22';ctx.fillRect(0,0,W,H);
+  const sx=shake?rand(-shake,shake):0,sy=shake?rand(-shake,shake):0;
+  ctx.save();ctx.translate(-cam.x+sx,-cam.y+sy);
+  // grama xadrez
+  const tile=84;
+  for(let gx=0;gx<WORLD.w/tile;gx++)for(let gy=0;gy<WORLD.h/tile;gy++){
+    ctx.fillStyle=(gx+gy)%2?'#58a83c':'#62b544';
+    ctx.fillRect(gx*tile,gy*tile,tile,tile);
+  }
+  // caminho de terra no meio
+  ctx.fillStyle='rgba(196,154,92,.55)';
+  ctx.fillRect(0,WORLD.h/2-58,WORLD.w,116);
+  ctx.fillRect(WORLD.w/2-58,0,116,WORLD.h);
+  // bases
+  for(const key of['chicken','pig']){
+    const b=BASES[key];
+    ctx.fillStyle=key==='chicken'?'rgba(255,193,7,.4)':'rgba(240,98,146,.4)';
+    ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=b.color;ctx.lineWidth=5;ctx.setLineDash([14,10]);
+    ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+    ctx.font='44px serif';ctx.textAlign='center';
+    ctx.fillText(key==='chicken'?'🏠':'🛖',b.x,b.y-b.r+8);
+    ctx.font='900 19px sans-serif';ctx.fillStyle='#fff';
+    ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=4;
+    ctx.strokeText(b.label,b.x,b.y+b.r-14);ctx.fillText(b.label,b.x,b.y+b.r-14);
+    // pedestal da maleta
+    ctx.fillStyle='#8a5a2b';ctx.beginPath();ctx.ellipse(b.x,b.y+22,34,12,0,0,Math.PI*2);ctx.fill();
+  }
+  // flores decorativas determinísticas
+  ctx.font='15px serif';ctx.textAlign='center';
+  for(let i=0;i<70;i++){
+    const fx=(i*337)%WORLD.w,fy=(i*197)%WORLD.h;
+    ctx.fillText(['🌼','🌸','🍄','🌻'][i%4],fx,fy);
+  }
+  OBSTACLES.forEach(drawObstacle);
+  // pickups
+  for(const p of pickups){
+    const bobY=Math.sin(p.bob)*4;
+    ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.arc(p.x,p.y+bobY,19,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#c9973f';ctx.lineWidth=3;ctx.stroke();
+    ctx.font='24px serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(p.kind==='heart'?'❤️':(p.kind==='coin'?'🪙':'🎁'),p.x,p.y+bobY+1);
+  }
+  // maletas no chão / na base
+  for(const key of['chicken','pig']){
+    const bc=briefcases[key];if(!bc||bc.carrier)continue;
+    const atHome=Math.hypot(bc.x-bc.homeX,bc.y-bc.homeY)<10;
+    if(!atHome){ctx.strokeStyle='#ffd54d';ctx.lineWidth=3;ctx.beginPath();ctx.arc(bc.x,bc.y,26+Math.sin(performance.now()/200)*4,0,Math.PI*2);ctx.stroke();}
+    ctx.font='38px serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('💼',bc.x,bc.y+Math.sin(performance.now()/260)*3);
+  }
+  // seta indicando maleta inimiga (ajuda o jogador)
+  const pl=player();
+  if(state==='playing'&&pl&&pl.alive&&!pl.carrying){
+    const bc=briefcases[enemyTeam(playerTeam)];
+    const tx=bc.carrier?bc.carrier.x:bc.x,ty=bc.carrier?bc.carrier.y:bc.y;
+    const a=Math.atan2(ty-pl.y,tx-pl.x);
+    ctx.save();ctx.translate(pl.x+Math.cos(a)*52,pl.y+Math.sin(a)*52);ctx.rotate(a);
+    ctx.fillStyle='rgba(255,213,77,.92)';ctx.beginPath();
+    ctx.moveTo(13,0);ctx.lineTo(-7,-8);ctx.lineTo(-7,8);ctx.closePath();ctx.fill();ctx.restore();
+    ctx.font='17px serif';ctx.textAlign='center';
+    ctx.fillText('💼',pl.x+Math.cos(a)*52,pl.y+Math.sin(a)*52-14);
+  }
+  if(state==='playing'&&pl&&pl.carrying){
+    const b=BASES[playerTeam],a=Math.atan2(b.y-pl.y,b.x-pl.x);
+    ctx.save();ctx.translate(pl.x+Math.cos(a)*52,pl.y+Math.sin(a)*52);ctx.rotate(a);
+    ctx.fillStyle='rgba(102,187,106,.95)';ctx.beginPath();
+    ctx.moveTo(15,0);ctx.lineTo(-8,-9);ctx.lineTo(-8,9);ctx.closePath();ctx.fill();ctx.restore();
+    ctx.font='bold 13px sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';
+    ctx.fillText('SUA BASE!',pl.x+Math.cos(a)*52,pl.y+Math.sin(a)*52-16);
+  }
+  // lutadores ordenados por y
+  [...fighters].sort((a,b)=>a.y-b.y).forEach(drawFighter);
+  // projéteis
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const bl of bullets){
+    ctx.font=(bl.weapon===4?'30px':'21px')+' serif';
+    ctx.fillText(bl.icon,bl.x,bl.y);
+  }
+  for(const pt of particles){ctx.globalAlpha=clamp(pt.life*1.8,0,1);ctx.fillStyle=pt.color;ctx.beginPath();ctx.arc(pt.x,pt.y,pt.r,0,Math.PI*2);ctx.fill();}
+  ctx.globalAlpha=1;
+  ctx.font='900 17px sans-serif';ctx.textAlign='center';
+  for(const fl of floaters){ctx.globalAlpha=clamp(fl.life,0,1);ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=4;ctx.strokeText(fl.text,fl.x,fl.y);ctx.fillStyle=fl.color;ctx.fillText(fl.text,fl.x,fl.y);}
+  ctx.globalAlpha=1;
+  // moldura da arena
+  ctx.strokeStyle='#6d4520';ctx.lineWidth=14;ctx.strokeRect(4,4,WORLD.w-8,WORLD.h-8);
+  ctx.restore();
+  drawMinimap();
+  if(paused&&state==='playing'){
+    ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#fff';ctx.font='900 40px sans-serif';ctx.textAlign='center';
+    ctx.fillText('⏸️ Pausado — aperte P pra continuar',W/2,H/2);
+  }
+}
+function drawMinimap(){
+  if(state!=='playing'&&state!=='ended')return;
+  const mw=Math.min(190,W*0.34),mh=mw*WORLD.h/WORLD.w,mx=W-mw-10,my=54;
+  ctx.fillStyle='rgba(25,45,20,.78)';ctx.beginPath();ctx.roundRect(mx,my,mw,mh,10);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=2;ctx.stroke();
+  const px=x=>mx+x/WORLD.w*mw,py=y=>my+y/WORLD.h*mh;
+  ctx.fillStyle='rgba(255,193,7,.7)';ctx.beginPath();ctx.arc(px(BASES.chicken.x),py(BASES.chicken.y),9,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(240,98,146,.7)';ctx.beginPath();ctx.arc(px(BASES.pig.x),py(BASES.pig.y),9,0,Math.PI*2);ctx.fill();
+  for(const f of fighters){if(!f.alive)continue;
+    ctx.fillStyle=f.isPlayer?'#ffd54d':(f.team==='chicken'?'#fff':'#f48fb1');
+    ctx.beginPath();ctx.arc(px(f.x),py(f.y),f.isPlayer?4.5:3.2,0,Math.PI*2);ctx.fill();}
+  ctx.font='13px serif';ctx.textAlign='center';
+  for(const key of['chicken','pig']){const bc=briefcases[key];if(bc)ctx.fillText('💼',px(bc.x),py(bc.y)+4);}
+}
+
+// ---------- entrada ----------
+window.addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();keys[k]=true;
+  if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();
+  if(state!=='playing')return;
+  const pl=player();if(!pl)return;
+  if(k>='1'&&k<='5')tryEquip(pl,Number(k)-1,true);
+  if(k==='q'||k==='e')cycleWeapon(pl);
+  if(k==='p'||k==='escape'){paused=!paused;updateHUD();}
+});
+window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+canvas.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;});
+canvas.addEventListener('mousedown',e=>{audio();mouse.x=e.clientX;mouse.y=e.clientY;mouse.down=true;});
+window.addEventListener('mouseup',()=>{mouse.down=false;});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+
+// touch: joystick à esquerda, botões à direita
+const joyBase=document.getElementById('joyBase'),joyKnob=document.getElementById('joyKnob');
+function setJoyVisual(){
+  joyBase.style.left=(joy.ox-60)+'px';joyBase.style.top=(joy.oy-60)+'px';
+  joyKnob.style.left=(joy.ox+joy.dx*38-27)+'px';joyKnob.style.top=(joy.oy+joy.dy*38-27)+'px';
+}
+window.addEventListener('touchstart',e=>{
+  isTouch=true;audio();
+  if(state==='playing')document.getElementById('touchUI').style.display='block';
+  for(const t of e.changedTouches){
+    if(t.clientX<W*0.55&&!joy.active&&state==='playing'){
+      joy.active=true;joy.id=t.identifier;joy.ox=t.clientX;joy.oy=t.clientY;joy.dx=0;joy.dy=0;
+      joyBase.style.display='block';setJoyVisual();
+    }
+  }
+  if(state==='playing')e.preventDefault();
+},{passive:false});
+window.addEventListener('touchmove',e=>{
+  for(const t of e.changedTouches){
+    if(joy.active&&t.identifier===joy.id){
+      let dx=(t.clientX-joy.ox)/48,dy=(t.clientY-joy.oy)/48;
+      const len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len;}
+      joy.dx=dx;joy.dy=dy;setJoyVisual();
+    }
+  }
+  if(state==='playing')e.preventDefault();
+},{passive:false});
+function touchEnd(e){
+  for(const t of e.changedTouches){
+    if(joy.active&&t.identifier===joy.id){joy.active=false;joy.dx=0;joy.dy=0;joyBase.style.display='none';}
+  }
+}
+window.addEventListener('touchend',touchEnd);window.addEventListener('touchcancel',touchEnd);
+const btnFire=document.getElementById('btnFire'),btnSwap=document.getElementById('btnSwap');
+btnFire.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();touchFire=true;audio();},{passive:false});
+btnFire.addEventListener('touchend',e=>{e.preventDefault();touchFire=false;},{passive:false});
+btnFire.addEventListener('mousedown',()=>{touchFire=true;});
+btnFire.addEventListener('mouseup',()=>{touchFire=false;});
+btnSwap.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();const pl=player();if(pl)cycleWeapon(pl);},{passive:false});
+btnSwap.addEventListener('click',()=>{const pl=player();if(pl&&state==='playing')cycleWeapon(pl);});
+
+document.getElementById('btnChicken').addEventListener('click',()=>startGame('chicken'));
+document.getElementById('btnPig').addEventListener('click',()=>startGame('pig'));
+document.getElementById('btnAgain').addEventListener('click',()=>startGame(playerTeam));
+document.getElementById('btnMenu').addEventListener('click',()=>{
+  document.getElementById('endScreen').style.display='none';
+  document.getElementById('startScreen').style.display='flex';
+  document.getElementById('record').textContent=recordText();
+  state='menu';
+});
+
+// fundo animado do menu: monta uma partida de demonstração atrás da tela inicial
+(function demoScene(){
+  fighters=[];briefcases={chicken:{team:'chicken',x:BASES.chicken.x,y:BASES.chicken.y,homeX:BASES.chicken.x,homeY:BASES.chicken.y,carrier:null,dropCd:0},
+    pig:{team:'pig',x:BASES.pig.x,y:BASES.pig.y,homeX:BASES.pig.x,homeY:BASES.pig.y,carrier:null,dropCd:0}};
+  for(let i=0;i<5;i++){const a=makeFighter('chicken',i,i===0);a.x=rand(300,750);a.y=rand(150,900);a.angle=rand(0,6.28);fighters.push(a);}
+  for(let i=0;i<5;i++){const a=makeFighter('pig',i,false);a.x=rand(950,1400);a.y=rand(150,900);a.angle=rand(0,6.28);fighters.push(a);}
+  cam.x=clamp(WORLD.w/2-W/2,0,Math.max(0,WORLD.w-W));cam.y=clamp(WORLD.h/2-H/2,0,Math.max(0,WORLD.h-H));
+})();
+
+function loop(ts){
+  requestAnimationFrame(loop);
+  const dt=Math.min(0.033,(ts-lastTs)/1000||0.016);lastTs=ts;
+  update(dt);
+  draw();
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Policial de Asas</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:#87ceeb}
+  #game{position:fixed;inset:0}
+  canvas{display:block}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
+  #topLeft{position:absolute;top:10px;left:10px;background:rgba(20,30,60,.55);color:#fff;
+    border-radius:14px;padding:8px 14px;font-size:18px;line-height:1.35;backdrop-filter:blur(4px)}
+  #clock{font-size:14px;opacity:.95}
+  #objective{position:absolute;top:10px;left:50%;transform:translateX(-50%);max-width:min(92vw,560px);
+    background:rgba(20,30,60,.62);color:#fff;border-radius:16px;padding:10px 16px;text-align:center;
+    backdrop-filter:blur(4px);box-shadow:0 4px 18px rgba(0,0,0,.25)}
+  #objective .missao{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#ffd23f;font-weight:700}
+  #objective .texto{font-size:17px;font-weight:600;margin-top:2px}
+  #objective .guia{font-size:14px;margin-top:4px;color:#cfe6ff}
+  #arrow{display:inline-block;font-size:20px;color:#ffd23f;transition:transform .12s linear;vertical-align:-2px}
+  #toast{position:absolute;bottom:118px;left:50%;transform:translateX(-50%) translateY(20px);max-width:min(92vw,600px);
+    background:rgba(255,255,255,.96);color:#223;border-radius:16px;padding:12px 18px;font-size:16px;font-weight:600;
+    text-align:center;opacity:0;transition:all .3s;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #warning{position:absolute;top:118px;left:50%;transform:translateX(-50%);max-width:92vw;
+    background:rgba(200,40,40,.92);color:#fff;border-radius:14px;padding:10px 16px;font-size:15px;font-weight:700;
+    text-align:center;display:none;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+  #flash{position:fixed;inset:0;background:rgba(255,0,0,.35);opacity:0;pointer-events:none;z-index:11;transition:opacity .15s}
+  #hint{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;
+    background:rgba(20,30,60,.45);padding:6px 14px;border-radius:20px;white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis}
+
+  /* ---------- Controles touch ---------- */
+  #touchUI{position:fixed;inset:0;z-index:12;pointer-events:none;display:none}
+  body.touch #touchUI{display:block}
+  body.touch #hint{display:none}
+  #joystick{position:absolute;left:22px;bottom:30px;width:128px;height:128px;border-radius:50%;
+    background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.55);pointer-events:auto;touch-action:none}
+  #joyKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;
+    background:rgba(255,255,255,.75);transform:translate(-50%,-50%);box-shadow:0 3px 10px rgba(0,0,0,.3)}
+  #buttons{position:absolute;right:16px;bottom:24px;display:grid;grid-template-columns:repeat(3,64px);gap:10px;pointer-events:auto}
+  .tbtn{width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.6);color:#fff;
+    background:rgba(30,60,120,.55);font-size:11px;font-weight:800;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:1px;touch-action:none;user-select:none}
+  .tbtn .ic{font-size:22px;line-height:1}
+  .tbtn:active,.tbtn.on{background:rgba(255,180,0,.75)}
+
+  /* ---------- Telas ---------- */
+  .overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(180deg,#6ec6ff 0%,#aee3ff 55%,#e8f9ff 100%);overflow-y:auto;padding:16px}
+  .card{background:rgba(255,255,255,.94);border-radius:24px;padding:26px 28px;max-width:620px;width:100%;
+    text-align:center;box-shadow:0 18px 50px rgba(30,80,140,.35);margin:auto}
+  .card h1{font-size:clamp(30px,6vw,44px);color:#1d4e89}
+  .card h2{font-size:17px;color:#335;margin:18px 0 10px}
+  .card p.sub{color:#456;font-size:15px;margin-top:6px;line-height:1.45}
+  .opts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  .wingBtn{width:74px;padding:10px 4px 8px;border-radius:16px;border:3px solid #dde6f0;background:#fff;
+    cursor:pointer;font-size:13px;font-weight:700;color:#334;transition:all .15s}
+  .wingBtn .dot{display:block;width:34px;height:34px;border-radius:50%;margin:0 auto 5px;box-shadow:inset -6px -6px 0 rgba(0,0,0,.15)}
+  .wingBtn.sel{border-color:#ffb400;background:#fff7e0;transform:scale(1.06)}
+  .shieldBtn{width:92px;padding:10px 4px;border-radius:16px;border:3px solid #dde6f0;background:#fff;
+    cursor:pointer;font-size:14px;font-weight:700;color:#334;transition:all .15s}
+  .shieldBtn .ic{display:block;font-size:30px}
+  .shieldBtn.sel{border-color:#ffb400;background:#fff7e0;transform:scale(1.06)}
+  .bigBtn{display:block;width:100%;margin-top:14px;padding:16px;border:none;border-radius:18px;cursor:pointer;
+    font-size:20px;font-weight:800;color:#fff;background:linear-gradient(180deg,#ffb400,#ff8a00);
+    box-shadow:0 6px 0 #c96a00;transition:transform .1s}
+  .bigBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #c96a00}
+  .bigBtn.blue{background:linear-gradient(180deg,#3d9bff,#1d6fd1);box-shadow:0 6px 0 #14509c}
+  .bigBtn.blue:active{box-shadow:0 2px 0 #14509c}
+  #btnContinue{display:none}
+  .controlsBox{margin-top:18px;background:#eef5ff;border-radius:14px;padding:12px 16px;font-size:13.5px;
+    color:#345;text-align:left;line-height:1.65}
+  @media (max-width:640px){
+    #objective{top:66px}
+    #objective .texto{font-size:15px}
+    #warning{top:190px}
+    #toast{bottom:250px;font-size:14px}
+  }
+  #victory{display:none;background:rgba(20,40,90,.45)}
+  #victory .trofeu{font-size:84px;animation:bounce 1s infinite alternate}
+  @keyframes bounce{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(-14px) rotate(4deg)}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="flash"></div>
+
+<div id="hud">
+  <div id="topLeft"><div id="hearts">❤️❤️❤️❤️❤️</div><div id="clock">☀️ Dia</div></div>
+  <div id="objective">
+    <div class="missao" id="objTitle">Missão 1</div>
+    <div class="texto" id="objText">...</div>
+    <div class="guia"><span id="arrow">⬆</span> <span id="objDist"></span></div>
+  </div>
+  <div id="warning"></div>
+  <div id="toast"></div>
+  <div id="hint">WASD/setas: andar &nbsp;•&nbsp; Espaço: voar/subir &nbsp;•&nbsp; C: descer &nbsp;•&nbsp; Shift: turbo &nbsp;•&nbsp; F: vento &nbsp;•&nbsp; G: pena &nbsp;•&nbsp; B: passarinho &nbsp;•&nbsp; arrastar: câmera</div>
+</div>
+
+<div id="touchUI">
+  <div id="joystick"><div id="joyKnob"></div></div>
+  <div id="buttons">
+    <div class="tbtn" data-act="up"><span class="ic">⬆️</span>SUBIR</div>
+    <div class="tbtn" data-act="fly"><span class="ic">🪽</span>VOAR</div>
+    <div class="tbtn" data-act="turbo"><span class="ic">🚀</span>TURBO</div>
+    <div class="tbtn" data-act="down"><span class="ic">⬇️</span>DESCER</div>
+    <div class="tbtn" data-act="wind"><span class="ic">💨</span>VENTO</div>
+    <div class="tbtn" data-act="feather"><span class="ic">🪶</span>PENA</div>
+    <div class="tbtn" data-act="bird"><span class="ic">🐦</span>PÁSSARO</div>
+  </div>
+</div>
+
+<div class="overlay" id="startScreen">
+  <div class="card">
+    <h1>🪽 Policial de Asas 🚔</h1>
+    <p class="sub">Alguém está pintando as asas de todo mundo de <b>branco</b> — e asa pintada não voa!
+    Você é o policial alado da cidade. Investigue as pistas, enfrente os diabinhos da noite,
+    prenda o <b>Pintor Maluco</b> e traga a chuva para lavar a tinta de todo mundo! 🌧️</p>
+
+    <h2>🎨 Escolha a cor da sua asa</h2>
+    <div class="opts" id="wingOptions">
+      <button class="wingBtn sel" data-wing="roxo"><span class="dot" style="background:#9b59ff"></span>Roxo</button>
+      <button class="wingBtn" data-wing="azul"><span class="dot" style="background:#3498db"></span>Azul</button>
+      <button class="wingBtn" data-wing="rosa"><span class="dot" style="background:#ff6fb5"></span>Rosa</button>
+      <button class="wingBtn" data-wing="amarelo"><span class="dot" style="background:#ffd23f"></span>Amarelo</button>
+      <button class="wingBtn" data-wing="cinza"><span class="dot" style="background:#9aa5b1"></span>Cinza</button>
+      <button class="wingBtn" data-wing="preto"><span class="dot" style="background:#2b2b33"></span>Preto</button>
+    </div>
+    <p class="sub" id="blackNote" style="display:none;color:#a33;font-weight:700">
+      ⚠️ Asa preta: sua família não deixa você voar de dia perto de casa!
+      Só à noite — ou escondido, voando bem alto ou longe de casa.</p>
+
+    <h2>🛡️ Escolha seu escudo</h2>
+    <div class="opts" id="shieldOptions">
+      <button class="shieldBtn sel" data-shield="estrela"><span class="ic">⭐</span>Estrela</button>
+      <button class="shieldBtn" data-shield="coracao"><span class="ic">❤️</span>Coração</button>
+      <button class="shieldBtn" data-shield="raio"><span class="ic">⚡</span>Raio</button>
+    </div>
+
+    <button class="bigBtn blue" id="btnContinue">▶️ Continuar de onde parei</button>
+    <button class="bigBtn" id="btnStart">🚀 Começar a missão!</button>
+
+    <div class="controlsBox">
+      <b>⌨️ Teclado:</b> WASD ou setas para andar • <b>Espaço</b> voar e subir (segure) • <b>C</b> descer/pousar •
+      <b>Shift</b> turbo • <b>F</b> ataque de vento 💨 • <b>G</b> jogar pena 🪶 • <b>B</b> virar passarinho 🐦 •
+      arraste o mouse para girar a câmera.<br>
+      <b>📱 Celular:</b> use o joystick e os botões na tela.
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="victory">
+  <div class="card">
+    <div class="trofeu">🏆</div>
+    <h1>Você salvou a cidade!</h1>
+    <p class="sub">A chuva lavou a tinta branca, as asas de todo mundo voltaram a ser coloridas
+    e o Pintor Maluco está preso na cela da delegacia. Você é o herói alado da cidade! 🪽🌈</p>
+    <button class="bigBtn" id="btnFree">🪽 Voo livre pela cidade</button>
+    <button class="bigBtn blue" id="btnAgain">🔄 Jogar de novo</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+/* ============================================================
+   POLICIAL DE ASAS — jogo 3D em arquivo único (Three.js)
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp = (a,b,t)=>a+(b-a)*t;
+const dist2D = (a,b)=>Math.hypot(a.x-b.x, a.z-b.z);
+const rand = (a,b)=>a+Math.random()*(b-a);
+
+const WING_COLORS = {roxo:0x9b59ff, azul:0x3498db, rosa:0xff6fb5, amarelo:0xffd23f, cinza:0x9aa5b1, preto:0x2b2b33};
+const SAVE_KEY = 'policialDeAsasSave';
+
+const state = {
+  started:false, mission:1, wing:'roxo', shield:'estrela',
+  hearts:5, flying:false, landing:false, bird:false,
+  talked:0, cluesFound:0, devilsLeft:0, painterHits:0, cuffed:false,
+  rain:false, celebrating:false, free:false, victoryShown:false,
+  hour:10, windCd:0, featherCd:0, hurtCd:0, healTimer:0, warnTimer:0,
+  finalTimer:0, cloudDone:false
+};
+
+/* ---------------- Cena ---------------- */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 90, 220);
+const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 400);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$('game').appendChild(renderer.domElement);
+
+const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x8a9a6a, 0.85);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff2d8, 1.05);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left=-75; sun.shadow.camera.right=75;
+sun.shadow.camera.top=75; sun.shadow.camera.bottom=-75;
+sun.shadow.camera.far=260;
+scene.add(sun); scene.add(sun.target);
+const moonLight = new THREE.DirectionalLight(0x8fb4ff, 0);
+moonLight.position.set(-40,60,-30);
+scene.add(moonLight);
+
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ---------------- Helpers de construção ---------------- */
+function mat(color, opts){ return new THREE.MeshLambertMaterial(Object.assign({color:color}, opts||{})); }
+function box(w,h,d,color,x,y,z,parent){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(color));
+  m.position.set(x||0,y||0,z||0); m.castShadow=true; m.receiveShadow=true;
+  (parent||scene).add(m); return m;
+}
+function ball(r,color,x,y,z,parent){
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r,18,14), mat(color));
+  m.position.set(x||0,y||0,z||0); m.castShadow=true;
+  (parent||scene).add(m); return m;
+}
+function cyl(rt,rb,h,color,x,y,z,parent){
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,16), mat(color));
+  m.position.set(x||0,y||0,z||0); m.castShadow=true; m.receiveShadow=true;
+  (parent||scene).add(m); return m;
+}
+function makeLabel(text, scale, color){
+  const c = document.createElement('canvas'); c.width=256; c.height=128;
+  const g = c.getContext('2d');
+  g.font='bold 72px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  g.shadowColor='rgba(0,0,0,.45)'; g.shadowBlur=8;
+  g.fillStyle = color||'#ffffff';
+  g.fillText(text,128,66);
+  const tex = new THREE.CanvasTexture(c);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
+  sp.scale.set(scale||3,(scale||3)/2,1);
+  return sp;
+}
+function makeSign(text, bg, fg, w, h){
+  const c=document.createElement('canvas'); c.width=512; c.height=128;
+  const g=c.getContext('2d');
+  g.fillStyle=bg; g.fillRect(0,0,512,128);
+  g.strokeStyle=fg; g.lineWidth=8; g.strokeRect(8,8,496,112);
+  g.fillStyle=fg; g.font='bold 58px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillText(text,256,68);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),
+    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));
+  return m;
+}
+function buildingTexture(base){
+  const c=document.createElement('canvas'); c.width=128; c.height=256;
+  const g=c.getContext('2d');
+  g.fillStyle=base; g.fillRect(0,0,128,256);
+  for(let y=0;y<8;y++) for(let x=0;x<4;x++){
+    g.fillStyle = Math.random()<0.25 ? '#ffe9a3' : '#bfe3ff';
+    g.fillRect(12+x*30, 14+y*30, 18, 20);
+    g.strokeStyle='rgba(0,0,0,.25)'; g.strokeRect(12+x*30,14+y*30,18,20);
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+/* ---------------- Cidade ---------------- */
+const colliders = []; // {x,z,hw,hd,h}
+function addCollider(x,z,hw,hd,h){ colliders.push({x:x,z:z,hw:hw,hd:hd,h:h}); }
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(240,240), mat(0x7ec850));
+ground.rotation.x = -Math.PI/2; ground.receiveShadow = true;
+scene.add(ground);
+
+// Ruas em cruz + calçadas
+function flat(w,d,color,x,z,y){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d), mat(color));
+  m.rotation.x=-Math.PI/2; m.position.set(x,y||0.02,z); m.receiveShadow=true; scene.add(m); return m;
+}
+flat(13,124,0x9aa3ad,0,0,0.015); flat(124,13,0x9aa3ad,0,0,0.015);       // calçadas
+flat(10,124,0x4a4f57,0,0,0.03);  flat(124,10,0x4a4f57,0,0,0.03);        // asfalto
+for(let i=-55;i<=55;i+=6){ if(Math.abs(i)>8){ flat(0.5,3,0xffffff,0,i,0.045); flat(3,0.5,0xffffff,i,0,0.045);} }
+
+// Praça central com chafariz
+flat(30,30,0xf2d492,0,0,0.04);
+const fountain = new THREE.Group(); scene.add(fountain);
+cyl(4.2,4.6,1.0,0xb8c4cc,0,0.5,0,fountain);
+const water = cyl(3.8,3.8,0.25,0x3db7ff,0,0.95,0,fountain);
+water.material = new THREE.MeshLambertMaterial({color:0x3db7ff, transparent:true, opacity:0.85});
+cyl(0.45,0.7,2.6,0xb8c4cc,0,1.8,0,fountain);
+ball(0.75,0x3db7ff,0,3.4,0,fountain);
+addCollider(0,0,4.4,4.4,1.2);
+for(let i=0;i<4;i++){
+  const a=i*Math.PI/2+Math.PI/4, bx=Math.cos(a)*9, bz=Math.sin(a)*9;
+  box(3,0.25,1,0x8a5a33,bx,0.65,bz).rotation.y=-a;
+  box(3,0.7,0.2,0x8a5a33,bx-Math.cos(a)*0.45,1.0,bz-Math.sin(a)*0.45).rotation.y=-a;
+}
+
+// Prédios coloridos nos quarteirões
+const BUILDING_COLORS=['#ff8fa3','#ffb26b','#7fd1ff','#b5e48c','#cdb4ff','#ffd93d','#ff6b6b','#6be0c3','#ffa8d2','#8ecae6'];
+const buildingSpots=[
+  [-20,-20],[-38,-18],[-20,-38],[20,-20],[38,-18],[20,-38],
+  [-20,20],[-38,20],[20,20],[38,20],[20,38],[-20,38],
+  [38,38],[-38,-38],[48,0],[-48,0],[0,48],[0,-48]
+];
+buildingSpots.forEach(function(s,i){
+  const h = rand(10,24), w = rand(9,13), d = rand(9,13);
+  const tex = buildingTexture(BUILDING_COLORS[i%BUILDING_COLORS.length]);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+    new THREE.MeshLambertMaterial({map:tex}));
+  b.position.set(s[0],h/2,s[1]); b.castShadow=true; b.receiveShadow=true;
+  scene.add(b);
+  box(w+0.8,0.7,d+0.8,0x8a5a6b,s[0],h+0.35,s[1]);
+  addCollider(s[0],s[1],w/2+0.3,d/2+0.3,h);
+});
+
+// Árvores e postes
+const lampMats=[];
+function tree(x,z){
+  cyl(0.28,0.4,2.2,0x8a5a33,x,1.1,z);
+  ball(rand(1.5,2.1),0x3da33d,x,3.4,z);
+  ball(1.2,0x4cb84c,x+0.9,2.7,z+0.4);
+  ball(1.1,0x359435,x-0.9,2.8,z-0.3);
+}
+[[-12,-12],[12,-12],[-12,12],[12,12],[-26,-8],[26,8],[-8,26],[8,-26],[-44,30],[44,-30],[30,44],[-30,-44],[46,14],[-46,-14]]
+  .forEach(p=>tree(p[0],p[1]));
+function lamp(x,z){
+  cyl(0.12,0.16,4.6,0x3a4149,x,2.3,z);
+  const m=new THREE.MeshLambertMaterial({color:0xfff6c9, emissive:0x000000});
+  const s=new THREE.Mesh(new THREE.SphereGeometry(0.42,14,10), m);
+  s.position.set(x,4.8,z); scene.add(s); lampMats.push(m);
+}
+[[-8,-8],[8,-8],[-8,8],[8,8],[-8,-30],[8,30],[-30,8],[30,-8],[-8,44],[8,-44]].forEach(p=>lamp(p[0],p[1]));
+
+// Estrelas (noite)
+const starGeo=new THREE.BufferGeometry();
+const starPos=[];
+for(let i=0;i<500;i++){
+  const a=rand(0,Math.PI*2), e=rand(0.15,1.4), r=180;
+  starPos.push(Math.cos(a)*Math.cos(e)*r, Math.sin(e)*r, Math.sin(a)*Math.cos(e)*r);
+}
+starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos,3));
+const starMat=new THREE.PointsMaterial({color:0xffffff,size:1.6,transparent:true,opacity:0});
+scene.add(new THREE.Points(starGeo,starMat));
+
+// Sol e lua visuais
+const sunBall=new THREE.Mesh(new THREE.SphereGeometry(6,20,16),
+  new THREE.MeshBasicMaterial({color:0xffdf5e}));
+scene.add(sunBall);
+const moonBall=new THREE.Mesh(new THREE.SphereGeometry(4.5,20,16),
+  new THREE.MeshBasicMaterial({color:0xf4f6ff}));
+scene.add(moonBall);
+
+/* ---- Delegacia com cela (noroeste) ---- */
+const STATION = new THREE.Vector3(-34,0,-34);
+(function buildStation(){
+  const g=new THREE.Group(); g.position.copy(STATION); scene.add(g);
+  box(14,7,10,0x2f6fd1,0,3.5,0,g);
+  box(15,0.8,11,0x1d4e89,0,7.4,0,g);
+  box(3,4.6,0.4,0x14335c,0,2.3,5.1,g);                    // porta
+  for(let i=-1;i<=1;i++) box(2.2,2.2,0.25,0xbfe3ff,i*4.4,4.6,5.05,g);
+  const sign=makeSign('🚔 DELEGACIA','#ffffff','#1d4e89',11,2.2);
+  sign.position.set(0,6.1,5.2); g.add(sign);
+  // sirene no telhado
+  const sir=ball(0.55,0xff4444,0,8.4,0,g);
+  sir.material=new THREE.MeshLambertMaterial({color:0xff4444,emissive:0x550000});
+  g.userData.siren=sir;
+  scene.userData.station=g;
+  addCollider(STATION.x,STATION.z,7.3,5.3,7);
+})();
+// Cela ao lado da delegacia (aberta para entrar com o prisioneiro)
+const CELL = new THREE.Vector3(-21,0,-36);
+(function buildCell(){
+  const g=new THREE.Group(); g.position.copy(CELL); scene.add(g);
+  flat(8,8,0xb8c4cc,CELL.x,CELL.z,0.05);
+  box(8,0.5,8,0x6b7683,0,4.6,0,g);                        // teto da cela
+  box(8,4.6,0.4,0x9aa5b1,0,2.3,-4,g);                     // parede fundo
+  box(0.4,4.6,8,0x9aa5b1,-4,2.3,0,g);
+  box(0.4,4.6,8,0x9aa5b1,4,2.3,0,g);
+  for(let i=0;i<9;i++) cyl(0.09,0.09,4.4,0x3a4149,-3.6+i*0.9,2.2,4,g); // grades
+  box(8,0.35,0.35,0x3a4149,0,4.35,4,g);
+  box(8,0.35,0.35,0x3a4149,0,0.25,4,g);
+  box(3,0.5,1.2,0x8a5a33,2,0.5,-3,g);                     // caminha
+  const sign=makeSign('🔒 CELA','#3a4149','#ffffff',5,1.2);
+  sign.position.set(0,5.4,4.1); g.add(sign);
+})();
+
+/* ---- Casa da família (sudoeste) ---- */
+const HOUSE = new THREE.Vector3(-34,0,34);
+(function buildHouse(){
+  const g=new THREE.Group(); g.position.copy(HOUSE); scene.add(g);
+  box(11,5.5,9,0xfff1d6,0,2.75,0,g);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(8.6,4,4), mat(0xd94f4f));
+  roof.position.y=7.5; roof.rotation.y=Math.PI/4; roof.castShadow=true; g.add(roof);
+  box(2.2,3.8,0.4,0x8a5a33,0,1.9,-4.6,g);
+  box(2,2,0.25,0xbfe3ff,-3.4,3.2,-4.55,g);
+  box(2,2,0.25,0xbfe3ff,3.4,3.2,-4.55,g);
+  const sign=makeSign('🏠 CASA','#ffffff','#a3542f',6,1.4);
+  sign.position.set(0,5.9,-4.7); sign.rotation.y=Math.PI; g.add(sign);
+  addCollider(HOUSE.x,HOUSE.z,5.8,4.8,6);
+})();
+// Anel da "zona da família" (aparece p/ asa preta de dia)
+const familyRing=new THREE.Mesh(new THREE.RingGeometry(17.4,18,48),
+  new THREE.MeshBasicMaterial({color:0xff4444,transparent:true,opacity:0.5,side:THREE.DoubleSide}));
+familyRing.rotation.x=-Math.PI/2; familyRing.position.set(HOUSE.x,0.08,HOUSE.z);
+familyRing.visible=false; scene.add(familyRing);
+
+/* ---- Galpão de tinta (nordeste) ---- */
+const WAREHOUSE = new THREE.Vector3(36,0,-36);
+const WAREHOUSE_DOOR = new THREE.Vector3(36,0,-27.5);
+(function buildWarehouse(){
+  const g=new THREE.Group(); g.position.copy(WAREHOUSE); scene.add(g);
+  box(15,8,12,0x8d99a6,0,4,0,g);
+  const roof=new THREE.Mesh(new THREE.CylinderGeometry(7.6,7.6,15.4,3,1), mat(0x5d6874));
+  roof.rotation.z=Math.PI/2; roof.rotation.y=Math.PI; roof.position.y=9.2; roof.castShadow=true; g.add(roof);
+  box(6,5.5,0.4,0x4a545f,0,2.75,6.1,g);                   // portão
+  for(let i=0;i<4;i++) box(6,0.25,0.15,0x6b7683,0,1+i*1.3,6.35,g);
+  const sign=makeSign('🎨 GALPÃO','#4a545f','#ffd23f',10,2);
+  sign.position.set(0,7,6.2); g.add(sign);
+  // latas de tinta branca do lado de fora (pista!)
+  [[-6,7.5],[6.5,7.8],[5.2,8.6]].forEach(p=>{
+    cyl(0.7,0.7,1.2,0xdddddd,p[0],0.6,p[1],g);
+    cyl(0.62,0.62,0.15,0xffffff,p[0],1.25,p[1],g);
+  });
+  // poça de tinta branca pingando na frente
+  const puddle=new THREE.Mesh(new THREE.CircleGeometry(2.4,24), mat(0xffffff));
+  puddle.rotation.x=-Math.PI/2; puddle.position.set(1.5,0.06,8.5); g.add(puddle);
+  addCollider(WAREHOUSE.x,WAREHOUSE.z,7.8,6.3,8);
+})();
+
+/* ---------------- Personagens ---------------- */
+function makePerson(opts){
+  opts = opts||{};
+  const g = new THREE.Group();
+  const skin = opts.skin||0xffcf9e, shirt = opts.shirt||0x3d9bff, pants = opts.pants||0x2b3a67;
+  // pernas e sapatos
+  const legL=box(0.34,0.85,0.38,pants,-0.22,0.45,0,g);
+  const legR=box(0.34,0.85,0.38,pants, 0.22,0.45,0,g);
+  box(0.38,0.18,0.55,0x333333,-0.22,0.09,0.08,g);
+  box(0.38,0.18,0.55,0x333333, 0.22,0.09,0.08,g);
+  // corpo (redondinho)
+  const body=ball(0.62,shirt,0,1.35,0,g); body.scale.set(1,1.15,0.82);
+  // braços
+  const armL=box(0.3,0.95,0.32,shirt,-0.72,1.35,0,g); armL.rotation.z= 0.18;
+  const armR=box(0.3,0.95,0.32,shirt, 0.72,1.35,0,g); armR.rotation.z=-0.18;
+  ball(0.17,skin,-0.82,0.85,0,g); ball(0.17,skin,0.82,0.85,0,g);
+  // cabeça
+  const head=ball(0.52,skin,0,2.35,0,g);
+  ball(0.07,0x222222,-0.18,2.45,0.47,g); ball(0.07,0x222222,0.18,2.45,0.47,g); // olhos
+  const smile=new THREE.Mesh(new THREE.TorusGeometry(0.16,0.035,8,16,Math.PI), mat(0x884444));
+  smile.position.set(0,2.28,0.48); smile.rotation.z=Math.PI; g.add(smile);
+  ball(0.11,0xffa8a8,-0.34,2.26,0.42,g); ball(0.11,0xffa8a8,0.34,2.26,0.42,g); // bochechas
+  if(opts.hair!==undefined){
+    const hair=ball(0.55,opts.hair,0,2.52,-0.06,g); hair.scale.set(1,0.72,1);
+  }
+  // asas (pivôs nas costas)
+  const wingMat=new THREE.MeshLambertMaterial({color:opts.wing||0xffffff});
+  function makeWing(side){
+    const pivot=new THREE.Group();
+    pivot.position.set(0.32*side,1.72,-0.32);
+    const w1=ball(0.85,0xffffff,0.8*side,0.25,0,pivot);
+    w1.material=wingMat; w1.scale.set(1.25,0.62,0.14); w1.rotation.z=0.45*side;
+    const w2=ball(0.6,0xffffff,0.62*side,-0.28,0,pivot);
+    w2.material=wingMat; w2.scale.set(1.15,0.55,0.13); w2.rotation.z=0.15*side;
+    g.add(pivot);
+    return pivot;
+  }
+  const wingL=makeWing(-1), wingR=makeWing(1);
+  // gotas de tinta pingando das asas
+  const drips=[];
+  if(opts.dripping){
+    for(let i=0;i<6;i++){
+      const d=ball(0.09,0xffffff,rand(-1.5,1.5),rand(0.4,1.6),-0.45,g);
+      d.castShadow=false; drips.push(d);
+    }
+  }
+  scene.add(g);
+  return {group:g, wingL:wingL, wingR:wingR, wingMat:wingMat, drips:drips,
+          legL:legL, legR:legR, armL:armL, armR:armR, head:head};
+}
+function flapWings(p, t, speed, amp, droop){
+  const f=Math.sin(t*speed)*amp - (droop||0);
+  p.wingL.rotation.z = -f; p.wingR.rotation.z = f;
+}
+function animateDrips(p, dt){
+  p.drips.forEach(d=>{
+    d.position.y -= dt*1.6;
+    if(d.position.y<0.08){ d.position.y=rand(1.2,1.7); d.position.x=rand(-1.5,1.5); }
+  });
+}
+
+/* ---- Jogador: policial alado ---- */
+const player = makePerson({shirt:0x1d4e89, pants:0x14335c, wing:WING_COLORS.roxo, hair:0x4a3220});
+// quepe de policial
+(function(){
+  const cap=cyl(0.54,0.56,0.3,0x1d4e89,0,2.78,0,player.group);
+  box(0.85,0.09,0.55,0x14335c,0,2.66,0.55,player.group);
+  ball(0.13,0xffd23f,0,2.82,0.52,player.group);
+  box(0.95,0.22,0.1,0xffd23f,0,1.02,0.48,player.group); // cinto
+})();
+// escudo no peito (textura desenhada conforme a escolha)
+const shieldCanvas=document.createElement('canvas'); shieldCanvas.width=shieldCanvas.height=256;
+const shieldTex=new THREE.CanvasTexture(shieldCanvas);
+const shieldMesh=new THREE.Mesh(new THREE.PlaneGeometry(0.85,0.95),
+  new THREE.MeshBasicMaterial({map:shieldTex, transparent:true}));
+shieldMesh.position.set(0,1.45,0.56); player.group.add(shieldMesh);
+// bico de passarinho (aparece na forma pássaro)
+const beak=new THREE.Mesh(new THREE.ConeGeometry(0.2,0.55,12), mat(0xff9f1c));
+beak.rotation.x=Math.PI/2; beak.position.set(0,2.32,0.72); beak.visible=false;
+player.group.add(beak);
+
+function drawShield(){
+  const g=shieldCanvas.getContext('2d');
+  g.clearRect(0,0,256,256);
+  g.beginPath();
+  g.moveTo(128,14); g.lineTo(222,44); g.lineTo(222,130);
+  g.quadraticCurveTo(222,205,128,244);
+  g.quadraticCurveTo(34,205,34,130); g.lineTo(34,44); g.closePath();
+  g.fillStyle='#ffd23f'; g.fill();
+  g.lineWidth=10; g.strokeStyle='#b8860b'; g.stroke();
+  g.font='110px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillText(state.shield==='estrela'?'⭐':state.shield==='coracao'?'❤️':'⚡',128,132);
+  shieldTex.needsUpdate=true;
+}
+player.group.position.set(-24,0,24);
+const playerState={heading:Math.PI*0.75, velY:0, speedWalk:0};
+
+/* ---- Família na casa ---- */
+const family=[makePerson({shirt:0xff6fb5,pants:0x7a4a8a,wing:0xffb3d9,hair:0x2b2b33}),
+              makePerson({shirt:0x3da33d,pants:0x555555,wing:0x9be29b,hair:0x6b4a2f})];
+family[0].group.position.set(HOUSE.x+3,0,HOUSE.z-7);
+family[1].group.position.set(HOUSE.x-3,0,HOUSE.z-7);
+family.forEach(f=>{ f.group.rotation.y=Math.PI; });
+
+/* ---- Moradores de asas brancas pingando ---- */
+const RESIDENT_LINES=[
+  '🗣️ Moradora: "Acordei e minha asa estava branca e pingando! Não consigo voar!"',
+  '🗣️ Morador: "Vi uma sombra de noite... e de manhã, tinta branca em todo mundo!"',
+  '🗣️ Moradora: "Ouvi risadas perto do galpão... e tinha cheiro de tinta!"',
+  '🗣️ Morador: "Os diabinhos aparecem quando escurece. Tome cuidado, policial!"',
+  '🗣️ Moradora: "Se chover bem forte, será que a tinta sai das nossas asas?"',
+  '🗣️ Morador: "Confiamos em você! Prenda quem fez isso!"'
+];
+const RESIDENT_SPOTS=[[7,14],[-13,9],[15,-9],[-9,-15],[24,14],[-24,-6]];
+const RESIDENT_WING_FINAL=[0xff6fb5,0x3db7ff,0xffd23f,0x7be495,0xb388ff,0xff9f68];
+const residents=RESIDENT_SPOTS.map(function(s,i){
+  const p=makePerson({shirt:[0xff8fa3,0x7fd1ff,0xffd93d,0xb5e48c,0xcdb4ff,0xffb26b][i],
+    pants:0x445577, wing:0xffffff, dripping:true,
+    hair:[0x2b2b33,0x6b4a2f,0xd94f4f,0x4a3220,0x888888,0x2b2b33][i]});
+  p.group.position.set(s[0],0,s[1]);
+  p.group.rotation.y=rand(0,Math.PI*2);
+  p.home=new THREE.Vector3(s[0],0,s[1]);
+  p.talked=false; p.index=i; p.phase=rand(0,6);
+  const marker=makeLabel('❗',2.2); marker.position.y=3.9; p.group.add(marker);
+  p.marker=marker;
+  return p;
+});
+
+/* ---- Pintor Maluco ---- */
+const painter=makePerson({shirt:0xf5f5f5,pants:0xffffff,wing:0xffffff,hair:0x111111});
+(function(){
+  // chapéu de pintor + pincel gigante + bigodão
+  cyl(0.58,0.58,0.12,0xffffff,0,2.82,0,painter.group);
+  cyl(0.42,0.46,0.45,0xf0f0f0,0,3.05,0,painter.group);
+  const mo=box(0.62,0.14,0.14,0x111111,0,2.18,0.5,painter.group); mo.rotation.z=0.06;
+  const brush=new THREE.Group(); brush.position.set(0.95,1.1,0.3); brush.rotation.z=-0.5;
+  cyl(0.07,0.07,1.1,0x8a5a33,0,0,0,brush);
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(0.2,0.55,12), mat(0xffffff));
+  tip.position.y=0.8; brush.add(tip);
+  painter.group.add(brush);
+  // manchas de tinta na roupa
+  ball(0.16,0xffffff,-0.3,1.6,0.5,painter.group);
+  ball(0.13,0xffffff,0.35,1.15,0.48,painter.group);
+})();
+painter.group.position.copy(WAREHOUSE_DOOR);
+painter.group.visible=false;
+const painterState={active:false, stunned:0, phase:0};
+const stunLabel=makeLabel('💫',2.4); stunLabel.position.y=4.1; stunLabel.visible=false;
+painter.group.add(stunLabel);
+const cuffLabel=makeLabel('⛓️',2.2); cuffLabel.position.y=4.1; cuffLabel.visible=false;
+painter.group.add(cuffLabel);
+
+/* ---- Diabinhos da noite ---- */
+function makeDevil(){
+  const g=new THREE.Group();
+  const body=ball(0.55,0xd93a3a,0,1.15,0,g); body.scale.set(1,1.1,0.85);
+  ball(0.48,0xe84a4a,0,2.05,0,g);
+  ball(0.08,0xffd23f,-0.17,2.15,0.42,g); ball(0.08,0xffd23f,0.17,2.15,0.42,g);
+  const grin=box(0.4,0.08,0.05,0x5c1010,0,1.88,0.45,g);
+  [-1,1].forEach(s=>{
+    const horn=new THREE.Mesh(new THREE.ConeGeometry(0.14,0.55,10), mat(0x7a1f1f));
+    horn.position.set(0.32*s,2.55,0); horn.rotation.z=-0.35*s; horn.castShadow=true; g.add(horn);
+    const wing=ball(0.7,0x5c2a6e,0.85*s,1.75,-0.3,g);
+    wing.scale.set(1.2,0.5,0.1); wing.rotation.z=0.5*s;
+    box(0.24,0.8,0.26,0xd93a3a,0.66*s,1.15,0,g).rotation.z=-0.4*s;
+    const leg=box(0.26,0.7,0.3,0xa52a2a,0.2*s,0.4,0,g);
+  });
+  const tail=cyl(0.05,0.09,1.1,0xa52a2a,0,0.85,-0.6,g); tail.rotation.x=0.9;
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.4,8), mat(0x7a1f1f));
+  tip.position.set(0,0.45,-1.05); tip.rotation.x=-2.2; g.add(tip);
+  g.visible=false; scene.add(g);
+  return {group:g, hp:2, knock:new THREE.Vector3(), phase:rand(0,6), alive:false};
+}
+const devils=[makeDevil(),makeDevil(),makeDevil(),makeDevil()];
+
+/* ---- Pistas ---- */
+const clues=[];
+(function(){
+  const defs=[
+    {pos:[14,20], icon:'🪣', name:'um balde de tinta branca'},
+    {pos:[-19,6], icon:'🪶', name:'uma pena branca pingando tinta'},
+    {pos:[26,-13], icon:'👣', name:'pegadas brancas de tinta no chão'}
+  ];
+  defs.forEach(function(d){
+    const g=new THREE.Group(); g.position.set(d.pos[0],0,d.pos[1]);
+    const puddle=new THREE.Mesh(new THREE.CircleGeometry(1.5,24), mat(0xffffff));
+    puddle.rotation.x=-Math.PI/2; puddle.position.y=0.06; g.add(puddle);
+    cyl(0.5,0.42,0.8,0xdddddd,0,0.4,0,g);
+    cyl(0.44,0.44,0.12,0xffffff,0,0.85,0,g);
+    const label=makeLabel(d.icon,2.6); label.position.y=2.6; g.add(label);
+    const glow=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,7,20,1,true),
+      new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:0.22,side:THREE.DoubleSide,depthWrite:false}));
+    glow.position.y=3.5; g.add(glow);
+    g.visible=false; scene.add(g);
+    clues.push({group:g, name:d.name, found:false, label:label});
+  });
+})();
+
+/* ---- Nuvem de chuva ---- */
+const cloud=new THREE.Group();
+(function(){
+  const cm=new THREE.MeshLambertMaterial({color:0x5a6675});
+  [[0,0,0,3.2],[-3,0.4,0.5,2.4],[3,0.3,-0.4,2.5],[-1.6,1.1,-1,2.2],[1.8,1.2,1,2.1],[0,-0.7,1.8,2.3]]
+    .forEach(function(s){
+      const b=new THREE.Mesh(new THREE.SphereGeometry(s[3],18,14), cm);
+      b.position.set(s[0],s[1],s[2]); b.scale.y=0.72; cloud.add(b);
+    });
+  const label=makeLabel('🌧️',3.4); label.position.y=3.6; cloud.add(label);
+})();
+cloud.position.set(30,17,-26);
+cloud.visible=false;
+scene.add(cloud);
+const cloudVel=new THREE.Vector3();
+
+/* ---- Chuva (final) ---- */
+const RAIN_N=900;
+const rainGeo=new THREE.BufferGeometry();
+const rainPos=new Float32Array(RAIN_N*3);
+for(let i=0;i<RAIN_N;i++){
+  rainPos[i*3]=rand(-22,22); rainPos[i*3+1]=rand(0,20); rainPos[i*3+2]=rand(-22,22);
+}
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos,3));
+const rain=new THREE.Points(rainGeo, new THREE.PointsMaterial({
+  color:0x7fc4ff,size:0.35,transparent:true,opacity:0.85}));
+rain.visible=false; scene.add(rain);
+
+/* ---- Farol do objetivo ---- */
+const beacon=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,26,20,1,true),
+  new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:0.20,side:THREE.DoubleSide,depthWrite:false}));
+beacon.position.y=13; scene.add(beacon);
+const beaconRing=new THREE.Mesh(new THREE.RingGeometry(1.7,2.2,32),
+  new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:0.8,side:THREE.DoubleSide}));
+beaconRing.rotation.x=-Math.PI/2; beaconRing.position.y=0.1; scene.add(beaconRing);
+
+/* ---- Projéteis (penas) e anel de vento ---- */
+const feathers=[];
+for(let i=0;i<8;i++){
+  const f=ball(0.16,0xffffff,0,-10,0);
+  f.scale.set(0.7,0.35,2.2); f.visible=false;
+  feathers.push({mesh:f, vel:new THREE.Vector3(), life:0});
+}
+const windRing=new THREE.Mesh(new THREE.TorusGeometry(1,0.16,10,32),
+  new THREE.MeshBasicMaterial({color:0xbfe9ff,transparent:true,opacity:0}));
+windRing.visible=false; scene.add(windRing);
+let windAnim=0;
+
+/* ---------------- Sons (WebAudio) ---------------- */
+let audioCtx=null;
+function initAudio(){
+  if(!audioCtx){ try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  if(audioCtx && audioCtx.state==='suspended') audioCtx.resume();
+}
+function tone(freq,dur,type,vol,slideTo,delay){
+  if(!audioCtx) return;
+  const t0=audioCtx.currentTime+(delay||0);
+  const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type=type||'sine'; o.frequency.setValueAtTime(freq,t0);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo,t0+dur);
+  g.gain.setValueAtTime(vol||0.15,t0);
+  g.gain.exponentialRampToValueAtTime(0.001,t0+dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(t0); o.stop(t0+dur+0.05);
+}
+function noiseBurst(dur,vol,freq){
+  if(!audioCtx) return;
+  const n=Math.floor(audioCtx.sampleRate*dur);
+  const buf=audioCtx.createBuffer(1,n,audioCtx.sampleRate);
+  const data=buf.getChannelData(0);
+  for(let i=0;i<n;i++) data[i]=(Math.random()*2-1)*(1-i/n);
+  const src=audioCtx.createBufferSource(); src.buffer=buf;
+  const f=audioCtx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq||800;
+  const g=audioCtx.createGain(); g.gain.value=vol||0.2;
+  src.connect(f); f.connect(g); g.connect(audioCtx.destination);
+  src.start();
+}
+const sfx={
+  pickup:()=>{ tone(880,0.12,'sine',0.18); tone(1320,0.18,'sine',0.18,null,0.09); },
+  talk:()=>{ tone(520,0.09,'triangle',0.15); tone(660,0.09,'triangle',0.15,null,0.1); tone(780,0.14,'triangle',0.15,null,0.2); },
+  wind:()=>noiseBurst(0.45,0.30,600),
+  feather:()=>noiseBurst(0.25,0.15,1800),
+  hit:()=>{ tone(220,0.15,'square',0.12,110); noiseBurst(0.15,0.15,400); },
+  hurt:()=>tone(330,0.25,'sawtooth',0.14,140),
+  flap:()=>noiseBurst(0.18,0.08,500),
+  success:()=>{ [523,659,784,1047].forEach((f,i)=>tone(f,0.28,'triangle',0.18,null,i*0.14)); },
+  cuff:()=>{ tone(1200,0.07,'square',0.12); tone(900,0.1,'square',0.12,null,0.1); },
+  thunder:()=>noiseBurst(1.2,0.35,120),
+  rain:()=>noiseBurst(2.5,0.12,900),
+  denied:()=>tone(200,0.3,'square',0.12,150),
+  pop:()=>tone(600,0.1,'sine',0.2,1000)
+};
+
+/* ---------------- UI / mensagens ---------------- */
+let toastTimer=null;
+function showToast(text, dur){
+  const el=$('toast'); el.textContent=text; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove('show'), dur||4200);
+}
+let warnTimer=null;
+function showWarning(text){
+  const el=$('warning'); el.textContent=text; el.style.display='block';
+  clearTimeout(warnTimer);
+  warnTimer=setTimeout(()=>{ el.style.display='none'; }, 3400);
+}
+function updateHearts(){
+  $('hearts').textContent='❤️'.repeat(state.hearts)+'🖤'.repeat(5-state.hearts);
+}
+const timers=[];
+function schedule(fn,sec){ timers.push({fn:fn,t:sec}); }
+
+function saveGame(){
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify(
+    {mission:state.mission, wing:state.wing, shield:state.shield})); }catch(e){}
+}
+function loadSave(){
+  try{ return JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){ return null; }
+}
+
+/* ---------------- Missões ---------------- */
+const MISSION_TITLES={1:'Missão 1 — Investigação',2:'Missão 2 — Pistas de tinta',
+  3:'Missão 3 — Diabinhos da noite',4:'Missão 4 — O galpão misterioso',
+  5:'Missão 5 — Prenda o Pintor Maluco!',6:'Missão 6 — A nuvem de chuva',
+  7:'Missão 7 — Chuva que limpa tudo!'};
+
+function objectiveText(){
+  if(state.free) return '🪽 Voo livre! Explore a cidade e voe com os moradores!';
+  switch(state.mission){
+    case 1: return 'Fale com os moradores de asa branca ('+state.talked+'/3). Chegue perto de quem tem ❗';
+    case 2: return 'Colete as pistas de tinta branca ('+state.cluesFound+'/3). Siga o farol amarelo!';
+    case 3: return 'Derrote os diabinhos ('+(4-state.devilsLeft)+'/4) com VENTO 💨 (F) e PENA 🪶 (G)!';
+    case 4: return 'Siga as pegadas até o GALPÃO de tinta e descubra o esconderijo!';
+    case 5: return state.cuffed
+      ? 'Leve o Pintor Maluco algemado até a CELA da delegacia! 🔒'
+      : 'Acerte o Pintor Maluco 3 vezes ('+state.painterHits+'/3) com vento/pena e chegue perto para algemar!';
+    case 6: return 'Voe até a nuvem escura 🌧️ e empurre-a até a PRAÇA (encoste nela ou use o vento perto dela)!';
+    case 7: return 'A chuva está lavando a tinta das asas de todo mundo! 🌈';
+  }
+  return '';
+}
+function targetPos(){
+  const p=player.group.position;
+  if(state.free) return null;
+  switch(state.mission){
+    case 1: {
+      let best=null,bd=1e9;
+      residents.forEach(r=>{ if(!r.talked){ const d=dist2D(p,r.group.position); if(d<bd){bd=d;best=r;} }});
+      return best?best.group.position:null;
+    }
+    case 2: {
+      let best=null,bd=1e9;
+      clues.forEach(c=>{ if(!c.found){ const d=dist2D(p,c.group.position); if(d<bd){bd=d;best=c;} }});
+      return best?best.group.position:null;
+    }
+    case 3: {
+      let best=null,bd=1e9;
+      devils.forEach(d=>{ if(d.alive){ const dd=dist2D(p,d.group.position); if(dd<bd){bd=dd;best=d;} }});
+      return best?best.group.position:null;
+    }
+    case 4: return WAREHOUSE_DOOR;
+    case 5: return state.cuffed ? CELL : painter.group.position;
+    case 6: return cloud.position;
+    case 7: return new THREE.Vector3(0,0,0);
+  }
+  return null;
+}
+function updateObjective(){
+  $('objTitle').textContent = state.free ? 'Voo Livre' : MISSION_TITLES[state.mission];
+  $('objText').textContent = objectiveText();
+}
+
+function spawnDevils(){
+  const spots=[[10,10],[-12,6],[8,-14],[-6,-12]];
+  devils.forEach(function(d,i){
+    d.hp=2; d.alive=true; d.knock.set(0,0,0);
+    d.group.position.set(spots[i][0],2.4,spots[i][1]);
+    d.group.visible=true;
+  });
+  state.devilsLeft=4;
+}
+function clearDevils(){ devils.forEach(d=>{ d.alive=false; d.group.visible=false; }); }
+
+function setMission(n){
+  state.mission=n; state.free=false;
+  // estado do mundo conforme a missão (também serve p/ "continuar")
+  residents.forEach(r=>{ r.marker.visible = (n===1 && !r.talked); });
+  clues.forEach(c=>{ c.group.visible = (n===2 && !c.found); });
+  if(n!==3) clearDevils();
+  painter.group.visible = (n>=5);
+  painterState.active = (n===5 && !state.cuffed);
+  if(n>=6){ // pintor já preso na cela
+    state.cuffed=true; painterState.active=false;
+    painter.group.position.set(CELL.x,0,CELL.z-1);
+    painter.group.rotation.y=0;
+    cuffLabel.visible=false; stunLabel.visible=false;
+  }
+  cloud.visible = (n===6);
+  if(n===6){ cloud.position.set(30,17,-26); cloudVel.set(0,0,0); state.cloudDone=false; }
+  if(n===1) state.hour=10;
+  if(n===2) state.hour=12;
+  if(n===3){ state.hour=21; spawnDevils(); }
+  if(n===4) state.hour=9;
+  if(n===5 && !state.cuffed){ state.hour=11; painter.group.position.copy(WAREHOUSE_DOOR); }
+  if(n===6) state.hour=15;
+  updateObjective(); saveGame();
+}
+
+function completeMission(next, message, delay){
+  if(state.transitioning) return;
+  state.transitioning=true;
+  sfx.success();
+  if(message) showToast(message, 5200);
+  schedule(()=>{ state.transitioning=false; setMission(next); }, delay||1.6);
+}
+
+/* ---------------- Entrada (teclado / toque / mouse) ---------------- */
+const keys={};
+let camYaw=-Math.PI*0.75, camPitch=0.38;
+const joy={x:0,y:0};
+const btnHold={up:false,down:false,turbo:false};
+
+addEventListener('keydown',e=>{
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+  if(e.repeat) return;
+  keys[e.code]=true;
+  if(!state.started) return;
+  if(e.code==='Space' && !state.flying) tryTakeoff();
+  if(e.code==='KeyV') toggleFly();
+  if(e.code==='KeyF') attackWind();
+  if(e.code==='KeyG') attackFeather();
+  if(e.code==='KeyB') toggleBird();
+});
+addEventListener('keyup',e=>{ keys[e.code]=false; });
+
+// câmera com arrastar; clique rápido = vento
+let dragInfo=null;
+renderer.domElement.addEventListener('pointerdown',e=>{
+  dragInfo={x:e.clientX,y:e.clientY,moved:0,t:performance.now()};
+});
+addEventListener('pointermove',e=>{
+  if(!dragInfo) return;
+  const dx=e.clientX-dragInfo.x, dy=e.clientY-dragInfo.y;
+  dragInfo.moved+=Math.abs(dx)+Math.abs(dy);
+  camYaw-=dx*0.005;
+  camPitch=clamp(camPitch+dy*0.004,0.08,1.15);
+  dragInfo.x=e.clientX; dragInfo.y=e.clientY;
+});
+addEventListener('pointerup',e=>{
+  if(dragInfo && state.started && dragInfo.moved<6 && performance.now()-dragInfo.t<300
+     && e.target===renderer.domElement) attackWind();
+  dragInfo=null;
+});
+
+// joystick virtual
+(function(){
+  const base=$('joystick'), knob=$('joyKnob');
+  let pid=null;
+  function setKnob(dx,dy){ knob.style.transform='translate(calc(-50% + '+dx+'px), calc(-50% + '+dy+'px))'; }
+  base.addEventListener('pointerdown',e=>{ pid=e.pointerId; base.setPointerCapture(pid); move(e); });
+  base.addEventListener('pointermove',e=>{ if(e.pointerId===pid) move(e); });
+  function end(e){ if(e.pointerId===pid){ pid=null; joy.x=0; joy.y=0; setKnob(0,0); } }
+  base.addEventListener('pointerup',end); base.addEventListener('pointercancel',end);
+  function move(e){
+    const r=base.getBoundingClientRect();
+    let dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
+    const len=Math.hypot(dx,dy), max=r.width/2-8;
+    if(len>max){ dx*=max/len; dy*=max/len; }
+    joy.x=dx/max; joy.y=dy/max;
+    setKnob(dx,dy);
+  }
+})();
+document.querySelectorAll('.tbtn').forEach(function(btn){
+  const act=btn.dataset.act;
+  btn.addEventListener('pointerdown',e=>{
+    e.preventDefault(); initAudio();
+    if(act==='fly') toggleFly();
+    else if(act==='wind') attackWind();
+    else if(act==='feather') attackFeather();
+    else if(act==='bird') toggleBird();
+    else { btnHold[act]=true; btn.classList.add('on'); }
+  });
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>
+    btn.addEventListener(ev,()=>{ if(btnHold[act]!==undefined){ btnHold[act]=false; btn.classList.remove('on'); } }));
+});
+if('ontouchstart' in window || navigator.maxTouchPoints>0) document.body.classList.add('touch');
+
+/* ---------------- Ações do jogador ---------------- */
+function isNight(){ return state.hour<6 || state.hour>=18.5; }
+function blackWingBlocked(){
+  if(state.wing!=='preto') return false;
+  if(isNight()) return false;                                   // à noite pode
+  if(dist2D(player.group.position,HOUSE)>18) return false;     // longe de casa pode
+  if(player.group.position.y>12) return false;                  // escondido lá no alto pode
+  return true;
+}
+function warnBlackWing(){
+  if(state.warnTimer>0) return;
+  state.warnTimer=3.5; sfx.denied();
+  showWarning('🏠 Sua família não deixa voar de dia perto de casa! Voe à noite, bem alto ou longe de casa.');
+}
+function tryTakeoff(){
+  if(state.flying) return;
+  if(blackWingBlocked()){ warnBlackWing(); return; }
+  state.flying=true; state.landing=false; sfx.flap();
+}
+function toggleFly(){
+  if(!state.started) return;
+  initAudio();
+  if(state.flying){ state.landing=true; }
+  else tryTakeoff();
+}
+function toggleBird(){
+  if(!state.started) return;
+  initAudio();
+  state.bird=!state.bird;
+  beak.visible=state.bird;
+  sfx.pop();
+  showToast(state.bird?'🐦 Você virou um passarinho! Pequeno e rapidinho para voar!'
+                      :'🪽 Você voltou a ser o policial de asas!',2600);
+}
+function facingDir(){
+  return new THREE.Vector3(Math.sin(playerState.heading),0,Math.cos(playerState.heading));
+}
+function attackWind(){
+  if(!state.started || state.windCd>0) return;
+  initAudio();
+  state.windCd=0.8; sfx.wind();
+  const p=player.group.position, dir=facingDir();
+  windRing.position.copy(p).add(new THREE.Vector3(0,1.6,0)).add(dir.clone().multiplyScalar(2));
+  windRing.lookAt(windRing.position.clone().add(dir));
+  windRing.visible=true; windAnim=0.45;
+  // empurra a nuvem em direção à praça
+  if(state.mission===6 && cloud.visible && p.distanceTo(cloud.position)<16){
+    const toPlaza=new THREE.Vector3(-cloud.position.x,0,-cloud.position.z).normalize();
+    cloudVel.add(toPlaza.multiplyScalar(7));
+    showToast('💨 O vento empurrou a nuvem para a praça!',1800);
+  }
+  devils.forEach(function(d){
+    if(!d.alive) return;
+    const to=d.group.position.clone().sub(p); to.y=0;
+    if(to.length()<8 && to.normalize().dot(dir)>0.25) hitDevil(d,dir);
+  });
+  if(state.mission===5 && painterState.active){
+    const to=painter.group.position.clone().sub(p); to.y=0;
+    if(to.length()<8 && to.normalize().dot(dir)>0.25) hitPainter(dir);
+  }
+}
+function attackFeather(){
+  if(!state.started || state.featherCd>0) return;
+  initAudio();
+  const f=feathers.find(x=>x.life<=0);
+  if(!f) return;
+  state.featherCd=0.45; sfx.feather();
+  const dir=facingDir();
+  f.mesh.position.copy(player.group.position).add(new THREE.Vector3(0,1.8,0)).add(dir.clone().multiplyScalar(1));
+  f.mesh.rotation.y=playerState.heading;
+  f.mesh.material=new THREE.MeshLambertMaterial({color:WING_COLORS[state.wing]});
+  f.vel.copy(dir).multiplyScalar(30); f.vel.y=2;
+  f.life=1.4; f.mesh.visible=true;
+}
+function hitDevil(d,dir){
+  d.hp--; sfx.hit();
+  d.knock.add(dir.clone().multiplyScalar(14)); d.knock.y=5;
+  if(d.hp<=0){
+    d.alive=false; d.group.visible=false;
+    state.devilsLeft--; sfx.pop();
+    updateObjective();
+    if(state.devilsLeft<=0 && state.mission===3){
+      completeMission(4,'🌅 Você espantou todos os diabinhos! Amanheceu... as pegadas de tinta levam a algum lugar. Siga o farol!',2.2);
+    } else {
+      showToast('👹 Diabinho derrotado! Faltam '+state.devilsLeft+'.',2400);
+    }
+  } else {
+    showToast('💨 Acertou o diabinho! Mais um golpe!',1600);
+  }
+}
+function hitPainter(dir){
+  if(painterState.stunned>0) return;
+  state.painterHits++; sfx.hit();
+  painter.group.position.add(dir.clone().multiplyScalar(2.2));
+  updateObjective();
+  if(state.painterHits>=3){
+    painterState.stunned=14; stunLabel.visible=true;
+    showToast('💫 O Pintor Maluco ficou tonto! Chegue perto dele para algemar! ⛓️',4200);
+  } else {
+    showToast('🎨 Acertou o Pintor Maluco! ('+state.painterHits+'/3) Ele está fugindo!',2400);
+  }
+}
+function hurtPlayer(fromPos){
+  if(state.hurtCd>0) return;
+  state.hurtCd=1.2; state.hearts--; updateHearts(); sfx.hurt();
+  $('flash').style.opacity=1;
+  setTimeout(()=>$('flash').style.opacity=0,160);
+  const away=player.group.position.clone().sub(fromPos); away.y=0;
+  if(away.lengthSq()>0) player.group.position.add(away.normalize().multiplyScalar(3));
+  if(state.hearts<=0){
+    state.hearts=5; updateHearts();
+    player.group.position.set(STATION.x,0,STATION.z+10);
+    state.flying=false; state.landing=false;
+    showToast('🏥 Você desmaiou e acordou na delegacia, com os corações cheios. Vamos de novo, herói!',4600);
+  } else {
+    showToast('💔 Ai! Você perdeu um coração. Restam '+state.hearts+'.',2200);
+  }
+}
+
+/* ---------------- Tela inicial ---------------- */
+function applyAppearance(){
+  player.wingMat.color.setHex(WING_COLORS[state.wing]);
+  drawShield();
+}
+document.querySelectorAll('#wingOptions .wingBtn').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    document.querySelectorAll('#wingOptions .wingBtn').forEach(b=>b.classList.remove('sel'));
+    btn.classList.add('sel');
+    state.wing=btn.dataset.wing;
+    $('blackNote').style.display = state.wing==='preto' ? 'block' : 'none';
+    initAudio(); sfx.pop();
+  });
+});
+document.querySelectorAll('#shieldOptions .shieldBtn').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    document.querySelectorAll('#shieldOptions .shieldBtn').forEach(b=>b.classList.remove('sel'));
+    btn.classList.add('sel');
+    state.shield=btn.dataset.shield;
+    initAudio(); sfx.pop();
+  });
+});
+(function(){
+  const save=loadSave();
+  if(save && save.mission>1){
+    $('btnContinue').style.display='block';
+    $('btnContinue').textContent='▶️ Continuar na Missão '+save.mission;
+  }
+})();
+function startGame(continuing){
+  initAudio();
+  const save=continuing?loadSave():null;
+  if(save){ state.wing=save.wing||state.wing; state.shield=save.shield||state.shield; }
+  applyAppearance();
+  $('startScreen').style.display='none';
+  $('hud').style.display='block';
+  state.started=true;
+  state.hearts=5; updateHearts();
+  player.group.position.set(-19,0,19);
+  playerState.heading=Math.PI*0.75;
+  camYaw=-Math.PI/4; camPitch=0.38;
+  if(save && save.mission>1){
+    state.talked=3; state.cluesFound=3;
+    if(save.mission>=7){
+      setMission(6);
+      cloud.position.set(0,17,0);
+      showToast('🌧️ A nuvem chegou à praça! A chuva vai lavar a tinta!',4200);
+    } else {
+      setMission(save.mission);
+      showToast('▶️ Bem-vindo de volta, policial! Continue a Missão '+save.mission+'.',4200);
+    }
+  } else {
+    state.talked=0; state.cluesFound=0; state.painterHits=0; state.cuffed=false;
+    residents.forEach(r=>{ r.talked=false; });
+    clues.forEach(c=>{ c.found=false; });
+    setMission(1);
+    showToast('🪽 Alguém pintou as asas da cidade de branco! Fale com os moradores (❗) para investigar.',5600);
+    if(state.wing==='preto') schedule(()=>showToast('🏠 Lembre: asa preta só voa de dia longe de casa ou bem alto, escondido!',5200),6);
+  }
+}
+$('btnStart').addEventListener('click',()=>startGame(false));
+$('btnContinue').addEventListener('click',()=>startGame(true));
+$('btnFree').addEventListener('click',function(){
+  $('victory').style.display='none';
+  state.free=true; rain.visible=false; cloud.visible=false;
+  updateObjective(); saveGame();
+  showToast('🪽 Voo livre! Aperte Espaço para voar e B para virar passarinho. Divirta-se!',5200);
+});
+$('btnAgain').addEventListener('click',function(){
+  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+  location.reload();
+});
+
+/* ---------------- Dia e noite ---------------- */
+const SKY_STOPS=[
+  [0,0x16264d],[5,0x16264d],[6.5,0xffb27d],[8,0x87ceeb],[16.5,0x87ceeb],
+  [18.5,0xff9e6b],[20,0x1b2c55],[24,0x16264d]
+];
+const _c1=new THREE.Color(), _c2=new THREE.Color();
+function skyColor(hour){
+  for(let i=0;i<SKY_STOPS.length-1;i++){
+    const a=SKY_STOPS[i], b=SKY_STOPS[i+1];
+    if(hour>=a[0] && hour<=b[0]){
+      _c1.setHex(a[1]); _c2.setHex(b[1]);
+      return _c1.lerp(_c2,(hour-a[0])/(b[0]-a[0]));
+    }
+  }
+  return _c1.setHex(0x87ceeb);
+}
+function updateDayNight(dt){
+  // o relógio anda devagar; nas missões de dia/noite ele fica na faixa certa
+  state.hour += dt*(24/420);
+  if(state.mission===3 && !state.free) state.hour=clamp(state.hour,20,23.4);
+  else if(!state.free && state.mission!==7) state.hour=clamp(state.hour,7.5,17.4);
+  if(state.hour>=24) state.hour-=24;
+
+  const col=skyColor(state.hour);
+  scene.background.copy(col); scene.fog.color.copy(col);
+  const theta=(state.hour-6)/12*Math.PI;
+  const sunH=Math.sin(theta);
+  sun.position.set(Math.cos(theta)*110, Math.max(sunH,0.04)*110, 45);
+  sun.intensity=clamp(sunH,0,1)*1.05;
+  moonLight.intensity=isNight()?0.4:0;
+  hemi.intensity=0.32+clamp(sunH,0,1)*0.55;
+  sunBall.position.set(Math.cos(theta)*170, sunH*150, -90);
+  sunBall.visible=sunH>-0.08;
+  moonBall.position.set(-Math.cos(theta)*170, -sunH*140+30, -90);
+  moonBall.visible=isNight();
+  starMat.opacity=isNight()?0.95:0;
+  lampMats.forEach(m=>{ m.emissive.setHex(isNight()?0xffca55:0x000000); });
+  familyRing.visible = state.started && state.wing==='preto' && !isNight();
+  const hh=Math.floor(state.hour), mm=Math.floor((state.hour-hh)*60);
+  $('clock').textContent=(isNight()?'🌙 Noite ':'☀️ Dia ')+
+    String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+}
+
+/* ---------------- Atualizações ---------------- */
+function applyCollisions(pos, radius){
+  colliders.forEach(function(c){
+    if(pos.y>=c.h) return;
+    const dx=pos.x-c.x, dz=pos.z-c.z;
+    const px=c.hw+radius-Math.abs(dx), pz=c.hd+radius-Math.abs(dz);
+    if(px>0 && pz>0){
+      if(px<pz) pos.x=c.x+(dx>=0?1:-1)*(c.hw+radius);
+      else pos.z=c.z+(dz>=0?1:-1)*(c.hd+radius);
+    }
+  });
+  pos.x=clamp(pos.x,-58,58); pos.z=clamp(pos.z,-58,58);
+}
+function angleLerp(a,b,t){
+  let d=(b-a)%(Math.PI*2);
+  if(d>Math.PI)d-=Math.PI*2; if(d<-Math.PI)d+=Math.PI*2;
+  return a+d*t;
+}
+
+function updatePlayer(dt,t){
+  const p=player.group.position;
+  let ix=0, iz=0;
+  if(keys['KeyW']||keys['ArrowUp']) iz+=1;
+  if(keys['KeyS']||keys['ArrowDown']) iz-=1;
+  if(keys['KeyA']||keys['ArrowLeft']) ix-=1;
+  if(keys['KeyD']||keys['ArrowRight']) ix+=1;
+  ix+=joy.x; iz+=-joy.y;
+  const len=Math.hypot(ix,iz);
+  if(len>1){ ix/=len; iz/=len; }
+  const turbo=(keys['ShiftLeft']||keys['ShiftRight']||btnHold.turbo)?1.8:1;
+  const speed=(state.flying?13:9)*(state.bird?1.65:1)*turbo;
+  const fx=-Math.sin(camYaw), fz=-Math.cos(camYaw);
+  const rx=-fz, rz=fx;
+  const mx=fx*iz+rx*ix, mz=fz*iz+rz*ix;
+  const moving=Math.hypot(mx,mz)>0.08;
+  if(moving){
+    p.x+=mx*speed*dt; p.z+=mz*speed*dt;
+    playerState.heading=angleLerp(playerState.heading, Math.atan2(mx,mz), Math.min(1,dt*10));
+  }
+  playerState.speedWalk=moving?speed:0;
+  player.group.rotation.y=playerState.heading;
+  player.group.rotation.x=state.flying&&moving?0.22:0;
+
+  // vertical
+  const up=keys['Space']||keys['KeyE']||btnHold.up;
+  const down=keys['KeyC']||keys['KeyQ']||btnHold.down;
+  if(state.flying){
+    if(blackWingBlocked()){
+      warnBlackWing();
+      playerState.velY=-6.5;               // a família viu! tem que descer
+    } else if(state.landing){
+      playerState.velY=-7.5;
+    } else if(up) playerState.velY=8.5*turbo;
+    else if(down) playerState.velY=-8;
+    else if(p.y<2.3) playerState.velY=4.5; // decola até a altura de voo
+    else playerState.velY=lerp(playerState.velY,Math.sin(t*2.2)*0.7,dt*5); // flutua
+    p.y+=playerState.velY*dt;
+    if(p.y>=30){ p.y=30; playerState.velY=0; }
+    if(p.y<=0){
+      p.y=0; playerState.velY=0;
+      if(state.landing||down||blackWingBlocked()){ state.flying=false; state.landing=false; }
+    }
+  } else {
+    p.y=0; playerState.velY=0;
+  }
+  applyCollisions(p,0.7);
+
+  // tamanho (passarinho) e bater de asas
+  const targetScale=state.bird?0.38:1;
+  const s=lerp(player.group.scale.x,targetScale,Math.min(1,dt*7));
+  player.group.scale.set(s,s,s);
+  if(state.flying) flapWings(player,t,state.bird?26:15,0.85,0);
+  else if(moving) flapWings(player,t,7,0.25,0.15);
+  else flapWings(player,t,2.2,0.1,0.2);
+  // perninhas andando
+  const swing=moving&&!state.flying?Math.sin(t*11)*0.55:0;
+  player.legL.rotation.x=swing; player.legR.rotation.x=-swing;
+  player.armL.rotation.x=-swing*0.8; player.armR.rotation.x=swing*0.8;
+}
+
+function updateResidents(dt,t){
+  residents.forEach(function(r,i){
+    const g=r.group;
+    if(state.celebrating){
+      const a=t*0.45+r.phase, rad=10+(i%3)*3.5;
+      const tx=Math.cos(a)*rad, tz=Math.sin(a)*rad, ty=7.5+Math.sin(t*1.6+r.phase)*1.4;
+      g.position.x=lerp(g.position.x,tx,Math.min(1,dt*1.6));
+      g.position.z=lerp(g.position.z,tz,Math.min(1,dt*1.6));
+      g.position.y=lerp(g.position.y,ty,Math.min(1,dt*1.6));
+      g.rotation.y=angleLerp(g.rotation.y,Math.atan2(-Math.sin(a),Math.cos(a))+Math.PI/2,dt*3);
+      flapWings(r,t,15,0.85,0);
+    } else if(state.mission===7){
+      const a=i/residents.length*Math.PI*2;
+      const tx=Math.cos(a)*8.5, tz=Math.sin(a)*8.5;
+      g.position.x=lerp(g.position.x,tx,Math.min(1,dt*1.2));
+      g.position.z=lerp(g.position.z,tz,Math.min(1,dt*1.2));
+      g.position.y=0;
+      g.rotation.y=angleLerp(g.rotation.y,Math.atan2(-tx,-tz),dt*3);
+      flapWings(r,t,6,0.4,0.2);
+    } else {
+      g.position.y=Math.abs(Math.sin(t*2+r.phase))*0.05;
+      flapWings(r,t,2.4,0.12,0.55);        // asa pintada: caída, não voa
+      animateDrips(r,dt);
+      if(r.marker.visible) r.marker.position.y=3.9+Math.sin(t*3.4+r.phase)*0.22;
+      const d=dist2D(g.position,player.group.position);
+      if(d<6) g.rotation.y=angleLerp(g.rotation.y,
+        Math.atan2(player.group.position.x-g.position.x,player.group.position.z-g.position.z),dt*4);
+    }
+  });
+  family.forEach(function(f,i){
+    flapWings(f,t,2.6,0.16,0.1);
+    f.armR.rotation.z=-2.4+Math.sin(t*5+i*2)*0.45;   // acenando
+  });
+}
+
+function updatePainter(dt,t){
+  if(!painter.group.visible) return;
+  const g=painter.group, p=player.group.position;
+  flapWings(painter,t,state.cuffed&&state.mission===5?11:3,0.35,0.3);
+  if(state.mission===5 && state.cuffed){
+    const dir=facingDir();
+    const tx=p.x-dir.x*2.0, tz=p.z-dir.z*2.0;
+    const ty=p.y>1.2?p.y-2.4:0;
+    if(Math.hypot(g.position.x-tx,g.position.z-tz)>16) g.position.set(tx,ty,tz);
+    g.position.x=lerp(g.position.x,tx,Math.min(1,dt*4.5));
+    g.position.z=lerp(g.position.z,tz,Math.min(1,dt*4.5));
+    g.position.y=lerp(g.position.y,ty,Math.min(1,dt*4.5));
+    g.rotation.y=angleLerp(g.rotation.y,playerState.heading,dt*5);
+  } else if(state.mission===5 && painterState.active){
+    if(painterState.stunned>0){
+      painterState.stunned-=dt;
+      g.rotation.z=Math.sin(t*9)*0.09;
+      stunLabel.position.y=4.1+Math.sin(t*5)*0.2;
+      if(painterState.stunned<=0){
+        stunLabel.visible=false; state.painterHits=2; updateObjective();
+        showToast('🎨 O Pintor Maluco acordou e fugiu! Acerte mais 1 vez!',3200);
+      }
+    } else {
+      g.rotation.z=0;
+      const away=g.position.clone().sub(p); away.y=0;
+      const d=away.length();
+      if(d<24 && d>0.01){
+        away.normalize();
+        // desvia para não ficar preso nos cantos
+        away.x+=Math.sin(t*0.9)*0.35; away.z+=Math.cos(t*0.7)*0.35; away.normalize();
+        g.position.add(away.multiplyScalar(7.3*dt));
+        g.rotation.y=angleLerp(g.rotation.y,Math.atan2(away.x,away.z),dt*6);
+      }
+      g.position.y=Math.abs(Math.sin(t*10))*0.14;
+      applyCollisions(g.position,0.7);
+    }
+  } else {
+    g.rotation.z=0;
+    if(state.mission>=6) g.rotation.y=Math.sin(t*0.8)*0.4; // preso, olhando as grades
+  }
+}
+
+function updateDevils(dt,t){
+  const p=player.group.position;
+  devils.forEach(function(d){
+    if(!d.alive) return;
+    const g=d.group;
+    const to=p.clone().sub(g.position); to.y=0;
+    const dist=to.length();
+    if(dist>1.7) g.position.add(to.normalize().multiplyScalar(5.4*dt));
+    g.position.add(d.knock.clone().multiplyScalar(dt));
+    d.knock.multiplyScalar(Math.max(0,1-dt*3.2));
+    const targetY=clamp(p.y+2.1,1.9,26)+Math.sin(t*3.2+d.phase)*0.4;
+    g.position.y=lerp(g.position.y,targetY,Math.min(1,dt*2.6));
+    g.rotation.y=angleLerp(g.rotation.y,Math.atan2(p.x-g.position.x,p.z-g.position.z),dt*5);
+    g.rotation.z=Math.sin(t*6+d.phase)*0.14;
+    applyCollisions(g.position,0.6);
+    if(dist<1.9 && Math.abs(g.position.y-(p.y+1.4))<2.6) hurtPlayer(g.position);
+  });
+}
+
+function updateFeathers(dt){
+  feathers.forEach(function(f){
+    if(f.life<=0) return;
+    f.life-=dt;
+    f.vel.y-=5*dt;
+    f.mesh.position.add(f.vel.clone().multiplyScalar(dt));
+    f.mesh.rotation.x+=dt*9;
+    if(f.life<=0 || f.mesh.position.y<0.1){ f.life=0; f.mesh.visible=false; return; }
+    devils.forEach(function(d){
+      if(d.alive && f.mesh.position.distanceTo(d.group.position.clone().add(new THREE.Vector3(0,1.4,0)))<1.7){
+        f.life=0; f.mesh.visible=false;
+        hitDevil(d,f.vel.clone().setY(0).normalize());
+      }
+    });
+    if(state.mission===5 && painterState.active && f.life>0 &&
+       f.mesh.position.distanceTo(painter.group.position.clone().add(new THREE.Vector3(0,1.4,0)))<1.7){
+      f.life=0; f.mesh.visible=false;
+      hitPainter(f.vel.clone().setY(0).normalize());
+    }
+  });
+}
+
+function triggerRain(){
+  setMission(7);
+  cloud.visible=true;
+  rain.visible=true;
+  state.finalTimer=0; state.colorized=false;
+  sfx.thunder(); sfx.rain();
+  showToast('🌧️ A nuvem chegou à praça! A chuva está lavando a tinta branca das asas!',5600);
+}
+function updateCloudAndRain(dt,t){
+  if(state.mission===6 && cloud.visible){
+    const p=player.group.position;
+    // empurrar encostando (voando perto da nuvem)
+    const toCloud=cloud.position.clone().sub(p);
+    const d=toCloud.length();
+    if(state.flying && d<7.5 && d>0.01){
+      cloudVel.add(toCloud.normalize().multiplyScalar(26*dt));
+    }
+    cloudVel.multiplyScalar(Math.max(0,1-dt*0.55));
+    cloud.position.add(cloudVel.clone().multiplyScalar(dt));
+    cloud.position.x=clamp(cloud.position.x,-52,52);
+    cloud.position.z=clamp(cloud.position.z,-52,52);
+    cloud.position.y=lerp(cloud.position.y,17+Math.sin(t*1.3)*0.5,dt*2);
+    if(Math.hypot(cloud.position.x,cloud.position.z)<11) triggerRain();
+  }
+  if(state.mission===7){
+    cloud.position.x=lerp(cloud.position.x,0,dt*1.5);
+    cloud.position.z=lerp(cloud.position.z,0,dt*1.5);
+    cloud.position.y=lerp(cloud.position.y,17,dt*1.5);
+    state.finalTimer+=dt;
+    if(state.finalTimer>3.5 && !state.colorized){
+      state.colorized=true;
+      residents.forEach(function(r,i){
+        r.wingMat.color.setHex(RESIDENT_WING_FINAL[i]);
+        r.drips.forEach(dr=>dr.visible=false);
+      });
+      sfx.success();
+      showToast('🌈 Olha só! As asas voltaram a ser coloridas!',4200);
+    }
+    if(state.finalTimer>6 && !state.celebrating){
+      state.celebrating=true;
+      showToast('🪽 Todo mundo voando de novo! Você conseguiu, policial!',4600);
+    }
+    if(state.finalTimer>10 && !state.victoryShown){
+      state.victoryShown=true;
+      $('victory').style.display='flex';
+      sfx.success();
+    }
+  }
+  if(rain.visible){
+    const pos=rainGeo.attributes.position.array;
+    for(let i=0;i<RAIN_N;i++){
+      pos[i*3+1]-=dt*26;
+      if(pos[i*3+1]<0) pos[i*3+1]=20;
+    }
+    rainGeo.attributes.position.needsUpdate=true;
+  }
+}
+
+function checkMissionTriggers(){
+  const p=player.group.position;
+  if(state.mission===1){
+    residents.forEach(function(r){
+      if(!r.talked && p.y<4 && dist2D(p,r.group.position)<3.4){
+        r.talked=true; r.marker.visible=false; state.talked++;
+        sfx.talk(); updateObjective();
+        if(state.talked>=3){
+          showToast(RESIDENT_LINES[r.index],4600);
+          completeMission(2,'🔎 Você ouviu os moradores! Agora colete 3 pistas de tinta branca pela cidade.',3.4);
+        } else {
+          showToast(RESIDENT_LINES[r.index]+'  ('+state.talked+'/3 moradores)',5200);
+        }
+      }
+    });
+  } else if(state.mission===2){
+    clues.forEach(function(c){
+      if(!c.found && p.y<4 && dist2D(p,c.group.position)<2.8){
+        c.found=true; c.group.visible=false; state.cluesFound++;
+        sfx.pickup(); updateObjective();
+        if(state.cluesFound>=3){
+          showToast('🔎 Pista encontrada: '+c.name+'!',3400);
+          completeMission(3,'🌙 As pistas mostram que o culpado age à noite... e olha: escureceu! Diabinhos apareceram na praça! Derrote-os com vento (F) e pena (G)!',3.2);
+        } else {
+          showToast('🔎 Pista encontrada: '+c.name+'! ('+state.cluesFound+'/3)',4200);
+        }
+      }
+    });
+  } else if(state.mission===4){
+    if(dist2D(p,WAREHOUSE_DOOR)<5){
+      completeMission(5,'😱 É o PINTOR MALUCO! Ele pintava as asas de branco à noite! Acerte-o 3 vezes com vento/pena para deixá-lo tonto!',2.6);
+    }
+  } else if(state.mission===5){
+    if(!state.cuffed && painterState.stunned>0 && dist2D(p,painter.group.position)<3 && p.y<4){
+      state.cuffed=true; painterState.active=false; painterState.stunned=0;
+      stunLabel.visible=false; cuffLabel.visible=true;
+      sfx.cuff(); updateObjective();
+      showToast('⛓️ Algemado! Agora leve o Pintor Maluco até a CELA da delegacia. Ele vai atrás de você (até voando!).',5600);
+    } else if(state.cuffed && dist2D(p,CELL)<4.6 && p.y<4){
+      cuffLabel.visible=false;
+      completeMission(6,'🔒 Pintor Maluco preso na cela! Mas as asas ainda estão brancas... Traga a nuvem escura de chuva até a praça para lavar a tinta!',2.6);
+    }
+  }
+}
+
+function updateHUDGuia(){
+  const target=targetPos();
+  const p=player.group.position;
+  if(!target || state.free){
+    beacon.visible=false; beaconRing.visible=false;
+    $('objDist').textContent=state.free?'A cidade é sua, herói! 🏙️':'';
+    $('arrow').style.opacity=0;
+    return;
+  }
+  beacon.visible=true; beaconRing.visible=true;
+  beacon.position.x=target.x; beacon.position.z=target.z;
+  beaconRing.position.x=target.x; beaconRing.position.z=target.z;
+  const dx=target.x-p.x, dz=target.z-p.z;
+  const dist=Math.hypot(dx,dz);
+  const worldAng=Math.atan2(dx,dz);
+  const camAng=Math.atan2(-Math.sin(camYaw),-Math.cos(camYaw));
+  let rel=worldAng-camAng;
+  $('arrow').style.opacity=1;
+  $('arrow').style.transform='rotate('+(-rel*180/Math.PI)+'deg)';
+  $('objDist').textContent='Siga a seta e o farol amarelo — faltam '+Math.round(dist)+' passos';
+}
+
+/* ---------------- Loop principal ---------------- */
+const clockT=new THREE.Clock();
+let elapsed=0;
+camera.position.set(-32,10,32);
+camera.lookAt(-19,2,19);
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clockT.getDelta(),0.05);
+  elapsed+=dt;
+  const t=elapsed;
+
+  // temporizadores agendados
+  for(let i=timers.length-1;i>=0;i--){
+    timers[i].t-=dt;
+    if(timers[i].t<=0){ const fn=timers[i].fn; timers.splice(i,1); fn(); }
+  }
+  state.windCd=Math.max(0,state.windCd-dt);
+  state.featherCd=Math.max(0,state.featherCd-dt);
+  state.hurtCd=Math.max(0,state.hurtCd-dt);
+  state.warnTimer=Math.max(0,state.warnTimer-dt);
+  if(state.started && state.hearts<5){
+    state.healTimer+=dt;
+    if(state.healTimer>25){ state.healTimer=0; state.hearts++; updateHearts();
+      showToast('❤️ Você recuperou um coração!',2000); }
+  }
+
+  updateDayNight(dt);
+
+  if(state.started){
+    updatePlayer(dt,t);
+    checkMissionTriggers();
+    updateHUDGuia();
+  }
+  updateResidents(dt,t);
+  updatePainter(dt,t);
+  updateDevils(dt,t);
+  updateFeathers(dt);
+  updateCloudAndRain(dt,t);
+
+  // detalhes vivos da cidade
+  water.rotation.y+=dt*0.4;
+  water.position.y=0.95+Math.sin(t*2.4)*0.05;
+  const siren=scene.userData.station.userData.siren;
+  siren.material.emissive.setHex(Math.sin(t*7)>0?0xff2222:0x330000);
+  clues.forEach(function(c,i){ if(c.group.visible) c.label.position.y=2.6+Math.sin(t*3+i)*0.25; });
+  beacon.material.opacity=0.16+Math.sin(t*3.5)*0.07;
+  if(windAnim>0){
+    windAnim-=dt;
+    const k=1-windAnim/0.45;
+    windRing.scale.setScalar(1+k*6);
+    windRing.material.opacity=0.75*(1-k);
+    if(windAnim<=0) windRing.visible=false;
+  }
+
+  // câmera seguindo o jogador
+  if(state.started){
+    const p=player.group.position;
+    const dist=state.bird?11:15.5;
+    const cx=p.x+Math.sin(camYaw)*Math.cos(camPitch)*dist;
+    const cz=p.z+Math.cos(camYaw)*Math.cos(camPitch)*dist;
+    const cy=Math.max(1.4,p.y+Math.sin(camPitch)*dist+1.5);
+    camera.position.x=lerp(camera.position.x,cx,Math.min(1,dt*4.5));
+    camera.position.y=lerp(camera.position.y,cy,Math.min(1,dt*4.5));
+    camera.position.z=lerp(camera.position.z,cz,Math.min(1,dt*4.5));
+    camera.lookAt(p.x,p.y+2.3,p.z);
+  } else {
+    // câmera girando na tela inicial
+    const a=t*0.12;
+    camera.position.set(Math.cos(a)*42,20,Math.sin(a)*42);
+    camera.lookAt(0,3,0);
+  }
+  renderer.render(scene,camera);
+}
+applyAppearance();
+updateHearts();
+animate();
+</script>
+</body>
+</html>

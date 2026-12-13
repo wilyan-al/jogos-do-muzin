@@ -123,6 +123,56 @@
       },
       "tipo": "web",
       "url": "jogos/desenho-do-muzin/"
+    },
+    {
+      "id": "chykengun",
+      "titulo": "Chykengun",
+      "categoria": "Ação",
+      "descricao": "Galinhas x porcos 5v5 contra robôs: invada a base inimiga, roube a maleta de dinheiro e entregue na sua base. Armas engraçadas: lança-ovos, espingarda de milho e canhão de melancia!",
+      "capa": {
+        "emoji": "🐔",
+        "cor": "linear-gradient(135deg,#b45309,#f59e0b)"
+      },
+      "tipo": "web",
+      "url": "jogos/chykengun/",
+      "destaque": true
+    },
+    {
+      "id": "policial-de-asas",
+      "titulo": "Policial de Asas",
+      "categoria": "Aventura",
+      "descricao": "Você é o policial com asas: investigue quem pinta as asas de todo mundo de branco, enfrente diabinhos à noite, prenda o Pintor Maluco e empurre a nuvem de chuva pra limpar as asas da cidade.",
+      "capa": {
+        "emoji": "🪽",
+        "cor": "linear-gradient(135deg,#1d4ed8,#38bdf8)"
+      },
+      "tipo": "web",
+      "url": "jogos/policial-de-asas/",
+      "destaque": true
+    },
+    {
+      "id": "evoluindo-de-cada-vez",
+      "titulo": "Evoluindo de Cada Vez",
+      "categoria": "Aventura",
+      "descricao": "Selva 3D fofinha: escolha abelha, macaco, borboleta, aranha ou vampiro bonzinho, cumpra missões, evolua a cada fase e enfrente o Robô Gigante.",
+      "capa": {
+        "emoji": "🐝",
+        "cor": "linear-gradient(135deg,#166534,#4ade80)"
+      },
+      "tipo": "web",
+      "url": "jogos/evoluindo-de-cada-vez/"
+    },
+    {
+      "id": "chaves-mundo-aberto",
+      "titulo": "As Chaves que Não Gostam de Você",
+      "categoria": "Ação",
+      "descricao": "O astronauta Kiki numa ilha 3D contra chaves malucas vivas: atire, use a espada, amarre com a corda, abra baús, compre armas e enfrente a chave gigante com tentáculos.",
+      "capa": {
+        "emoji": "🔑",
+        "cor": "linear-gradient(135deg,#713f12,#facc15)"
+      },
+      "tipo": "web",
+      "url": "jogos/chaves-mundo-aberto/"
     }
   ]
 }
