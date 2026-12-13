@@ -191,20 +191,20 @@ var RIG={wheelbase:3.2,hitchAhead:0.1,maxArtic:1.15,
 var VEHICLES={
  bau:{id:'bau',nome:'Carreta Baú',emoji:'🚛',desc:'A clássica MUZIN CARGAS. Equilibrada pra aprender.',
    dif:'★★☆☆☆',cor:0xd92632,logo:'MUZIN CARGAS',tipo:'bau',
-   segs:[{len:8.8,wid:2.55,centerOff:4.3,axleDist:6.5}]},
+   segs:[{len:8.8,wid:2.55,centerOff:5.1,axleDist:7.3}]},
  bitrem:{id:'bitrem',nome:'Bitrem',emoji:'🚛🚛',desc:'DOIS baús articulados! Na ré é o desafio máximo.',
-   dif:'★★★★★',cor:0x1d4ed8,logo:'MUZIN BITREM',tipo:'bitrem',
-   segs:[{len:6.4,wid:2.55,centerOff:3.1,axleDist:4.6,nextHitch:6.0},
-         {len:6.4,wid:2.55,centerOff:3.1,axleDist:4.6}]},
+   dif:'★★★★★',cor:0x2563eb,logo:'MUZIN BITREM',tipo:'bitrem',
+   segs:[{len:6.4,wid:2.55,centerOff:3.9,axleDist:5.4,nextHitch:7.7},
+         {len:6.4,wid:2.55,centerOff:3.9,axleDist:5.4}]},
  tanque:{id:'tanque',nome:'Carreta Tanque',emoji:'🛢️',desc:'Tanque cilíndrico, mais curta e ágil nas manobras.',
-   dif:'★★☆☆☆',cor:0x0e7490,logo:'MUZIN LÍQUIDOS',tipo:'tanque',
-   segs:[{len:7.6,wid:2.5,centerOff:3.7,axleDist:5.4}]},
+   dif:'★★☆☆☆',cor:0x0891b2,logo:'MUZIN LÍQUIDOS',tipo:'tanque',
+   segs:[{len:7.6,wid:2.5,centerOff:4.5,axleDist:6.2}]},
  prancha:{id:'prancha',nome:'Carreta Prancha',emoji:'🚜',desc:'Plataforma baixa e longa levando um tratorzinho.',
-   dif:'★★★★☆',cor:0xb45309,logo:'MUZIN PRANCHA',tipo:'prancha',
-   segs:[{len:9.6,wid:2.6,centerOff:4.7,axleDist:7.0}]},
+   dif:'★★★★☆',cor:0xd97706,logo:'MUZIN PRANCHA',tipo:'prancha',
+   segs:[{len:9.6,wid:2.6,centerOff:5.5,axleDist:7.8}]},
  cegonha:{id:'cegonha',nome:'Cegonha',emoji:'🚗',desc:'Dois andares de carrinhos. Longa e larga!',
-   dif:'★★★★☆',cor:0x15803d,logo:'MUZIN AUTOS',tipo:'cegonha',
-   segs:[{len:9.8,wid:2.6,centerOff:4.8,axleDist:7.2}]}
+   dif:'★★★★☆',cor:0x16a34a,logo:'MUZIN AUTOS',tipo:'cegonha',
+   segs:[{len:9.8,wid:2.6,centerOff:5.6,axleDist:8.0}]}
 };
 var VEHICLE_LIST=['bau','bitrem','tanque','prancha','cegonha'];
 function vehOf(s,veh){return veh||(s&&s.vehId?VEHICLES[s.vehId]:VEHICLES.bau);}
@@ -358,9 +358,9 @@ function adaptSpot(phase,veh,arena){
   var len=Math.max(base.len||13.6,ext.total+1.1);
   var wid=Math.max(base.wid||3.7,maxWid+1.15);
   var f=fwd(base.h),rt={x:-f.z,z:f.x},best=null;
-  for(var ai=0;ai<=16;ai++){
+  for(var ai=0;ai<=32;ai++){
     var along=(ai%2===0?1:-1)*Math.ceil(ai/2)*0.45;
-    for(var li=0;li<=4;li++){
+    for(var li=0;li<=12;li++){
       var lat=(li%2===0?1:-1)*Math.ceil(li/2)*0.5;
       var spot={x:base.x+f.x*along+rt.x*lat,z:base.z+f.z*along+rt.z*lat,h:base.h,len:len,wid:wid};
       var parked=parkedRigForSpot(spot,veh);
@@ -499,7 +499,7 @@ var quadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 var quadMesh=new THREE.Mesh(new THREE.PlaneGeometry(2,2),mirrorMatL);
 quadScene.add(quadMesh);
 document.getElementById('game').appendChild(renderer.domElement);
-var hemi=new THREE.HemisphereLight(0xcfe8ff,0x3a4a3a,0.85);scene.add(hemi);
+var hemi=new THREE.HemisphereLight(0xe6f2ff,0x64755f,1.0);scene.add(hemi);
 var sun=new THREE.DirectionalLight(0xfff2d8,1.05);
 sun.position.set(35,55,20);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
@@ -569,8 +569,8 @@ function flat(w,d,color,x,z,ry,op){
 
 function trailerSideTex(logo,accent){
   return canvasTex(512,160,function(g,w,h){
-    g.fillStyle='#f1f5f9';g.fillRect(0,0,w,h);
-    g.fillStyle=accent||'#f59e0b';g.fillRect(0,h-34,w,34);
+    g.fillStyle='#ffffff';g.fillRect(0,0,w,h);
+    g.fillStyle=accent||'#f59e0b';g.fillRect(0,0,w,16);g.fillRect(0,h-34,w,34);
     g.fillStyle='#1e3a8a';g.font='900 52px Arial';g.textAlign='center';
     g.fillText(logo||'MUZIN CARGAS',w/2,78);
     g.font='700 30px Arial';g.fillStyle='#475569';
@@ -601,7 +601,7 @@ function wheel(r){
 var tractor=null,segGroups=[],frontWheels=[],allWheels=[],headlights=[],lightCones=[];
 var cabInterior=null,cabGlass=null,steerWheel=null;
 function buildTractorMesh(veh){
-  var g=new THREE.Group(),red=veh.cor,dark=0x1f2937;
+  var g=new THREE.Group(),red=veh.cor,dark=0x334155;
   g.add(box(4.9,0.5,2.1,dark,0.9,0.62,0));
   g.add(box(1.9,1.55,2.25,red,1.55,1.65,0));
   g.add(box(1.15,0.95,2.1,red,2.95,1.25,0));
@@ -635,18 +635,22 @@ function buildTractorMesh(veh){
   });
   return g;
 }
-function bauMesh(seg,veh,logo){
+var BITREM_CORES=[0x2563eb,0xea580c]; // baú 1 azul, baú 2 laranja
+function bauMesh(seg,veh,logo,accentHex){
   var g=new THREE.Group();
-  var side=trailerSideTex(logo||veh.logo,accentCss(veh.cor)),rear=trailerRearTex();
-  var mats=[new THREE.MeshLambertMaterial({color:0xe8edf5}),
+  var accent=accentHex!==undefined?accentHex:veh.cor;
+  var side=trailerSideTex(logo||veh.logo,accentCss(accent)),rear=trailerRearTex();
+  var mats=[new THREE.MeshLambertMaterial({color:0xf8fafc}),
     new THREE.MeshLambertMaterial({map:rear}),
-    new THREE.MeshLambertMaterial({color:0xdde5ef}),
-    new THREE.MeshLambertMaterial({color:0x334155}),
+    new THREE.MeshLambertMaterial({color:0xffffff}),
+    new THREE.MeshLambertMaterial({color:0x64748b}),
     new THREE.MeshLambertMaterial({map:side}),
     new THREE.MeshLambertMaterial({map:side})];
   var bau=new THREE.Mesh(new THREE.BoxGeometry(seg.len,2.75,seg.wid),mats);
   bau.position.set(-seg.centerOff,2.02,0);bau.castShadow=true;bau.receiveShadow=true;g.add(bau);
-  g.add(box(seg.len+0.1,0.22,seg.wid-0.15,0x1f2937,-seg.centerOff,0.55,0));
+  // faixa colorida no topo/frente pra diferenciar os baús de cima também
+  g.add(box(seg.len+0.06,0.3,seg.wid+0.04,accent,-seg.centerOff,3.28,0));
+  g.add(box(seg.len+0.1,0.22,seg.wid-0.15,0x475569,-seg.centerOff,0.55,0));
   return g;
 }
 function segWheels(g,seg,axleXs){
@@ -671,11 +675,22 @@ function miniCar(color,scale){
 function segmentMesh(seg,veh,idx){
   var g=new THREE.Group(),cx=-seg.centerOff;
   if(veh.tipo==='bau'||veh.tipo==='bitrem'){
-    g.add(bauMesh(seg,veh,veh.tipo==='bitrem'?(idx===0?'MUZIN BITREM 1':'MUZIN BITREM 2'):veh.logo));
-    segWheels(g,seg,veh.tipo==='bitrem'?[cx-seg.len/2+1.5,cx-seg.len/2+2.7]:[-6.1,-7.3]);
+    g.add(bauMesh(seg,veh,veh.tipo==='bitrem'?(idx===0?'MUZIN BITREM 1':'MUZIN BITREM 2'):veh.logo,veh.tipo==='bitrem'?BITREM_CORES[idx]:veh.cor));
+    segWheels(g,seg,veh.tipo==='bitrem'?[cx-seg.len/2+1.5,cx-seg.len/2+2.7]:[-6.9,-8.1]);
+    if(veh.tipo==='bitrem'&&idx===1){
+      // dolly: lança em V do engate até o baú 2 + rodinhas próprias no vão
+      [-0.55,0.55].forEach(function(z){
+        var bar=box(1.9,0.16,0.16,0xea580c,-0.55,0.62,z*0.45);
+        bar.rotation.y=z>0?0.32:-0.32;g.add(bar);
+      });
+      g.add(box(0.5,0.3,1.5,0x64748b,-0.45,0.68,0));
+      [1.0,-1.0].forEach(function(z){
+        var dw=wheel(0.46);dw.position.set(-0.45,0.46,z);g.add(dw);allWheels.push(dw);
+      });
+    }
   }else if(veh.tipo==='tanque'){
     var tank=new THREE.Mesh(new THREE.CylinderGeometry(1.22,1.22,seg.len-0.6,22),
-      new THREE.MeshLambertMaterial({color:0xe8eef4}));
+      new THREE.MeshLambertMaterial({color:0xf4f8fc}));
     tank.rotation.z=PI/2;tank.position.set(cx,1.78,0);tank.castShadow=true;g.add(tank);
     [-1,1].forEach(function(sgn){
       var cap=new THREE.Mesh(new THREE.SphereGeometry(1.22,18,12),
@@ -690,7 +705,7 @@ function segmentMesh(seg,veh,idx){
     var hatch=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.35,14),
       new THREE.MeshLambertMaterial({color:0x475569}));
     hatch.position.set(cx,3.08,0);g.add(hatch);
-    g.add(box(seg.len-0.8,0.3,1.5,0x1f2937,cx,0.62,0));
+    g.add(box(seg.len-0.8,0.3,1.5,0x475569,cx,0.62,0));
     var logoTex=canvasTex(512,110,function(c,w,h){
       c.clearRect(0,0,w,h);c.fillStyle='#0c4a6e';c.font='900 54px Arial';c.textAlign='center';
       c.fillText(veh.logo,w/2,72);
@@ -702,7 +717,7 @@ function segmentMesh(seg,veh,idx){
     });
     segWheels(g,seg,[cx-seg.len/2+1.4,cx-seg.len/2+2.6]);
   }else if(veh.tipo==='prancha'){
-    g.add(box(seg.len,0.28,seg.wid,0x8a5a2b,cx,0.78,0));            // plataforma de madeira
+    g.add(box(seg.len,0.28,seg.wid,0xb07a45,cx,0.78,0));            // plataforma de madeira
     g.add(box(seg.len,0.34,0.18,veh.cor,cx,0.62,seg.wid/2-0.09));
     g.add(box(seg.len,0.34,0.18,veh.cor,cx,0.62,-seg.wid/2+0.09));
     var ramp=box(1.7,0.14,seg.wid-0.3,0x6b7280,cx-seg.len/2-0.55,0.42,0);
@@ -720,8 +735,8 @@ function segmentMesh(seg,veh,idx){
     trator.position.set(cx+0.6,0.92,0);g.add(trator);
     segWheels(g,seg,[cx-seg.len/2+1.3,cx-seg.len/2+2.5,cx-seg.len/2+3.7]);
   }else if(veh.tipo==='cegonha'){
-    g.add(box(seg.len,0.22,seg.wid,0x374151,cx,0.72,0));              // piso de baixo
-    g.add(box(seg.len-0.6,0.18,seg.wid-0.15,0x4b5563,cx-0.2,2.55,0));// piso de cima
+    g.add(box(seg.len,0.22,seg.wid,0x64748b,cx,0.72,0));              // piso de baixo
+    g.add(box(seg.len-0.6,0.18,seg.wid-0.15,0x94a3b8,cx-0.2,2.55,0));// piso de cima
     [-seg.len/2+0.4,-1.5,1.8,seg.len/2-0.5].forEach(function(dx){
       [seg.wid/2-0.12,-seg.wid/2+0.12].forEach(function(z){
         g.add(box(0.18,1.95,0.18,veh.cor,cx+dx,1.65,z));              // pilares
@@ -893,7 +908,7 @@ function buildPhase(p,spot){
     lightCones.forEach(function(c){c.visible=true;});
   }else{
     scene.background=new THREE.Color(0x87b5e5);scene.fog.color.set(0x87b5e5);
-    hemi.intensity=0.85;sun.intensity=1.05;sun.color.set(0xfff2d8);
+    hemi.intensity=1.0;sun.intensity=1.05;sun.color.set(0xfff2d8);
     headlights.forEach(function(h){h.intensity=0;});
     lightCones.forEach(function(c){c.visible=false;});
   }
