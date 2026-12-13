@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Fazendinha Pixel</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;color:#fff8e6;min-height:100vh;padding:14px;
+    background:linear-gradient(180deg,#7ec8f7 0 34%,#8fd45e 34% 100%);image-rendering:pixelated}
+  h1{margin:2px 0;text-align:center;font-size:clamp(26px,6vw,40px);color:#3d2b00;text-shadow:2px 2px 0 #ffe9a8}
+  .sub{text-align:center;color:#274d12;font-weight:700;margin:0 0 12px}
+  .hud{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
+  .hud span{background:rgba(61,43,0,.85);padding:8px 16px;border-radius:999px;font-weight:800;font-size:16px}
+  .fazenda{max-width:760px;margin:0 auto;background:rgba(255,248,220,.92);border:4px solid #8a5a1d;border-radius:20px;padding:16px;box-shadow:0 16px 40px rgba(0,0,0,.3);color:#3d2b00}
+  h2{margin:8px 0 10px;font-size:19px}
+  .sementes{display:flex;gap:9px;flex-wrap:wrap}
+  .sementes button{border:3px solid #c9a24d;background:#fff;border-radius:14px;padding:10px 14px;font-weight:800;font-size:15px;cursor:pointer;color:#3d2b00}
+  .sementes button.ativa{border-color:#2e7d32;background:#dff5d2;transform:scale(1.05)}
+  .canteiros{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px;margin:14px 0 6px}
+  .canteiro{border:0;border-radius:14px;min-height:104px;cursor:pointer;padding:8px 4px;font-family:inherit;
+    background:repeating-linear-gradient(0deg,#7a4a21 0 10px,#8a5a2b 10px 20px);color:#fff;box-shadow:inset 0 0 0 3px rgba(0,0,0,.18)}
+  .canteiro .emoji{font-size:44px;display:block;line-height:1.15;filter:drop-shadow(0 4px 4px rgba(0,0,0,.35))}
+  .canteiro small{font-weight:800;font-size:12.5px;text-shadow:0 1px 2px #000}
+  .canteiro.maduro{outline:4px solid #ffd60a;animation:brilha .7s infinite alternate}
+  @keyframes brilha{from{filter:brightness(1)}to{filter:brightness(1.22)}}
+  .vacas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .vaca{border:0;border-radius:16px;background:linear-gradient(180deg,#eaf7ff,#cdeffd);padding:14px 8px;cursor:pointer;font-family:inherit;color:#274d12;box-shadow:inset 0 0 0 3px rgba(39,77,18,.15)}
+  .vaca .emoji{font-size:56px;display:block}
+  .vaca b{display:block;margin-top:4px}
+  .vaca small{font-weight:700;color:#5b7a45}
+  .vaca.pronta{outline:4px solid #4cc9f0}
+  .msg{text-align:center;font-weight:800;min-height:26px;margin:14px 0 2px;font-size:16.5px}
+  .loja{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+  .loja button{border:0;background:linear-gradient(135deg,#ffb703,#ff8c42);color:#2a1600;font-weight:800;border-radius:999px;padding:11px 18px;cursor:pointer;font-size:15px}
+  .loja button:disabled{opacity:.45;cursor:not-allowed}
+</style>
+</head>
+<body>
+<h1>🌽 Fazendinha Pixel 🐮</h1>
+<p class="sub">Plante, colha e tire leite pra ganhar moedas!</p>
+
+<div class="hud">
+  <span>🪙 Moedas: <b id="moedas">0</b></span>
+  <span>🥛 Leite: <b id="leite">0</b></span>
+  <span>🧺 Colheitas: <b id="colheitas">0</b></span>
+</div>
+
+<div class="fazenda">
+  <h2>🌱 1. Escolha a semente</h2>
+  <div class="sementes" id="sementes"></div>
+
+  <h2>🟫 2. Toque num canteiro pra plantar — e de novo pra colher quando brilhar!</h2>
+  <div class="canteiros" id="canteiros"></div>
+
+  <h2>🐮 3. Toque na vaquinha pra tirar leite</h2>
+  <div class="vacas" id="vacas"></div>
+
+  <div class="msg" id="msg">Bom dia, fazendeiro! ☀️ Plante sua primeira sementinha.</div>
+
+  <div class="loja">
+    <button id="btn-vender-leite">🥛 Vender leite (8 🪙 cada)</button>
+    <button id="btn-canteiro">🟫 Novo canteiro (60 🪙)</button>
+    <button id="btn-vaca">🐮 Nova vaquinha (120 🪙)</button>
+  </div>
+</div>
+
+<script>
+const CULTURAS = {
+  milho:   {nome:"Milho",   emoji:"🌽", broto:"🌱", tempo:12, preco:14},
+  cenoura: {nome:"Cenoura", emoji:"🥕", broto:"🌿", tempo:8,  preco:9},
+  abobora: {nome:"Abóbora", emoji:"🎃", broto:"🌱", tempo:20, preco:26},
+};
+let moedas = 20, leite = 0, colheitas = 0, semente = "milho";
+let canteiros = Array.from({length:6}, () => ({cultura:null, plantadoEm:0}));
+let vacas = [{prontaEm:0},{prontaEm:0}];
+const nomesVacas = ["Mimosa","Flor","Estrela","Pipoca","Luna","Mel","Nuvem","Cacau"];
+
+const $ = id => document.getElementById(id);
+function msg(t){ $("msg").textContent = t; }
+function hud(){
+  $("moedas").textContent = moedas; $("leite").textContent = leite; $("colheitas").textContent = colheitas;
+  $("btn-vender-leite").disabled = leite === 0;
+  $("btn-canteiro").disabled = moedas < 60;
+  $("btn-vaca").disabled = moedas < 120;
+}
+function desenharSementes(){
+  $("sementes").innerHTML = Object.entries(CULTURAS).map(([id,c]) =>
+    `<button data-id="${id}" class="${id===semente?"ativa":""}">${c.emoji} ${c.nome}<br><small>cresce em ${c.tempo}s · vende por ${c.preco} 🪙</small></button>`).join("");
+  $("sementes").querySelectorAll("button").forEach(b => b.onclick = () => { semente = b.dataset.id; desenharSementes(); });
+}
+function estado(c){
+  if (!c.cultura) return {emoji:"🕳️", texto:"vazio — plantar", maduro:false};
+  const cult = CULTURAS[c.cultura];
+  const passou = (Date.now() - c.plantadoEm) / 1000;
+  if (passou >= cult.tempo) return {emoji:cult.emoji, texto:"pronto! colher ✨", maduro:true};
+  if (passou >= cult.tempo/2) return {emoji:"🌿", texto:"crescendo... " + Math.ceil(cult.tempo-passou) + "s", maduro:false};
+  return {emoji:cult.broto, texto:"brotinho... " + Math.ceil(cult.tempo-passou) + "s", maduro:false};
+}
+function desenharCanteiros(){
+  $("canteiros").innerHTML = canteiros.map((c,i)=>{
+    const e = estado(c);
+    return `<button class="canteiro ${e.maduro?"maduro":""}" data-i="${i}"><span class="emoji">${e.emoji}</span><small>${e.texto}</small></button>`;
+  }).join("");
+  $("canteiros").querySelectorAll("button").forEach(b => b.onclick = () => tocarCanteiro(+b.dataset.i));
+}
+function tocarCanteiro(i){
+  const c = canteiros[i], e = estado(c);
+  if (!c.cultura){
+    c.cultura = semente; c.plantadoEm = Date.now();
+    msg("🌱 Você plantou " + CULTURAS[semente].nome.toLowerCase() + "! Espere crescer...");
+  } else if (e.maduro){
+    const cult = CULTURAS[c.cultura];
+    moedas += cult.preco; colheitas++;
+    msg(cult.emoji + " Colheu " + cult.nome.toLowerCase() + " e vendeu por " + cult.preco + " moedas! 🪙");
+    c.cultura = null;
+  } else {
+    msg("⏳ Ainda está crescendo... tenha paciência, fazendeiro!");
+  }
+  hud(); desenharCanteiros();
+}
+function desenharVacas(){
+  const agora = Date.now();
+  $("vacas").innerHTML = vacas.map((v,i)=>{
+    const pronta = agora >= v.prontaEm;
+    const falta = Math.ceil((v.prontaEm - agora)/1000);
+    return `<button class="vaca ${pronta?"pronta":""}" data-i="${i}">
+      <span class="emoji">🐮</span><b>${nomesVacas[i % nomesVacas.length]}</b>
+      <small>${pronta ? "🥛 leite pronto — toque!" : "descansando... " + falta + "s"}</small></button>`;
+  }).join("");
+  $("vacas").querySelectorAll("button").forEach(b => b.onclick = () => ordenhar(+b.dataset.i));
+}
+function ordenhar(i){
+  const v = vacas[i];
+  if (Date.now() < v.prontaEm){ msg("🐮 A " + nomesVacas[i % nomesVacas.length] + " ainda está descansando..."); return; }
+  leite += 2; v.prontaEm = Date.now() + 30000;
+  msg("🥛 Muuu! Você tirou 2 leites da " + nomesVacas[i % nomesVacas.length] + ". Venda na lojinha!");
+  hud(); desenharVacas();
+}
+$("btn-vender-leite").onclick = () => {
+  if (!leite) return;
+  moedas += leite * 8;
+  msg("🛒 Vendeu todo o leite por " + (leite*8) + " moedas! 🪙");
+  leite = 0; hud();
+};
+$("btn-canteiro").onclick = () => {
+  if (moedas < 60) return;
+  moedas -= 60; canteiros.push({cultura:null, plantadoEm:0});
+  msg("🟫 Canteiro novo prontinho pra plantar!");
+  hud(); desenharCanteiros();
+};
+$("btn-vaca").onclick = () => {
+  if (moedas < 120) return;
+  moedas -= 120; vacas.push({prontaEm:0});
+  msg("🐮 Uma vaquinha nova chegou na fazenda!");
+  hud(); desenharVacas();
+};
+
+desenharSementes(); desenharCanteiros(); desenharVacas(); hud();
+setInterval(() => { desenharCanteiros(); desenharVacas(); }, 1000);
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jogar — Jogos do Muzin</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topo">
+  <div class="topo-inner">
+    <a class="logo" href="index.html">
+      <span class="robo">🤖</span>
+      <span><b>Jogos do Muzin</b><small>jogue grátis, direto no navegador</small></span>
+    </a>
+    <nav><a class="btn secundario" href="index.html">⬅ Todos os jogos</a></nav>
+  </div>
+</header>
+
+<main>
+  <div class="jogo-topo">
+    <span id="emoji" style="font-size:42px">🎮</span>
+    <div>
+      <h1 id="titulo">Carregando...</h1>
+      <span id="categoria" style="color:var(--blue);font-weight:800;text-transform:uppercase;font-size:13px;letter-spacing:.8px"></span>
+    </div>
+  </div>
+
+  <div class="moldura" id="moldura">
+    <iframe id="tela" title="Jogo" allow="fullscreen; autoplay; gamepad" allowfullscreen></iframe>
+  </div>
+
+  <div class="barra-jogo">
+    <button class="btn" id="btn-full">⛶ Tela cheia</button>
+    <button class="btn secundario" id="btn-recarregar">↻ Reiniciar jogo</button>
+    <a class="btn secundario" id="btn-apk" hidden download>⬇ Baixar APK (Android)</a>
+    <a class="btn secundario" id="btn-direto" target="_blank" rel="noopener">↗ Abrir em nova aba</a>
+  </div>
+
+  <p class="descricao" id="descricao"></p>
+</main>
+
+<footer>Feito com ❤️ pelo Muzin · <a href="index.html">Voltar pra vitrine</a></footer>
+
+<script>
+const id = new URLSearchParams(location.search).get("id");
+const tela = document.getElementById("tela");
+
+fetch("catalogo.json?v=" + Date.now())
+  .then(r => r.json())
+  .then(d => {
+    const j = (d.jogos || []).find(x => x.id === id);
+    if (!j) {
+      document.getElementById("titulo").textContent = "Jogo não encontrado 😢";
+      document.getElementById("descricao").textContent = "Esse jogo não está no catálogo. Volte pra vitrine e escolha outro!";
+      document.getElementById("moldura").style.display = "none";
+      return;
+    }
+    document.title = j.titulo + " — Jogos do Muzin";
+    document.getElementById("titulo").textContent = j.titulo;
+    document.getElementById("categoria").textContent = j.categoria || "";
+    document.getElementById("emoji").textContent = (j.capa && j.capa.emoji) || "🎮";
+    document.getElementById("descricao").textContent = j.descricao || "";
+    if (j.url) {
+      tela.src = j.url;
+      document.getElementById("btn-direto").href = j.url;
+    } else {
+      document.getElementById("moldura").style.display = "none";
+      document.getElementById("btn-direto").hidden = true;
+    }
+    if (j.apkUrl) {
+      const b = document.getElementById("btn-apk");
+      b.href = j.apkUrl; b.hidden = false;
+    }
+  })
+  .catch(() => { document.getElementById("titulo").textContent = "Erro ao carregar o catálogo 😢"; });
+
+document.getElementById("btn-full").onclick = () => {
+  const m = document.getElementById("moldura");
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (m.requestFullscreen) m.requestFullscreen();
+  tela.focus();
+};
+document.getElementById("btn-recarregar").onclick = () => { tela.src = tela.src; };
+</script>
+</body>
+</html>

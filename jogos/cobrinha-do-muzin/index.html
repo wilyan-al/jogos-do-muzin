@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Cobrinha do Muzin</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:radial-gradient(700px 420px at 50% -10%,#1d5c38,#0b2417 70%);color:#eafff1;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:14px}
+  h1{margin:4px 0 2px;font-size:clamp(24px,5vw,36px)}
+  .placar{display:flex;gap:18px;font-weight:800;font-size:17px;margin:6px 0 12px}
+  .placar span{background:rgba(255,255,255,.1);padding:6px 14px;border-radius:999px}
+  canvas{background:#0e2f1c;border:3px solid #3ddc84;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.5);width:min(92vw,480px);height:min(92vw,480px);touch-action:none}
+  .msg{min-height:28px;font-weight:700;text-align:center;margin:12px 0 4px;font-size:17px}
+  button{border:0;cursor:pointer;font-weight:800;border-radius:999px}
+  #btn-jogar{background:linear-gradient(135deg,#ffb703,#ff8c42);color:#2a1600;padding:13px 34px;font-size:18px;box-shadow:0 8px 22px rgba(255,183,3,.4)}
+  .controles{display:grid;grid-template-columns:64px 64px 64px;grid-template-rows:64px 64px 64px;gap:8px;margin-top:14px}
+  .controles button{background:rgba(255,255,255,.13);color:#fff;font-size:28px;border:1px solid rgba(255,255,255,.25)}
+  .controles button:active{background:#3ddc84;color:#06281a}
+  .vazio{visibility:hidden}
+  small{color:#a7d8bb;margin-top:12px;text-align:center}
+</style>
+</head>
+<body>
+<h1>🐍 Cobrinha do Muzin</h1>
+<div class="placar"><span>🍎 Pontos: <b id="pontos">0</b></span><span>🏆 Recorde: <b id="recorde">0</b></span></div>
+<canvas id="tela" width="480" height="480"></canvas>
+<div class="msg" id="msg">Aperte Jogar e coma as maçãs!</div>
+<button id="btn-jogar">▶ Jogar</button>
+
+<div class="controles" aria-label="Controles">
+  <span class="vazio"></span><button data-dir="cima">⬆️</button><span class="vazio"></span>
+  <button data-dir="esquerda">⬅️</button><button data-dir="baixo">⬇️</button><button data-dir="direita">➡️</button>
+</div>
+<small>No computador: setas do teclado ou WASD · Espaço pausa<br>No celular: botões ou deslize o dedo na tela do jogo</small>
+
+<script>
+const tela = document.getElementById("tela"), ctx = tela.getContext("2d");
+const CEL = 24, GRADE = 20;
+let cobra, dir, proxDir, maca, pontos, recorde = +(localStorage.getItem("cobrinha-recorde") || 0);
+let jogando = false, pausado = false, timer = null, velocidade = 150;
+document.getElementById("recorde").textContent = recorde;
+
+function novaMaca(){
+  while (true){
+    const p = {x: Math.floor(Math.random()*GRADE), y: Math.floor(Math.random()*GRADE)};
+    if (!cobra.some(s => s.x===p.x && s.y===p.y)) return p;
+  }
+}
+function desenhar(){
+  ctx.fillStyle = "#0e2f1c"; ctx.fillRect(0,0,480,480);
+  ctx.fillStyle = "rgba(255,255,255,.045)";
+  for (let x=0;x<GRADE;x++) for (let y=0;y<GRADE;y++) if ((x+y)%2===0) ctx.fillRect(x*CEL,y*CEL,CEL,CEL);
+  // maçã
+  ctx.font = "20px serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText("🍎", maca.x*CEL+CEL/2, maca.y*CEL+CEL/2+1);
+  // cobra
+  cobra.forEach((s,i)=>{
+    const r = i===0 ? 10 : 9;
+    ctx.fillStyle = i===0 ? "#3ddc84" : (i%2 ? "#27b96a" : "#2ecc71");
+    ctx.beginPath(); ctx.roundRect(s.x*CEL+2, s.y*CEL+2, CEL-4, CEL-4, r); ctx.fill();
+  });
+  // olhinhos
+  const c = cobra[0];
+  ctx.fillStyle = "#06281a";
+  ctx.beginPath(); ctx.arc(c.x*CEL+9, c.y*CEL+10, 2.6, 0, 7); ctx.arc(c.x*CEL+16, c.y*CEL+10, 2.6, 0, 7); ctx.fill();
+}
+function passo(){
+  if (pausado) return;
+  dir = proxDir;
+  const cabeca = {x: cobra[0].x + dir.x, y: cobra[0].y + dir.y};
+  if (cabeca.x<0 || cabeca.y<0 || cabeca.x>=GRADE || cabeca.y>=GRADE ||
+      cobra.some(s => s.x===cabeca.x && s.y===cabeca.y)) return fim();
+  cobra.unshift(cabeca);
+  if (cabeca.x===maca.x && cabeca.y===maca.y){
+    pontos += 10;
+    document.getElementById("pontos").textContent = pontos;
+    maca = novaMaca();
+    if (velocidade > 75){ velocidade -= 4; clearInterval(timer); timer = setInterval(passo, velocidade); }
+  } else cobra.pop();
+  desenhar();
+}
+function fim(){
+  jogando = false; clearInterval(timer);
+  if (pontos > recorde){ recorde = pontos; localStorage.setItem("cobrinha-recorde", recorde); document.getElementById("recorde").textContent = recorde; }
+  document.getElementById("msg").textContent = "💥 Fim de jogo! Você fez " + pontos + " pontos.";
+  document.getElementById("btn-jogar").textContent = "↻ Jogar de novo";
+  document.getElementById("btn-jogar").style.display = "";
+}
+function comecar(){
+  cobra = [{x:10,y:10},{x:9,y:10},{x:8,y:10}];
+  dir = proxDir = {x:1,y:0};
+  pontos = 0; velocidade = 150; pausado = false;
+  document.getElementById("pontos").textContent = 0;
+  maca = novaMaca(); desenhar();
+  jogando = true;
+  document.getElementById("msg").textContent = "Vai, cobrinha! 🐍🍎";
+  document.getElementById("btn-jogar").style.display = "none";
+  clearInterval(timer); timer = setInterval(passo, velocidade);
+}
+function virar(x,y){
+  if (!jogando) return;
+  if (dir.x === -x && dir.y === -y) return; // não vira pra trás
+  proxDir = {x,y};
+}
+document.getElementById("btn-jogar").onclick = comecar;
+const dirs = {cima:[0,-1], baixo:[0,1], esquerda:[-1,0], direita:[1,0]};
+document.querySelectorAll("[data-dir]").forEach(b=>{
+  b.addEventListener("pointerdown", e=>{ e.preventDefault(); const d = dirs[b.dataset.dir]; virar(d[0],d[1]); });
+});
+addEventListener("keydown", e=>{
+  const mapa = {ArrowUp:"cima",KeyW:"cima",ArrowDown:"baixo",KeyS:"baixo",ArrowLeft:"esquerda",KeyA:"esquerda",ArrowRight:"direita",KeyD:"direita"};
+  if (mapa[e.code]){ e.preventDefault(); const d = dirs[mapa[e.code]]; virar(d[0],d[1]); }
+  if (e.code === "Space"){
+    e.preventDefault();
+    if (!jogando) comecar();
+    else { pausado = !pausado; document.getElementById("msg").textContent = pausado ? "⏸ Pausado — espaço pra continuar" : "Vai, cobrinha! 🐍🍎"; }
+  }
+});
+let toque = null;
+tela.addEventListener("touchstart", e=>{ toque = e.touches[0]; }, {passive:true});
+tela.addEventListener("touchmove", e=>{
+  if (!toque) return;
+  const t = e.touches[0], dx = t.clientX - toque.clientX, dy = t.clientY - toque.clientY;
+  if (Math.abs(dx) < 24 && Math.abs(dy) < 24) return;
+  if (Math.abs(dx) > Math.abs(dy)) virar(dx>0?1:-1, 0); else virar(0, dy>0?1:-1);
+  toque = t;
+}, {passive:true});
+
+// tela inicial
+cobra = [{x:10,y:10},{x:9,y:10},{x:8,y:10}]; maca = {x:14,y:10}; desenhar();
+</script>
+</body>
+</html>

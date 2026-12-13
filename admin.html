@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Área do dono — Jogos do Muzin</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔐</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topo">
+  <div class="topo-inner">
+    <a class="logo" href="index.html">
+      <span class="robo">🤖</span>
+      <span><b>Jogos do Muzin</b><small>área do dono</small></span>
+    </a>
+    <nav><a class="btn secundario" href="index.html">⬅ Ver a vitrine</a></nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero" style="padding-top:10px">
+    <h1>🔐 Área do <span class="grad">dono</span></h1>
+    <p>Aqui você coloca jogos novos na plataforma. Eles aparecem na vitrine pra todo mundo jogar.</p>
+  </section>
+
+  <div class="aviso" id="aviso"></div>
+
+  <section class="painel">
+    <h2>1️⃣ Conectar no GitHub</h2>
+    <div class="ajuda">
+      <p>Como o site é estático (sem servidor), o painel usa uma <b>chave pessoal do GitHub</b> pra enviar os arquivos.
+      A chave fica guardada <b>só no seu navegador</b> (nunca vai pro código do site). Pra criar a sua:</p>
+      <ol>
+        <li>No GitHub, toque na sua foto → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
+        <li>Em <b>Repository access</b>, escolha <b>Only select repositories</b> e selecione só o repositório <code>jogos-do-muzin</code>.</li>
+        <li>Em <b>Permissions → Repository permissions</b>, coloque <b>Contents: Read and write</b>. Não precisa de mais nada.</li>
+        <li>Gere, copie a chave e cole aqui embaixo.</li>
+      </ol>
+    </div>
+    <div class="linha">
+      <div class="campo"><label>Dono do repositório</label><input type="text" id="cfg-dono" value="wilyan-al"></div>
+      <div class="campo"><label>Repositório</label><input type="text" id="cfg-repo" value="jogos-do-muzin"></div>
+    </div>
+    <div class="linha">
+      <div class="campo"><label>Branch</label><input type="text" id="cfg-branch" value="main"></div>
+      <div class="campo"><label>Chave do GitHub (token)</label><input type="password" id="cfg-token" placeholder="github_pat_..." autocomplete="off"></div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" id="btn-conectar">🔌 Conectar e carregar jogos</button>
+      <button class="btn secundario" id="btn-esquecer">🗑 Esquecer chave deste aparelho</button>
+    </div>
+  </section>
+
+  <section class="painel" id="painel-novo" hidden>
+    <h2 id="form-titulo">2️⃣ Colocar um jogo novo</h2>
+    <div class="linha">
+      <div class="campo"><label>Nome do jogo *</label><input type="text" id="j-titulo" placeholder="Ex.: Corrida Maluca"></div>
+      <div class="campo"><label>Categoria *</label>
+        <input type="text" id="j-categoria" list="lista-categorias" placeholder="Ex.: Corrida (ou crie uma nova)">
+        <datalist id="lista-categorias"></datalist>
+        <small>Escolha uma que já existe ou escreva uma nova — ela é criada sozinha.</small>
+      </div>
+    </div>
+    <div class="campo"><label>Descrição</label><textarea id="j-descricao" rows="3" placeholder="Conte como o jogo funciona..."></textarea></div>
+    <div class="linha">
+      <div class="campo"><label>Capa: emoji</label><input type="text" id="j-emoji" value="🎮" maxlength="4"></div>
+      <div class="campo"><label>Capa: cor de fundo</label><input type="color" id="j-cor" value="#3a2a8f"></div>
+    </div>
+    <div class="linha">
+      <div class="campo"><label>Tipo</label>
+        <select id="j-tipo">
+          <option value="web">🌐 Jogo web (HTML/CSS/JS, joga no navegador)</option>
+          <option value="apk">📱 Só APK Android (link pra baixar)</option>
+        </select>
+      </div>
+      <div class="campo"><label>Link do APK (opcional)</label><input type="url" id="j-apk" placeholder="https://.../jogo.apk"></div>
+    </div>
+    <div class="campo" id="campo-arquivos">
+      <label>Arquivos do jogo</label>
+      <input type="file" id="j-arquivos" multiple accept=".html,.css,.js,.json,.png,.jpg,.jpeg,.gif,.svg,.webp,.mp3,.wav,.ogg,.txt,.ico">
+      <small>Um arquivo <b>.html</b> sozinho já funciona. Se o jogo tem vários arquivos (HTML + CSS + JS + imagens),
+      selecione todos de uma vez — as pastas são mantidas. O arquivo principal precisa se chamar <b>index.html</b>
+      (se você mandar um HTML só, eu renomeio pra você).</small>
+    </div>
+    <div class="campo">
+      <label><input type="checkbox" id="j-destaque" style="width:auto"> ⭐ Jogo em destaque na vitrine</label>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" id="btn-salvar">🚀 Publicar jogo</button>
+      <button class="btn secundario" id="btn-cancelar-edicao" hidden>Cancelar edição</button>
+    </div>
+    <div class="aviso info" id="progresso"></div>
+  </section>
+
+  <section class="painel" id="painel-lista" hidden>
+    <h2>🎲 Jogos na plataforma</h2>
+    <p class="ajuda">Editar muda nome/categoria/descrição/capa. Esconder tira da vitrine sem apagar.
+    Excluir tira do catálogo (os arquivos continuam no repositório, dá pra recuperar).</p>
+    <div class="lista-admin" id="lista-admin"></div>
+  </section>
+</main>
+
+<footer>Feito com ❤️ pelo Muzin · <a href="index.html">Voltar pra vitrine</a></footer>
+<script src="admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jogos do Muzin — jogue grátis no navegador</title>
+<meta name="description" content="Plataforma de jogos do Muzin: jogue direto no navegador, sem instalar nada.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topo">
+  <div class="topo-inner">
+    <a class="logo" href="index.html">
+      <span class="robo">🤖</span>
+      <span><b>Jogos do Muzin</b><small>jogue grátis, direto no navegador</small></span>
+    </a>
+    <nav>
+      <a class="btn secundario" href="admin.html">🔐 Área do dono</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>🎮 Escolha um jogo e <span class="grad">divirta-se!</span></h1>
+    <p>Todos os jogos rodam direto aqui no navegador, no celular ou no computador, sem instalar nada.</p>
+  </section>
+
+  <div class="controles">
+    <div class="busca">
+      <span>🔍</span>
+      <input id="busca" type="text" placeholder="Buscar jogo pelo nome...">
+    </div>
+    <div style="flex:0 1 220px">
+      <select id="ordenar" aria-label="Ordenar jogos">
+        <option value="destaque">⭐ Destaques primeiro</option>
+        <option value="az">Nome (A–Z)</option>
+        <option value="za">Nome (Z–A)</option>
+        <option value="categoria">Categoria</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="categorias" id="categorias"></div>
+  <div class="grade" id="grade"></div>
+  <div class="vazio" id="vazio" hidden>Nenhum jogo encontrado 😢<br>Tente outro nome ou outra categoria.</div>
+</main>
+
+<footer>Feito com ❤️ pelo Muzin · <a href="admin.html">Área do dono</a></footer>
+
+<script>
+let todos = [];
+let categoriaAtiva = "Todas";
+
+const grade = document.getElementById("grade");
+const vazio = document.getElementById("vazio");
+const busca = document.getElementById("busca");
+const ordenar = document.getElementById("ordenar");
+const catsEl = document.getElementById("categorias");
+
+function esc(s){return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+function capaHTML(j){
+  const c = j.capa || {};
+  if (c.imagem) return `<div class="capa"><img src="${esc(c.imagem)}" alt="Capa de ${esc(j.titulo)}">${selos(j)}</div>`;
+  const fundo = c.cor || "linear-gradient(135deg,#3a2a8f,#ff5d8f)";
+  return `<div class="capa" style="background:${esc(fundo)}">${esc(c.emoji || "🎮")}${selos(j)}</div>`;
+}
+function selos(j){
+  let s = "";
+  if (j.destaque) s += `<span class="selo">⭐ Destaque</span>`;
+  s += `<span class="selo tipo">${j.tipo === "apk" ? "📱 Android" : "🌐 Web"}</span>`;
+  return s;
+}
+
+function desenharCategorias(){
+  const cats = ["Todas", ...new Set(todos.map(j => j.categoria || "Outros"))];
+  catsEl.innerHTML = cats.map(c =>
+    `<button class="chip ${c === categoriaAtiva ? "ativa" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
+  catsEl.querySelectorAll(".chip").forEach(b => b.onclick = () => { categoriaAtiva = b.dataset.cat; desenharCategorias(); desenhar(); });
+}
+
+function desenhar(){
+  const termo = busca.value.trim().toLowerCase();
+  let lista = todos.filter(j => !j.oculto)
+    .filter(j => categoriaAtiva === "Todas" || (j.categoria || "Outros") === categoriaAtiva)
+    .filter(j => !termo || (j.titulo + " " + (j.descricao || "") + " " + (j.categoria || "")).toLowerCase().includes(termo));
+
+  const ord = ordenar.value;
+  lista.sort((a, b) => {
+    if (ord === "az") return a.titulo.localeCompare(b.titulo, "pt-BR");
+    if (ord === "za") return b.titulo.localeCompare(a.titulo, "pt-BR");
+    if (ord === "categoria") return (a.categoria || "").localeCompare(b.categoria || "", "pt-BR") || a.titulo.localeCompare(b.titulo, "pt-BR");
+    return (b.destaque ? 1 : 0) - (a.destaque ? 1 : 0) || a.titulo.localeCompare(b.titulo, "pt-BR");
+  });
+
+  vazio.hidden = lista.length > 0;
+  grade.innerHTML = lista.map(j => `
+    <article class="cartao">
+      ${capaHTML(j)}
+      <div class="corpo">
+        <span class="cat">${esc(j.categoria || "Outros")}</span>
+        <h3>${esc(j.titulo)}</h3>
+        <p>${esc(j.descricao || "")}</p>
+        <div class="acoes">
+          ${j.tipo === "web" || j.url ? `<a class="btn" href="jogar.html?id=${encodeURIComponent(j.id)}">▶ Jogar</a>` : ""}
+          ${j.apkUrl ? `<a class="btn secundario" href="${esc(j.apkUrl)}" download>⬇ APK</a>` : ""}
+        </div>
+      </div>
+    </article>`).join("");
+}
+
+busca.addEventListener("input", desenhar);
+ordenar.addEventListener("change", desenhar);
+
+fetch("catalogo.json?v=" + Date.now())
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(d => { todos = d.jogos || []; desenharCategorias(); desenhar(); })
+  .catch(() => { vazio.hidden = false; vazio.textContent = "Não consegui carregar o catálogo de jogos 😢 Recarregue a página."; });
+</script>
+</body>
+</html>
