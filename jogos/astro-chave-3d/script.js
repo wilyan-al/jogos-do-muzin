@@ -2326,8 +2326,8 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
-    document.getElementById('btn-download-zip').addEventListener('click', downloadProjectZip);
-    document.getElementById('btn-download-zip-end').addEventListener('click', downloadProjectZip);
+    document.getElementById('btn-download-zip')?.addEventListener('click', downloadProjectZip);
+    document.getElementById('btn-download-zip-end')?.addEventListener('click', downloadProjectZip);
 
     window.onload = function () {
       renderWeaponBar();
