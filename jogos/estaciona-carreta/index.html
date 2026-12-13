@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Estaciona a Carreta — Jogos do Muzin</title>
+<title>Estaciona a Carreta — Jogos do Wil</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{width:100%;height:100%;overflow:hidden;background:#0b1020;font-family:'Segoe UI',system-ui,Arial,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -73,6 +73,9 @@
   #winStars{font-size:52px;letter-spacing:6px;margin:6px 0}
   .hidden{display:none!important}
   #flash{position:fixed;inset:0;background:rgba(239,68,68,.35);z-index:9;pointer-events:none;opacity:0;transition:opacity .1s}
+  #camToast{top:170px;left:50%;transform:translateX(-50%);background:rgba(10,16,36,.88);border:2px solid #f59e0b;color:#fde68a;border-radius:99px;padding:7px 18px;font-weight:900;font-size:16px;opacity:0;transition:opacity .25s;white-space:nowrap}
+  .mirrorFrame{position:fixed;z-index:10;pointer-events:none;border:3px solid #111827;outline:2px solid rgba(255,255,255,.55);border-radius:14px;display:none;box-shadow:0 6px 18px rgba(0,0,0,.55)}
+  .mirrorFrame span{position:absolute;left:6px;bottom:3px;font-size:10px;font-weight:900;letter-spacing:.05em;color:#fff;text-shadow:0 1px 4px #000}
   @media (max-width:640px){
     #artic{bottom:104px;width:118px;left:6px}
     #spotArrow{bottom:104px;right:6px;width:62px;height:62px}
@@ -97,7 +100,7 @@
   </div>
   <div id="rightBtns">
     <button class="iconbtn" id="btnVehicle" title="Trocar de veículo">🚛</button>
-    <button class="iconbtn" id="btnCam" title="Alternar câmera (C)">🎥</button>
+    <button class="iconbtn" id="btnCam" title="Trocar câmera (V): cima · perto · longe · 1ª pessoa">🎥</button>
     <button class="iconbtn" id="btnSound" title="Som">🔊</button>
     <button class="iconbtn" id="btnRestart" title="Reiniciar (R)">↻</button>
     <button class="iconbtn" id="btnMenu" title="Fases">☰</button>
@@ -108,6 +111,9 @@
   <div id="parkLabel">Estacione a carreta inteira na vaga verde 🟩</div>
   <div id="parkBarOuter"><div id="parkBar"></div></div>
 </div>
+<div class="hud" id="camToast"></div>
+<div class="mirrorFrame" id="mirrorFrameL"><span>◀ RETROVISOR</span></div>
+<div class="mirrorFrame" id="mirrorFrameR"><span>RETROVISOR ▶</span></div>
 <div class="hud" id="tip">⚠️ O baú está dobrando demais! Ande pra frente pra endireitar.</div>
 
 <div class="hud panel" id="artic">
@@ -140,7 +146,7 @@
     <p>Vista de cima, articulação <b>de verdade</b> e vagas apertadas: manobre o veículo inteiro pra dentro da <b>vaga verde</b>, alinhado e sem bater. Na ré o baú dobra pro lado contrário — e no <b>bitrem</b> são dois baús dobrando!</p>
     <div class="keys">
       <span>⬆️⬇️ acelerar / ré</span><span>⬅️➡️ volante</span><span>Espaço freio de mão</span>
-      <span>C câmera</span><span>R reiniciar</span><span>No celular: botões na tela</span>
+      <span>V câmera: cima · perto · longe · 1ª pessoa 🪞</span><span>R reiniciar</span><span>No celular: botões na tela</span>
     </div>
     <p><b>Escolha o veículo:</b> <span id="vehChosen" style="color:#fbbf24;font-weight:800"></span></p>
     <div id="vehicleGrid"></div>
@@ -477,6 +483,21 @@ var renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate=false; // sombra 1x por quadro (retrovisores reaproveitam)
+// retrovisores: render targets pequenos (baratos no celular)
+function mirrorRT(w,h){var rt=new THREE.WebGLRenderTarget(w,h);rt.texture.wrapS=THREE.RepeatWrapping;rt.texture.repeat.x=-1;return rt;}
+var mirrorRTL=mirrorRT(256,184),mirrorRTR=mirrorRT(256,184),mirrorRTC=mirrorRT(256,96);
+var mirrorMatL=new THREE.MeshBasicMaterial({map:mirrorRTL.texture});
+var mirrorMatR=new THREE.MeshBasicMaterial({map:mirrorRTR.texture});
+var mirrorMatC=new THREE.MeshBasicMaterial({map:mirrorRTC.texture});
+var mirrorCamL=new THREE.PerspectiveCamera(58,256/184,0.1,220);
+var mirrorCamR=new THREE.PerspectiveCamera(58,256/184,0.1,220);
+var mirrorCamC=new THREE.PerspectiveCamera(50,256/96,0.1,220);
+// quad pra desenhar os retrovisores nos cantos da tela (1ª pessoa)
+var quadScene=new THREE.Scene();
+var quadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+var quadMesh=new THREE.Mesh(new THREE.PlaneGeometry(2,2),mirrorMatL);
+quadScene.add(quadMesh);
 document.getElementById('game').appendChild(renderer.domElement);
 var hemi=new THREE.HemisphereLight(0xcfe8ff,0x3a4a3a,0.85);scene.add(hemi);
 var sun=new THREE.DirectionalLight(0xfff2d8,1.05);
@@ -578,14 +599,15 @@ function wheel(r){
 }
 // cavalo mecânico + segmentos, reconstruídos ao trocar de veículo
 var tractor=null,segGroups=[],frontWheels=[],allWheels=[],headlights=[],lightCones=[];
+var cabInterior=null,cabGlass=null,steerWheel=null;
 function buildTractorMesh(veh){
   var g=new THREE.Group(),red=veh.cor,dark=0x1f2937;
   g.add(box(4.9,0.5,2.1,dark,0.9,0.62,0));
   g.add(box(1.9,1.55,2.25,red,1.55,1.65,0));
   g.add(box(1.15,0.95,2.1,red,2.95,1.25,0));
   var glass=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.85,1.95),
-    new THREE.MeshLambertMaterial({color:0x9fd8ef,emissive:0x224455}));
-  glass.position.set(2.52,1.95,0);glass.rotation.z=-0.18;g.add(glass);
+    new THREE.MeshLambertMaterial({color:0x9fd8ef,emissive:0x224455,transparent:true,opacity:0.45}));
+  glass.position.set(2.52,1.95,0);glass.rotation.z=-0.18;g.add(glass);cabGlass=glass;
   g.add(box(1.7,0.16,2.3,0xffffff,1.55,2.5,0));
   g.add(box(0.25,0.55,2.15,0x111827,3.55,0.85,0));
   [-0.78,0.78].forEach(function(z){
@@ -599,7 +621,6 @@ function buildTractorMesh(veh){
       new THREE.MeshBasicMaterial({color:0xffedb0,transparent:true,opacity:0.13,depthWrite:false,side:THREE.DoubleSide}));
     cone.rotation.z=PI/2-0.06;cone.position.set(9.8,0.85,z*1.25);cone.visible=false;
     g.add(cone);lightCones.push(cone);
-    g.add(box(0.5,0.28,0.12,dark,2.35,2.05,z*1.62));
   });
   var stack=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,2.3,9),
     new THREE.MeshLambertMaterial({color:0xc7cedb}));
@@ -719,11 +740,64 @@ function segmentMesh(seg,veh,idx){
   }
   return g;
 }
+// interior da cabine (1ª pessoa): painel, volante que gira e retrovisores de verdade
+function buildCabInterior(veh){
+  var g=new THREE.Group(),dark=0x1f2937,trim=0x374151;
+  g.add(box(0.42,0.42,2.05,dark,2.3,1.32,0));                 // painel
+  g.add(box(0.44,0.09,1.95,trim,2.3,1.56,0));                 // topo do painel
+  var cluster=canvasTex(256,96,function(c,w,h){
+    c.fillStyle='#0b1220';c.fillRect(0,0,w,h);
+    [[58,48],[128,48],[198,48]].forEach(function(p,i){
+      c.beginPath();c.arc(p[0],p[1],34,0,7);c.fillStyle='#16233f';c.fill();
+      c.lineWidth=5;c.strokeStyle=i===1?'#f59e0b':'#38bdf8';c.stroke();
+      c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(p[0]+22,p[1]-18);
+      c.lineWidth=5;c.strokeStyle='#f8fafc';c.stroke();
+    });
+  });
+  var cl=new THREE.Mesh(new THREE.PlaneGeometry(0.95,0.36),new THREE.MeshBasicMaterial({map:cluster}));
+  cl.position.set(2.08,1.42,-0.42);cl.scale.set(0.8,0.8,1);cl.rotation.y=-PI/2;g.add(cl);
+  g.add(box(0.06,0.22,0.42,0x0ea5e9,2.1,1.38,0.42));         // telinha do rádio
+  // volante que gira com a direção
+  var tilt=new THREE.Group();tilt.position.set(2.14,1.66,-0.55);tilt.rotation.z=-0.28;
+  steerWheel=new THREE.Group();
+  var rim=new THREE.Mesh(new THREE.TorusGeometry(0.29,0.04,10,28),
+    new THREE.MeshLambertMaterial({color:0x111827}));
+  rim.rotation.y=PI/2;steerWheel.add(rim);
+  steerWheel.add(box(0.05,0.54,0.07,trim,0,0,0));
+  steerWheel.add(box(0.05,0.07,0.54,trim,0,0,0));
+  var hub=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,0.09,14),
+    new THREE.MeshLambertMaterial({color:veh.cor}));
+  hub.rotation.z=PI/2;steerWheel.add(hub);
+  tilt.add(steerWheel);g.add(tilt);
+  var col=box(0.5,0.09,0.09,trim,2.2,1.6,-0.55);col.rotation.z=0.5;g.add(col);
+  // bancos, colunas, teto interno, quebra-sol
+  [-0.55,0.55].forEach(function(z){
+    g.add(box(0.62,0.18,0.62,0x1e3a8a,1.12,0.98,z));
+    g.add(box(0.16,0.85,0.62,0x1e3a8a,0.82,1.45,z));
+  });
+  [-1.04,1.04].forEach(function(z){
+    var pil=box(0.13,1.35,0.13,trim,2.44,2.0,z);pil.rotation.z=-0.18;g.add(pil);
+    g.add(box(0.06,0.05,0.4,dark,2.42,2.32,z*1.14));          // braço do retrovisor
+    g.add(box(0.09,0.62,0.44,0x111827,2.44,2.0,z*1.26));      // carcaça
+  });
+  g.add(box(0.16,0.22,2.16,trim,2.46,2.52,0));
+  [-0.55,0.55].forEach(function(z){g.add(box(0.05,0.18,0.8,0x4b5563,2.42,2.42,z));});
+  // espelhos: esquerdo, direito e central (textura viva da cena)
+  var mL=new THREE.Mesh(new THREE.PlaneGeometry(0.38,0.56),mirrorMatL);
+  mL.position.set(2.39,2.0,-1.31);mL.rotation.y=-PI/2-0.42;g.add(mL);
+  var mR=new THREE.Mesh(new THREE.PlaneGeometry(0.38,0.56),mirrorMatR);
+  mR.position.set(2.39,2.0,1.31);mR.rotation.y=-PI/2+0.42;g.add(mR);
+  g.add(box(0.07,0.26,0.72,0x111827,2.42,2.3,0));
+  var mC=new THREE.Mesh(new THREE.PlaneGeometry(0.66,0.2),mirrorMatC);
+  mC.position.set(2.38,2.3,0);mC.rotation.y=-PI/2;g.add(mC);
+  return g;
+}
 function buildVehicle(veh){
   if(tractor)scene.remove(tractor);
   segGroups.forEach(function(g){scene.remove(g);});
   frontWheels=[];allWheels=[];headlights=[];lightCones=[];segGroups=[];
   tractor=buildTractorMesh(veh);scene.add(tractor);
+  cabInterior=buildCabInterior(veh);tractor.add(cabInterior);
   veh.segs.forEach(function(seg,i){
     var g=segmentMesh(seg,veh,i);scene.add(g);segGroups.push(g);
   });
@@ -929,7 +1003,7 @@ addEventListener('keydown',function(e){
   keys[e.key.toLowerCase()]=true;
   if(['arrowup','arrowdown','arrowleft','arrowright',' '].indexOf(e.key.toLowerCase())>=0)e.preventDefault();
   audio();
-  if(e.key.toLowerCase()==='c')camMode=(camMode+1)%2;
+  if(e.key.toLowerCase()==='v'||e.key.toLowerCase()==='c')cycleCamera();
   if(e.key.toLowerCase()==='r'&&phase)startPhase(cur);
   if(e.key==='Escape')showMenu();
 });
@@ -962,7 +1036,7 @@ $('btnRestart').onclick=function(){if(phase)startPhase(cur);};
 $('btnRetry').onclick=function(){startPhase(cur);};
 $('btnFailRetry').onclick=function(){startPhase(cur);};
 $('btnNext').onclick=function(){if(cur<9)startPhase(cur+1);};
-$('btnCam').onclick=function(){camMode=(camMode+1)%2;};
+$('btnCam').onclick=function(){audio();cycleCamera();};
 $('btnSound').onclick=function(){
   save.sound=!save.sound;persist();
   $('btnSound').textContent=save.sound?'🔊':'🔇';
@@ -972,6 +1046,7 @@ $('btnSound').textContent=save.sound?'🔊':'🔇';
 addEventListener('resize',function(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
+  layoutMirrors();
 });
 
 // ---------- HUD ----------
@@ -1009,31 +1084,108 @@ function updateHUD(check){
 }
 
 // ---------- câmera ----------
-var camPos=new THREE.Vector3(0,44,20),camTgt=new THREE.Vector3();
+// V (ou botão 🎥) alterna: 0 cima · 1 perto · 2 longe · 3 primeira pessoa
+var CAM_NAMES=['🗺️ Vista de cima','🔎 Câmera perto','🌍 Câmera longe','🪞 Primeira pessoa — use os retrovisores!'];
+var CAM_OFFS=[{y:42,z:19},{y:20,z:9.5},{y:84,z:29}];
+var camPos=new THREE.Vector3(0,44,20),camTgt=new THREE.Vector3(),camToastT=null;
 function rigMid(){
   var rc=rigCorners(rig,curVeh);
   return{x:(rc.tractorCenter.x+rc.trailerCenter.x)/2,z:(rc.tractorCenter.z+rc.trailerCenter.z)/2};
 }
+function topWant(){
+  var m=rigMid(),off=CAM_OFFS[Math.min(camMode,2)];
+  return{pos:new THREE.Vector3(m.x,off.y*camZoom,m.z+off.z*camZoom),tgt:new THREE.Vector3(m.x,0,m.z)};
+}
+function mirrorRects(){
+  var w=Math.min(innerWidth*0.27,230),h=w*184/256,top=innerHeight<520?104:(innerWidth<640?152:124);
+  return{w:w,h:h,top:top,leftX:8,rightX:innerWidth-w-8};
+}
+function layoutMirrors(){
+  var r=mirrorRects(),fp=camMode===3;
+  [['mirrorFrameL',r.leftX],['mirrorFrameR',r.rightX]].forEach(function(it){
+    var el=$(it[0]);
+    el.style.display=fp?'block':'none';
+    el.style.width=r.w+'px';el.style.height=r.h+'px';
+    el.style.top=r.top+'px';el.style.left=it[1]+'px';
+  });
+}
+function setCamMode(m,quiet){
+  var wasFP=camMode===3;
+  camMode=((m%4)+4)%4;
+  document.body.classList.toggle('fp',camMode===3);
+  camera.fov=camMode===3?72:50;
+  camera.near=camMode===3?0.05:0.1;
+  camera.updateProjectionMatrix();
+  if(cabGlass)cabGlass.visible=camMode!==3;
+  if(wasFP&&camMode!==3&&rig){var w=topWant();camPos.copy(w.pos);camTgt.copy(w.tgt);}
+  layoutMirrors();
+  if(!quiet){
+    var t=$('camToast');t.textContent=CAM_NAMES[camMode];t.style.opacity=1;
+    clearTimeout(camToastT);
+    camToastT=setTimeout(function(){t.style.opacity=0;},1700);
+    tone(520+camMode*90,0.09,'triangle',0.08);
+  }
+}
+function cycleCamera(){setCamMode(camMode+1);}
 function snapCamera(){
-  var m=rigMid();
-  camPos.set(m.x,44*camZoom,m.z+20*camZoom);camTgt.set(m.x,0,m.z);
+  if(camMode===3){updateCamera(0);return;}
+  var w=topWant();camPos.copy(w.pos);camTgt.copy(w.tgt);
   camera.position.copy(camPos);camera.lookAt(camTgt);
 }
 function updateCamera(dt){
   var m=rigMid();
-  var off=camMode===0?{y:42,z:19}:{y:56,z:0.6};
-  var want=new THREE.Vector3(m.x,off.y*camZoom,m.z+off.z*camZoom);
-  camPos.lerp(want,Math.min(1,dt*3.2));
-  camTgt.lerp(new THREE.Vector3(m.x,0,m.z),Math.min(1,dt*5));
-  camera.position.copy(camPos);camera.lookAt(camTgt);
   sun.position.set(m.x+35,55,m.z+20);sun.target.position.set(m.x,0,m.z);
+  if(camMode===3){
+    // motorista: olho na cabine, olhando pra frente (e um tiquinho pra curva)
+    tractor.updateMatrixWorld();
+    camera.position.copy(tractor.localToWorld(new THREE.Vector3(1.02,2.08,-0.4)));
+    camera.lookAt(tractor.localToWorld(new THREE.Vector3(14,0.75,-0.4+rig.steer*4.5)));
+    return;
+  }
+  var w=topWant();
+  camPos.lerp(w.pos,Math.min(1,dt*3.2));
+  camTgt.lerp(w.tgt,Math.min(1,dt*5));
+  camera.position.copy(camPos);camera.lookAt(camTgt);
+}
+// retrovisores de verdade: câmeras olhando pra trás/lados, vendo o(s) baú(s) dobrar
+function aimMirror(cam,localPos,side){
+  cam.position.copy(tractor.localToWorld(localPos.clone()));
+  var f=fwd(rig.h),right={x:-f.z,z:f.x};
+  var dir=new THREE.Vector3(-f.x+right.x*side*0.10,-0.10,-f.z+right.z*side*0.10);
+  cam.lookAt(cam.position.clone().add(dir));
+}
+function renderMirrors(){
+  tractor.updateMatrixWorld();
+  aimMirror(mirrorCamL,new THREE.Vector3(2.44,2.05,-1.42),-1);
+  aimMirror(mirrorCamR,new THREE.Vector3(2.44,2.05,1.42),1);
+  mirrorCamC.position.copy(tractor.localToWorld(new THREE.Vector3(2.4,2.34,0)));
+  var f=fwd(rig.h);
+  mirrorCamC.lookAt(mirrorCamC.position.x-f.x,mirrorCamC.position.y-0.12,mirrorCamC.position.z-f.z);
+  if(cabInterior)cabInterior.visible=false;
+  renderer.setRenderTarget(mirrorRTL);renderer.render(scene,mirrorCamL);
+  renderer.setRenderTarget(mirrorRTR);renderer.render(scene,mirrorCamR);
+  renderer.setRenderTarget(mirrorRTC);renderer.render(scene,mirrorCamC);
+  renderer.setRenderTarget(null);
+  if(cabInterior)cabInterior.visible=true;
+}
+function drawMirrorOverlays(){
+  var r=mirrorRects(),y=innerHeight-r.top-r.h;
+  renderer.autoClear=false;renderer.setScissorTest(true);
+  [[mirrorMatL,r.leftX],[mirrorMatR,r.rightX]].forEach(function(it){
+    quadMesh.material=it[0];
+    renderer.setViewport(it[1],y,r.w,r.h);
+    renderer.setScissor(it[1],y,r.w,r.h);
+    renderer.render(quadScene,quadCam);
+  });
+  renderer.setScissorTest(false);renderer.autoClear=true;
+  renderer.setViewport(0,0,innerWidth,innerHeight);
 }
 
 // ---------- loop ----------
 var last=performance.now(),wheelSpin=0;
 function frame(now){
   requestAnimationFrame(frame);
-  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var dt=Math.max(0,Math.min(0.05,(now-last)/1000));last=now;
   if(playing&&rig){
     time+=dt;hitCool=Math.max(0,hitCool-dt);
     var gas=0,steerT=0;
@@ -1078,12 +1230,20 @@ function frame(now){
     wheelSpin+=rig.v*dt/0.52;
     allWheels.forEach(function(w){w.rotation.z=-wheelSpin;});
     frontWheels.forEach(function(w){w.rotation.y=-rig.steer;});
+    if(steerWheel)steerWheel.rotation.x=rig.steer*2.4;
     if(spotBorder)spotBorder.children.forEach(function(m,i){
       if(m.material)m.material.opacity=0.65+0.35*Math.sin(now/280+i);
     });
     updateCamera(dt);
   }
-  renderer.render(scene,camera);
+  renderer.shadowMap.needsUpdate=true;
+  if(camMode===3&&rig){
+    renderMirrors();
+    renderer.render(scene,camera);
+    drawMirrorOverlays();
+  }else{
+    renderer.render(scene,camera);
+  }
 }
 // fundo do menu: fase 1 montada atrás do cartão
 phase=PHASES[0];
@@ -1095,6 +1255,18 @@ $('phaseInfo').innerHTML='Fase 1/10<small>'+phase.name+' · '+curVeh.emoji+' '+c
 $('articLbl').textContent=curVeh.segs.length>1?'articulação do 1º baú':'articulação do baú';
 $('artic2').classList.toggle('hidden',curVeh.segs.length<2);
 snapCamera();updateHUD(null);
+(function(){
+  var q=new URLSearchParams(location.search);
+  if(q.get('veh')&&VEHICLES[q.get('veh')])selectVehicle(q.get('veh'));
+  if(q.get('play'))startPhase(Math.min(9,parseInt(q.get('phase')||'0',10)||0));
+  if(q.get('bend')&&rig){var b=parseFloat(q.get('bend'))||0;
+    rig.ts=rig.ts.map(function(_,i){return rig.h-b*(i+1)*0.75;});rig.t=rig.ts[0];}
+  if(q.get('steer')&&rig)rig.steer=parseFloat(q.get('steer'))||0;
+  if(q.get('cam')!==null)setCamMode(parseInt(q.get('cam'),10)||0,true);
+  snapCamera();
+})();
+window.__estaciona={setCamMode:setCamMode,getCamMode:function(){return camMode;},
+  getRig:function(){return rig;},startPhase:startPhase};
 requestAnimationFrame(frame);
 </script>
 </body>
