@@ -1,1 +1,78 @@
-{"jogos":[{"capa":{"cor":"linear-gradient(135deg,#14532d,#3ddc84)","emoji":"🐍"},"categoria":"Clássicos","descricao":"O clássico jogo da cobrinha: coma as maçãs, cresça e não bata na parede nem em você mesmo. Funciona com setas do teclado ou botões na tela do celular.","destaque":true,"id":"cobrinha-do-muzin","tipo":"web","titulo":"Cobrinha do Muzin","url":"jogos/cobrinha-do-muzin/"},{"capa":{"cor":"linear-gradient(135deg,#7c4a03,#ffb703)","emoji":"🐮"},"categoria":"Fazenda","descricao":"Plante milho, cenoura e abóbora, colha quando estiver maduro e tire leite das vaquinhas para ganhar moedas. Um gostinho da Cidadezinha Pixel, direto no navegador.","destaque":true,"id":"fazendinha-pixel","tipo":"web","titulo":"Fazendinha Pixel","url":"jogos/fazendinha-pixel/"}]}
+{
+  "jogos": [
+    {
+      "capa": {
+        "cor": "linear-gradient(135deg,#14532d,#3ddc84)",
+        "emoji": "🐍"
+      },
+      "categoria": "Clássicos",
+      "descricao": "O clássico jogo da cobrinha: coma as maçãs, cresça e não bata na parede nem em você mesmo. Funciona com setas do teclado ou botões na tela do celular.",
+      "destaque": true,
+      "id": "cobrinha-do-muzin",
+      "tipo": "web",
+      "titulo": "Cobrinha do Muzin",
+      "url": "jogos/cobrinha-do-muzin/"
+    },
+    {
+      "capa": {
+        "cor": "linear-gradient(135deg,#7c4a03,#ffb703)",
+        "emoji": "🐮"
+      },
+      "categoria": "Fazenda",
+      "descricao": "Plante milho, cenoura e abóbora, colha quando estiver maduro e tire leite das vaquinhas para ganhar moedas. Um gostinho da Cidadezinha Pixel, direto no navegador.",
+      "destaque": true,
+      "id": "fazendinha-pixel",
+      "tipo": "web",
+      "titulo": "Fazendinha Pixel",
+      "url": "jogos/fazendinha-pixel/"
+    },
+    {
+      "id": "missao-do-pix",
+      "titulo": "Wilyan: Missão do Pix",
+      "categoria": "Aventura",
+      "descricao": "Edição de aniversário: desvie dos boletos e bugs, pegue as moedas e sobreviva a mais um ano. Arraste o personagem ou use os controles na tela.",
+      "capa": {
+        "emoji": "💸",
+        "cor": "linear-gradient(135deg,#0f766e,#2dd4bf)"
+      },
+      "tipo": "web",
+      "url": "jogos/missao-do-pix/"
+    },
+    {
+      "id": "astro-chave-3d",
+      "titulo": "AstroChave 3D",
+      "categoria": "3D",
+      "descricao": "Invasão das Ferramentas Alienígenas: elimine os ETs-Chave em 10 setores lunares, com jetpack, dash, nave aliada e loja de armas.",
+      "capa": {
+        "emoji": "🔑",
+        "cor": "linear-gradient(135deg,#1e1b4b,#7c3aed)"
+      },
+      "tipo": "web",
+      "url": "jogos/astro-chave-3d/"
+    },
+    {
+      "id": "snake-classic",
+      "titulo": "Snake Classic",
+      "categoria": "Clássicos",
+      "descricao": "O Snake clássico com visual de celular antigo: coma, cresça e bata seu recorde. Setas, WASD ou deslize o dedo.",
+      "capa": {
+        "emoji": "📱",
+        "cor": "linear-gradient(135deg,#365314,#84cc16)"
+      },
+      "tipo": "web",
+      "url": "jogos/snake-classic/"
+    },
+    {
+      "id": "rei-do-chopp-rpg",
+      "titulo": "O Rei do Chopp RPG",
+      "categoria": "RPG",
+      "descricao": "A Saga da Praça Alemã: explore a cidade festiva, embarque as bobinas no caminhão, quebre barris e desafie o Barão do Chopp.",
+      "capa": {
+        "emoji": "👑",
+        "cor": "linear-gradient(135deg,#78350f,#f59e0b)"
+      },
+      "tipo": "web",
+      "url": "jogos/rei-do-chopp-rpg/"
+    }
+  ]
+}
