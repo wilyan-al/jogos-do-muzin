@@ -186,6 +186,19 @@
       "tipo": "web",
       "url": "jogos/estaciona-carreta/",
       "destaque": true
+    },
+    {
+      "id": "estrada-do-wil",
+      "titulo": "Estrada do Wil — Simulador de Caminhão",
+      "categoria": "Simulação",
+      "descricao": "Simulador de caminhão em mundo aberto: cidade grande, rodovia em anel, trânsito de verdade e quadro de fretes. Engate baú, tanque, madeira, prancha, cegonha e BITREM, entregue a carga e ganhe dinheiro. Abasteça no posto, conserte e melhore na oficina e compre caminhões até o Cavalo Bitrem 6x4. Tecla V troca a câmera — inclusive cabine em primeira pessoa com retrovisores funcionais. Freio de mão no espaço.",
+      "capa": {
+        "emoji": "🚛",
+        "cor": "linear-gradient(135deg,#10151c,#c9a227)"
+      },
+      "tipo": "web",
+      "url": "jogos/estrada-do-wil/",
+      "destaque": true
     }
   ]
 }
