@@ -55,7 +55,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0b0f14;font-family:
 #menuBtns{position:fixed;right:10px;top:66px;z-index:11;display:flex;gap:8px;flex-direction:column}
 #menuBtns .btn{padding:8px 12px;font-size:13px;background:rgba(16,25,38,.9)}
 #fallback{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:#0b0f14;text-align:center;padding:24px;font-size:17px;line-height:1.6}
-@media(max-width:640px){#speed{font-size:30px}.keys{grid-template-columns:1fr}#objective{top:112px;font-size:12.5px;max-width:56vw}#menuBtns{top:112px}#menuBtns .btn{padding:7px 9px;font-size:12px}#touch{display:flex}#dash{bottom:236px}}
+@media(max-width:640px){#speed{font-size:30px}.keys{grid-template-columns:1fr}#objective{top:112px;font-size:12.5px;max-width:56vw}#menuBtns{top:112px}#menuBtns .btn{padding:7px 9px;font-size:12px}#touch{display:flex}#dash{bottom:236px}#prompt{bottom:348px;font-size:13px}#toast{font-size:14px}}
 </style>
 </head>
 <body>
@@ -79,6 +79,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0b0f14;font-family:
   <div id="joy"><div id="joyKnob"></div></div>
   <div class="tgroup">
     <div class="tcol">
+      <div class="tbtn" id="tHitch">ENGATE</div>
       <div class="tbtn" id="tForkUp">GARFO ▲</div>
       <div class="tbtn" id="tForkDown">GARFO ▼</div>
     </div>
@@ -91,12 +92,15 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0b0f14;font-family:
 <div class="overlay" id="menuOverlay">
   <div class="card">
     <h1>Carrega <em>&amp;</em> Entrega</h1>
-    <div class="sub">Simulador de transportadora: você carrega o caminhão com a empilhadeira no pátio, entra na cabine e faz a entrega dirigindo. Pallets, caixas, veículos, carreta baú e <b>bitrem</b> — dano na carga desconta do pagamento.</div>
+    <div class="sub">Simulador de transportadora: escolha o <b>cavalinho</b>, manobre de ré e <b>engate a carreta</b> (ela fica apoiada nos pés no pátio), carregue com a empilhadeira e faça a entrega dirigindo. Pallets, caixas, veículos, carreta baú e <b>bitrem</b> — dano na carga desconta do pagamento.</div>
     <div id="contractList"></div>
+    <div class="sub" style="margin-top:16px"><b style="color:#ffd75e">GARAGEM — ESCOLHA O CAVALINHO</b></div>
+    <div id="truckList"></div>
     <div class="keys">
       <span><b>WASD</b> andar / dirigir</span><span><b>E</b> entrar / sair do veículo</span>
       <span><b>R / F</b> garfo sobe / desce</span><span><b>V</b> câmera (perto, alto, cabine)</span>
-      <span><b>Espaço</b> freio de mão</span><span><b>Shift</b> correr a pé</span>
+      <span><b>Espaço</b> freio de mão</span><span><b>G</b> engatar / desengatar</span>
+      <span><b>Shift</b> correr a pé</span><span><b>Ré alinhada</b> + <b>E</b> engata</span>
       <span><b>Arrastar</b> girar a câmera</span><span><b>Celular</b> joystick + botões</span>
     </div>
   </div>
@@ -124,8 +128,10 @@ var dist2=function(ax,az,bx,bz){var dx=ax-bx,dz=az-bz;return Math.sqrt(dx*dx+dz*
 function angLerp(a,b,t){var d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return a+d*t;}
 
 /* ---------- save ---------- */
-var save={money:1500,unlocked:1,done:{}};
+var save={money:1500,unlocked:1,done:{},truck:0,trucksOwned:[true,false,false]};
 try{var s=JSON.parse(localStorage.getItem("carregaEntregaSave")||"null");if(s&&typeof s.money==="number")save=s;}catch(e){}
+if(!save.trucksOwned)save.trucksOwned=[true,false,false];
+if(typeof save.truck!=="number"||!save.trucksOwned[save.truck])save.truck=0;
 function persist(){try{localStorage.setItem("carregaEntregaSave",JSON.stringify(save));}catch(e){}}
 
 /* ---------- renderer / scene ---------- */
@@ -142,8 +148,9 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=0.96;
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0xa8c6e2);
-scene.fog=new THREE.Fog(0xb9cfe2,240,1050);
-var camera=new THREE.PerspectiveCamera(58,window.innerWidth/window.innerHeight,0.1,2000);
+scene.fog=new THREE.Fog(0xb9cfe2,220,780);
+/* near/far enxutos: 0.1..2000 destruía a precisão de profundidade (textura tremendo) */
+var camera=new THREE.PerspectiveCamera(54,window.innerWidth/window.innerHeight,0.4,850);
 camera.position.set(18,10,30);
 window.addEventListener("resize",function(){
   camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();
@@ -152,9 +159,27 @@ window.addEventListener("resize",function(){
 var hemi=new THREE.HemisphereLight(0xd6e8ff,0x55503e,0.5);scene.add(hemi);
 var sun=new THREE.DirectionalLight(0xfff1d6,1.3);
 sun.position.set(80,120,40);sun.castShadow=true;
-sun.shadow.mapSize.set(window.innerWidth<700?1024:2048,window.innerWidth<700?1024:2048);
-sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;
-sun.shadow.camera.far=400;sun.shadow.bias=-0.0003;sun.shadow.normalBias=0.03;
+var SHADOW_HALF=58,SHADOW_MAP=window.innerWidth<700?1536:2048;
+sun.shadow.mapSize.set(SHADOW_MAP,SHADOW_MAP);
+sun.shadow.camera.left=-SHADOW_HALF;sun.shadow.camera.right=SHADOW_HALF;
+sun.shadow.camera.top=SHADOW_HALF;sun.shadow.camera.bottom=-SHADOW_HALF;
+sun.shadow.camera.near=20;sun.shadow.camera.far=320;
+sun.shadow.bias=-0.00015;sun.shadow.normalBias=0.05;sun.shadow.radius=2;
+/* sombra travada no texel: sem isso o mapa desliza com o jogador e a sombra cintila */
+var SUN_OFF=new THREE.Vector3(80,120,40);
+var _sd=SUN_OFF.clone().normalize().negate();
+var _su=new THREE.Vector3().crossVectors(_sd,new THREE.Vector3(0,1,0)).normalize();
+var _sv=new THREE.Vector3().crossVectors(_su,_sd).normalize();
+var _sf=new THREE.Vector3();
+function snapSun(fx,fz){
+  _sf.set(fx,0,fz);
+  var texel=(SHADOW_HALF*2)/SHADOW_MAP;
+  var a=_sf.dot(_su),b=_sf.dot(_sv);
+  _sf.addScaledVector(_su,Math.round(a/texel)*texel-a);
+  _sf.addScaledVector(_sv,Math.round(b/texel)*texel-b);
+  sun.target.position.copy(_sf);
+  sun.position.copy(_sf).add(SUN_OFF);
+}
 scene.add(sun);scene.add(sun.target);
 
 /* ---------- procedural textures ---------- */
@@ -165,7 +190,8 @@ function canvasTex(size,draw,rx,ry){
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
   tex.repeat.set(rx||1,ry||1);
   tex.encoding=THREE.sRGBEncoding;
-  tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  tex.minFilter=THREE.LinearMipmapLinearFilter;tex.generateMipmaps=true;
   return tex;
 }
 var _seed=1234567;
@@ -230,8 +256,8 @@ var panelBase=canvasTex(256,function(g,S){
   g.fillStyle="#aeb6bd";g.fillRect(0,0,S,S);
   for(var x=0;x<S;x+=32){
     var gr=g.createLinearGradient(x,0,x+32,0);
-    gr.addColorStop(0,"rgba(0,0,0,0.20)");gr.addColorStop(0.35,"rgba(255,255,255,0.13)");
-    gr.addColorStop(0.65,"rgba(255,255,255,0.02)");gr.addColorStop(1,"rgba(0,0,0,0.24)");
+    gr.addColorStop(0,"rgba(0,0,0,0.11)");gr.addColorStop(0.35,"rgba(255,255,255,0.07)");
+    gr.addColorStop(0.65,"rgba(255,255,255,0.01)");gr.addColorStop(1,"rgba(0,0,0,0.13)");
     g.fillStyle=gr;g.fillRect(x,0,32,S);
   }
   speckle(g,S,260,["rgba(90,96,102,0.16)","rgba(255,255,255,0.10)"],0.6,2.4);
@@ -387,7 +413,7 @@ function signPlane(text,w,h,fg,bg){
 }
 /* céu em gradiente + nuvens + reflexo ambiente simples */
 (function buildSky(){
-  var sky=new THREE.Mesh(new THREE.SphereGeometry(1400,24,14),new THREE.ShaderMaterial({
+  var sky=new THREE.Mesh(new THREE.SphereGeometry(700,24,14),new THREE.ShaderMaterial({
     side:THREE.BackSide,depthWrite:false,fog:false,
     uniforms:{top:{value:new THREE.Color(0x4a86c4)},mid:{value:new THREE.Color(0xa8c6e2)},
       bot:{value:new THREE.Color(0xdfe9f0)}},
@@ -430,44 +456,48 @@ function addObstacle(x,z,hw,hd){obstacles.push({x:x,z:z,hw:hw,hd:hd});}
 var DEST={x:560,z:18};
 (function buildWorld(){
   var ground=new THREE.Mesh(new THREE.PlaneGeometry(2400,1200),M.grass);
-  ground.rotation.x=-Math.PI/2;ground.position.set(280,-0.05,40);ground.receiveShadow=true;scene.add(ground);
+  ground.rotation.x=-Math.PI/2;ground.position.set(280,-0.08,40);ground.receiveShadow=true;scene.add(ground);
   /* yard asphalt */
   var yard=new THREE.Mesh(new THREE.PlaneGeometry(120,86),groundMat(asphaltBase,17,12));
   yard.rotation.x=-Math.PI/2;yard.position.set(-6,0,2);yard.receiveShadow=true;scene.add(yard);
   var yard2=new THREE.Mesh(new THREE.PlaneGeometry(110,80),groundMat(asphaltBase,16,11));
   yard2.rotation.x=-Math.PI/2;yard2.position.set(DEST.x,0,4);yard2.receiveShadow=true;scene.add(yard2);
-  /* road east-west z=48 */
-  var road=new THREE.Mesh(new THREE.PlaneGeometry(900,15),groundMat(asphaltBase,120,2));
-  road.rotation.x=-Math.PI/2;road.position.set(280,0.01,48);road.receiveShadow=true;scene.add(road);
+  /* rua em escala real: 10 m de largura, faixas de 3,6 m (antes eram 15 m) */
+  var road=new THREE.Mesh(new THREE.PlaneGeometry(900,10),groundMat(asphaltBase,120,1.4));
+  road.rotation.x=-Math.PI/2;road.position.set(280,0.04,48);road.receiveShadow=true;scene.add(road);
+  [-1,1].forEach(function(s){ /* calçadas */
+    var walk=new THREE.Mesh(new THREE.PlaneGeometry(900,1.6),groundMat(concreteBase,150,0.35));
+    walk.rotation.x=-Math.PI/2;walk.position.set(280,0.055,48+s*5.8);walk.receiveShadow=true;scene.add(walk);
+  });
   for(var x=-160;x<730;x+=9){
-    var dash=new THREE.Mesh(new THREE.PlaneGeometry(4,0.28),M.lineWhite);
-    dash.rotation.x=-Math.PI/2;dash.position.set(x,0.03,48);scene.add(dash);
+    var dash=new THREE.Mesh(new THREE.PlaneGeometry(4,0.18),M.lineWhite);
+    dash.rotation.x=-Math.PI/2;dash.position.set(x,0.1,48);scene.add(dash);
   }
   [-1,1].forEach(function(s){
-    var edge=new THREE.Mesh(new THREE.PlaneGeometry(900,0.3),M.line);
-    edge.rotation.x=-Math.PI/2;edge.position.set(280,0.03,48+s*7.1);scene.add(edge);
+    var edge=new THREE.Mesh(new THREE.PlaneGeometry(900,0.18),M.line);
+    edge.rotation.x=-Math.PI/2;edge.position.set(280,0.1,48+s*4.65);scene.add(edge);
   });
   /* yard markings */
   for(var i=0;i<7;i++){
     var ln=new THREE.Mesh(new THREE.PlaneGeometry(0.25,26),M.line);
-    ln.rotation.x=-Math.PI/2;ln.position.set(-42+i*13,0.02,-12);scene.add(ln);
+    ln.rotation.x=-Math.PI/2;ln.position.set(-42+i*13,0.09,-12);scene.add(ln);
   }
   var staging=new THREE.Mesh(new THREE.PlaneGeometry(56,15),groundMat(concreteBase,10,3));
-  staging.rotation.x=-Math.PI/2;staging.position.set(-10,0.015,25);staging.receiveShadow=true;scene.add(staging);
+  staging.rotation.x=-Math.PI/2;staging.position.set(-10,0.06,25);staging.receiveShadow=true;scene.add(staging);
   var stTxt=signPlane("ÁREA DE CARGA",17,2.4,"#ffd75e","rgba(16,22,31,0.92)");
-  stTxt.rotation.x=-Math.PI/2;stTxt.rotation.z=Math.PI;stTxt.position.set(-10,0.04,31.5);scene.add(stTxt);
+  stTxt.rotation.x=-Math.PI/2;stTxt.rotation.z=Math.PI;stTxt.position.set(-10,0.12,31.5);scene.add(stTxt);
   /* manchas de óleo e marcas de pneu no pátio */
   var stainMat=new THREE.MeshBasicMaterial({color:0x14161a,transparent:true,opacity:0.15,depthWrite:false});
   for(var st=0;st<26;st++){
     var stain=new THREE.Mesh(new THREE.CircleGeometry(0.6+srnd()*1.6,14),stainMat);
     stain.rotation.x=-Math.PI/2;
-    stain.position.set(-56+srnd()*104,0.025,-26+srnd()*62);
+    stain.position.set(-56+srnd()*104,0.12,-26+srnd()*62);
     stain.scale.y=0.55+srnd()*0.5;scene.add(stain);
   }
   /* faixa de concreto em frente às docas */
   [-6,DEST.x].forEach(function(cx){
     var apron=new THREE.Mesh(new THREE.PlaneGeometry(92,13),groundMat(concreteBase,16,2.4));
-    apron.rotation.x=-Math.PI/2;apron.position.set(cx,0.012,-22.5);apron.receiveShadow=true;scene.add(apron);
+    apron.rotation.x=-Math.PI/2;apron.position.set(cx,0.03,-22.5);apron.receiveShadow=true;scene.add(apron);
   });
 
   function warehouse(cx,cz,label){
@@ -478,8 +508,8 @@ var DEST={x:560,z:18};
     for(var ac=0;ac<5;ac++)box(g,4.5,1.5,3.2,M.steel,-32+ac*16,14.7,-4+(ac%2)*7);
     box(g,84,1.7,0.18,M.glass,0,10.6,13.05,false);          /* faixa de janelas */
     for(var d=-3;d<=3;d++){
-      box(g,7.5,6.5,0.4,M.dark,d*11.5,3.25,13.1);
-      for(var s=0;s<6;s++)box(g,7.5,0.16,0.15,M.steel,d*11.5,0.8+s*1.05,13.35,false);
+      box(g,6.2,6.0,0.4,M.dark,d*11.5,3.0,13.1);
+      for(var s=0;s<6;s++)box(g,6.2,0.16,0.15,M.steel,d*11.5,0.8+s*0.95,13.35,false);
       box(g,8.5,1.1,5,M.concrete,d*11.5,0.55,15.4);
       box(g,6.4,0.14,2.6,M.steel,d*11.5,1.16,16.6,false);   /* niveladora */
       box(g,0.5,0.8,0.35,M.dark,d*11.5-3.2,0.75,18.05,false); /* batentes */
@@ -540,7 +570,7 @@ var DEST={x:560,z:18};
     addObstacle(x,z,0.35,0.35);
   }
   pole(-44,-26);pole(32,-26);pole(-44,34);pole(32,34);pole(DEST.x-40,30);pole(DEST.x+40,30);
-  for(var px=60;px<540;px+=80)pole(px,39.5);
+  for(var px=60;px<540;px+=80)pole(px,42.6);
 
   /* trees + distant buildings */
   function tree(x,z,s){
@@ -595,7 +625,7 @@ var DEST={x:560,z:18};
   var posts=new THREE.InstancedMesh(postGeo,M.steel,postCount);
   var dummy=new THREE.Object3D(),pi=0;
   railSegs.forEach(function(sg){
-    [39.6,56.4].forEach(function(rz){
+    [42.3,53.7].forEach(function(rz){
       var len=sg[1]-sg[0],cx=(sg[0]+sg[1])/2;
       box(scene,len,0.34,0.09,M.chrome,cx,0.68,rz,false);
       box(scene,len,0.1,0.06,M.steel,cx,0.42,rz,false);
@@ -608,7 +638,7 @@ var DEST={x:560,z:18};
   posts.count=pi;posts.instanceMatrix.needsUpdate=true;scene.add(posts);
   /* destination marker */
   var ring=new THREE.Mesh(new THREE.RingGeometry(7.4,8.4,40),new THREE.MeshBasicMaterial({color:0x3fae62,side:THREE.DoubleSide,transparent:true,opacity:0.9}));
-  ring.rotation.x=-Math.PI/2;ring.position.set(DEST.x,0.06,DEST.z);scene.add(ring);
+  ring.rotation.x=-Math.PI/2;ring.position.set(DEST.x,0.15,DEST.z);scene.add(ring);
   var beam=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,46,16,1,true),new THREE.MeshBasicMaterial({color:0x3fae62,transparent:true,opacity:0.16,side:THREE.DoubleSide,depthWrite:false}));
   beam.position.set(DEST.x,23,DEST.z);scene.add(beam);
   var dTxt=signPlane("ENTREGA",13,2.2,"#9fe8b4","#0d1a12");
@@ -619,9 +649,10 @@ var DEST={x:560,z:18};
 })();
 
 /* ---------- vehicle / cargo builders ---------- */
-function buildCab(color){
+function buildCab(color,accent){
   var g=new THREE.Group();
   var paint=paintMat(color);
+  var accentMat=mat(accent==null?0xc9a227:accent,0.4,0.55);
   box(g,2.5,0.5,6.4,M.dark,0,0.75,0);                       /* chassis */
   box(g,2.5,1.5,2.1,paint,0,1.75,1.85);                     /* hood/front lower */
   box(g,2.45,1.55,2.3,paint,0,2.85,1.55);                   /* cab upper */
@@ -638,8 +669,8 @@ function buildCab(color){
   cyl(g,0.11,0.11,2.9,M.chrome,1.32,2.5,-0.55,10);          /* exhaust */
   var tank=cyl(g,0.42,0.42,1.9,M.chrome,-1.05,0.85,0.4,14);tank.rotation.x=Math.PI/2;
   var tank2=cyl(g,0.42,0.42,1.9,M.chrome,1.05,0.85,0.4,14);tank2.rotation.x=Math.PI/2;
-  box(g,2.3,0.16,1.6,M.dark,0,1.18,-2.2);                   /* fifth wheel plate */
-  var fw=cyl(g,0.75,0.75,0.14,M.dark,0,1.3,-2.2,18);
+  box(g,2.3,0.16,1.6,M.dark,0,1.18,-2.6);                   /* fifth wheel plate */
+  var fw=cyl(g,0.75,0.75,0.14,M.dark,0,1.3,-2.6,18);
   /* detalhes da cabine */
   var visor=box(g,2.45,0.09,0.85,paint,0,3.68,2.95);visor.rotation.x=0.32;   /* quebra-sol */
   for(var ml=-2;ml<=2;ml++)box(g,0.17,0.11,0.08,mat(0xffa02e,0.35),ml*0.44,3.86,2.62,false);
@@ -664,7 +695,7 @@ function buildCab(color){
     box(g,0.62,0.85,0.09,M.dark,sd*1.15,0.48,-3.62,false);                  /* para-barro */
     box(g,0.5,0.16,0.05,mat(0xd93a2e,0.4),sd*1.15,0.82,-3.68,false);
     var fender=box(g,0.72,0.14,3.1,M.dark,sd*1.15,1.22,-2.28,false);        /* para-lama */
-    box(g,0.05,0.34,2.9,M.gold,sd*1.26,2.02,-0.1,false);                    /* faixa */
+    box(g,0.05,0.34,2.9,accentMat,sd*1.26,2.02,-0.1,false);                 /* faixa */
     var armM=cyl(g,0.035,0.035,0.55,M.dark,sd*1.38,3.42,2.5,6);armM.rotation.z=Math.PI/2;
   });
   [-1.05,1.05].forEach(function(tx){                                         /* cintas do tanque */
@@ -684,27 +715,29 @@ function buildTrailer(kind,color,label){
   /* origin at axle center, forward +z, deck top ~1.35 */
   var g=new THREE.Group();
   var isBox=(kind==="bau"),isCeg=(kind==="cegonha");
-  var L=isBox?13.5:(kind==="bitrem"?8.6:12.5);
+  var L=isBox?13.5:(kind==="bitrem"?7.4:12.5);
   box(g,2.55,0.28,L,M.dark,0,1.18,0);
   var deckMesh=box(g,2.6,0.14,L,new THREE.MeshStandardMaterial({map:texClone(woodBase,1,Math.round(L/2.4)),color:0x86704f,roughness:0.92,envMapIntensity:0.25}),0,1.38,0);
   if(isBox){
     var wall=new THREE.MeshStandardMaterial({map:texClone(panelBase,9,2.2),color:color,
-      roughness:0.5,metalness:0.3,envMapIntensity:0.7});
-    box(g,0.12,3.35,L,wall,-1.28,3.12,0);
-    box(g,0.12,3.35,L,wall,1.28,3.12,0);
-    box(g,2.6,3.35,0.14,wall,0,3.12,L/2);
-    box(g,2.65,0.16,L+0.1,mat(0xd8dde2,0.6),0,4.86,0);
-    for(var r=0;r<9;r++){box(g,0.06,3.2,0.14,M.chrome,-1.36,3.12,-L/2+0.8+r*(L-1.6)/8,false);
-                          box(g,0.06,3.2,0.14,M.chrome,1.36,3.12,-L/2+0.8+r*(L-1.6)/8,false);}
-    box(g,2.62,0.5,L,M.gold,0,1.75,0,false).scale.x=1.0;
+      roughness:0.5,metalness:0.3,envMapIntensity:0.7,
+      polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+    box(g,0.12,2.95,L,wall,-1.28,2.92,0);
+    box(g,0.12,2.95,L,wall,1.28,2.92,0);
+    box(g,2.6,2.95,0.14,wall,0,2.92,L/2);
+    box(g,2.65,0.16,L+0.1,mat(0xd8dde2,0.6),0,4.46,0);
+    for(var r=0;r<9;r++){box(g,0.06,2.85,0.14,M.chrome,-1.38,2.92,-L/2+0.8+r*(L-1.6)/8,false);
+                          box(g,0.06,2.85,0.14,M.chrome,1.38,2.92,-L/2+0.8+r*(L-1.6)/8,false);}
+    [-1,1].forEach(function(sd){box(g,0.05,0.5,L,M.gold,sd*1.37,1.75,0,false);}); /* faixa lateral */
     /* rear doors open */
-    var dL=box(g,1.26,3.3,0.09,wall,-1.9,3.12,-L/2-0.55);dL.rotation.y=1.15;
-    var dR=box(g,1.26,3.3,0.09,wall,1.9,3.12,-L/2-0.55);dR.rotation.y=-1.15;
+    var dL=box(g,1.26,2.9,0.09,wall,-1.9,2.92,-L/2-0.55);dL.rotation.y=1.15;
+    var dR=box(g,1.26,2.9,0.09,wall,1.9,2.92,-L/2-0.55);dR.rotation.y=-1.15;
     [-1,1].forEach(function(sd){
-      var txt=signPlane(label||"WIL TRANSPORTES",9.5,1.7,"#ffd75e","#141c28");
-      txt.position.set(sd*1.42,3.85,0);txt.rotation.y=sd*Math.PI/2;g.add(txt);
+      var txt=signPlane(label||"WIL TRANSPORTES",9.5,1.5,"#ffd75e","#141c28");
+      txt.material.polygonOffset=true;txt.material.polygonOffsetFactor=-2;txt.material.polygonOffsetUnits=-2;
+      txt.position.set(sd*1.46,3.55,0);txt.rotation.y=sd*Math.PI/2;g.add(txt);
     });
-    for(var rf=0;rf<7;rf++)box(g,2.62,0.07,0.22,M.steel,0,4.97,-L/2+1+rf*(L-2)/6,false);
+    for(var rf=0;rf<7;rf++)box(g,2.62,0.07,0.22,M.steel,0,4.57,-L/2+1+rf*(L-2)/6,false);
     var ramp2=box(g,2.3,0.1,4.4,M.dark,0,0.72,-L/2-2.05);ramp2.rotation.x=-0.33; /* loading ramp */
   }else{
     box(g,2.62,0.34,0.16,M.gold,0,1.3,L/2,false);
@@ -722,18 +755,20 @@ function buildTrailer(kind,color,label){
   [-1,1].forEach(function(sd){
     box(g,0.07,0.42,L*0.52,M.steel,sd*1.3,0.72,0.6,false);
     for(var tp=0;tp<9;tp++){
-      box(g,0.05,0.17,0.62,mat(tp%2?0xf2f4f6:0xd93a2e,0.4),sd*1.34,1.06,-L/2+0.9+tp*(L-1.8)/8,false);
+      box(g,0.05,0.17,0.62,mat(tp%2?0xf2f4f6:0xd93a2e,0.4),sd*1.39,1.06,-L/2+0.9+tp*(L-1.8)/8,false);
     }
     box(g,0.62,0.8,0.09,M.dark,sd*1.15,0.45,(isBox||kind==="bitrem"?-L/2+1.9:-L/2+2.2)-1.95,false);
   });
   var spare=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.52,0.34,20),
     [M.tread,M.sidewall,M.sidewall]);
   spare.position.set(0,0.62,L/2-3.1);spare.castShadow=true;g.add(spare);
-  /* landing gear + rear bumper/lights */
-  box(g,0.16,1.15,0.16,M.dark,-1.05,0.58,L/2-1.6);box(g,0.16,1.15,0.16,M.dark,1.05,0.58,L/2-1.6);
-  box(g,0.44,0.09,0.44,M.steel,-1.05,0.05,L/2-1.6,false);
-  box(g,0.44,0.09,0.44,M.steel,1.05,0.05,L/2-1.6,false);
-  var crank=cyl(g,0.035,0.035,0.7,M.steel,1.28,0.95,L/2-1.6,6);crank.rotation.z=Math.PI/2;
+  /* pés de apoio (sobem ao engatar) + rear bumper/lights */
+  var gear=new THREE.Group();g.add(gear);
+  box(gear,0.16,1.15,0.16,M.dark,-1.05,0.58,L/2-1.6);box(gear,0.16,1.15,0.16,M.dark,1.05,0.58,L/2-1.6);
+  box(gear,0.44,0.09,0.44,M.steel,-1.05,0.05,L/2-1.6,false);
+  box(gear,0.44,0.09,0.44,M.steel,1.05,0.05,L/2-1.6,false);
+  var crank=cyl(gear,0.035,0.035,0.7,M.steel,1.28,0.95,L/2-1.6,6);crank.rotation.z=Math.PI/2;
+  g.userData.gear=gear;
   box(g,2.5,0.3,0.18,M.chrome,0,0.62,-L/2-0.15);
   box(g,0.42,0.24,0.1,mat(0xd93a2e,0.4),-0.95,0.95,-L/2-0.08,false);
   box(g,0.42,0.24,0.1,mat(0xd93a2e,0.4),0.95,0.95,-L/2-0.08,false);
@@ -744,6 +779,7 @@ function buildTrailer(kind,color,label){
     g.userData.wheels.push(wheel(g,1.15,0.55,axleZ+off,0.55,0.55));
   });
   g.userData.length=L;g.userData.axleZ=axleZ;g.userData.deckY=1.45;
+  g.userData.pinDist=L/2-1.65; /* pino-rei recuado: vão cabine-carreta ~0,5 m */
   return g;
 }
 function buildDolly(){
@@ -932,21 +968,31 @@ var CONTRACTS=[
   desc:"O contrato final: 10 pallets de caixas no bitrem."}
 ];
 var VEHICLE_LABEL={prancha:"Carreta prancha",cegonha:"Cegonha",bau:"Carreta baú",bitrem:"Bitrem (2 semirreboques)"};
+var TRUCKS=[
+ {name:"Cavalo Wil 6x4",color:0x1d3a5f,accent:0xc9a227,power:1.0,price:0,
+  desc:"Azul-marinho. O cavalo da casa: força honesta pra qualquer contrato."},
+ {name:"Cavalo Estrada 6x4",color:0x8c1f1f,accent:0xf2f4f6,power:1.18,price:3500,
+  desc:"Vermelho. Motor mais forte: arranca e retoma velocidade mais rápido."},
+ {name:"Cavalo Bitrem 6x4",color:0x171a20,accent:0xc9a227,power:1.38,price:9000,
+  desc:"Preto com faixa dourada. O mais forte da garagem, feito pro bitrem carregado."}
+];
 
 /* ---------- game state ---------- */
 var G={
   mode:"menu",            /* menu | foot | forklift | truck */
-  stage:"load",           /* load | drive | done */
+  stage:"hitch",          /* hitch | load | drive | done */
   contract:-1,damage:0,loaded:0,
-  camMode:0,camYaw:0.35,camPitch:0.42,camDist:15,
+  camMode:0,camYaw:0.35,camPitch:0.42,camDist:12.5,
   keys:{},joy:{x:0,y:0,active:false},
   time:0,beepT:0,toastT:0,prompt:"",objHTML:""
 };
 var player={mesh:buildCharacter(),x:8,z:14,heading:Math.PI,speed:0,walkPhase:0};
+player.mesh.scale.setScalar(0.92);
 scene.add(player.mesh);
 var forklift={mesh:buildForklift(),x:4,z:20,heading:Math.PI,speed:0,steer:0,forkH:0.12,carrying:null};
 scene.add(forklift.mesh);
-var truck={cab:null,x:-14,z:6,heading:Math.PI/2,speed:0,steer:0,trailers:[],dolly:null};
+var truck={cab:null,x:4,z:15,heading:Math.PI/2,speed:0,steer:0,trailers:[],dolly:null,attached:false,gearY:0};
+var hitchGuide=null; /* {strip,ring,pinX,pinZ} */
 var cargos=[];      /* {mesh,state:staging|carried|placed,slot} */
 var slotMarkers=[];
 var contractGroup=null;
@@ -956,7 +1002,7 @@ var traffic=[];
   for(var i=0;i<7;i++){
     var east=i%2===0;
     var m=buildTrafficCar(cols[i%cols.length]);scene.add(m);
-    traffic.push({mesh:m,x:-120+i*105,z:east?44.6:51.4,dir:east?1:-1,speed:13+(i%3)*2.5});
+    traffic.push({mesh:m,x:-120+i*105,z:east?46.2:49.8,dir:east?1:-1,speed:13+(i%3)*2.5});
   }
 })();
 
@@ -987,21 +1033,49 @@ function clearContract(){
 }
 function startContract(idx,silent){
   var c=CONTRACTS[idx];
-  G.contract=idx;G.damage=0;G.loaded=0;G.stage="load";G.mode="foot";
+  G.contract=idx;G.damage=0;G.loaded=0;G.stage="hitch";G.mode="foot";
   clearContract();
-  /* truck parked heading east, cab at x=-14 */
-  truck.x=-14;truck.z=6;truck.heading=Math.PI/2;truck.speed=0;truck.steer=0;
-  truck.cab=buildCab(c.vehicle==="bitrem"?0x8c1f1f:0x1d3a5f);
+  /* carreta apoiada nos pés no pátio (pino em x=-16,z=6) e cavalinho
+     escolhido estacionado separado: quem engata é o jogador, de ré */
+  truck.attached=false;truck.gearY=0;
+  truck.x=4;truck.z=15;truck.heading=Math.PI/2;truck.speed=0;truck.steer=0;
+  var chosen=TRUCKS[save.truck];
+  truck.cab=buildCab(chosen.color,chosen.accent);
   contractGroup.add(truck.cab);
   var kinds=c.vehicle==="bitrem"?["bitrem","bitrem"]:[c.vehicle];
   var colors=[0xf0f2f4,0xe8e2d4];
+  var pinX=-16,pinZ=6;
   kinds.forEach(function(kind,i){
     var mesh=buildTrailer(kind,colors[i],"WIL TRANSPORTES");
     contractGroup.add(mesh);
-    truck.trailers.push({mesh:mesh,kind:kind,axleX:0,axleZ:0,angle:truck.heading,
-      hitchDist:kind==="bitrem"?6.4:8.6});
+    var L=mesh.userData.length,pinDist=mesh.userData.pinDist;
+    var axleX,axleZ=pinZ;
+    if(i===0)axleX=pinX-pinDist;
+    else{
+      var prev=truck.trailers[0];
+      var rear1=prev.axleX-prev.mesh.userData.length/2;
+      axleX=(rear1-2.2)-pinDist; /* segundo semirreboque já montado no dolly */
+    }
+    truck.trailers.push({mesh:mesh,kind:kind,axleX:axleX,axleZ:axleZ,angle:Math.PI/2,
+      hitchDist:pinDist,prevX:axleX,prevZ:axleZ});
   });
-  if(c.vehicle==="bitrem"){truck.dolly=buildDolly();contractGroup.add(truck.dolly);}
+  if(c.vehicle==="bitrem"){
+    truck.dolly=buildDolly();contractGroup.add(truck.dolly);
+    var p0=truck.trailers[0];
+    var pin2=p0.axleX-p0.mesh.userData.length/2-2.2;
+    truck.dolly.position.set(pin2-0.2,0,pinZ);
+    truck.dolly.rotation.y=Math.PI/2;
+    truck.dollyPrev=null;
+  }
+  /* guia visual de engate: faixa atrás do pino + anel no pino */
+  var strip=new THREE.Mesh(new THREE.PlaneGeometry(13,2.7),
+    new THREE.MeshBasicMaterial({color:0xffd75e,transparent:true,opacity:0.16,depthWrite:false}));
+  strip.rotation.x=-Math.PI/2;strip.position.set(pinX+6.5,0.13,pinZ);contractGroup.add(strip);
+  var ring2=new THREE.Mesh(new THREE.RingGeometry(0.85,1.15,32),
+    new THREE.MeshBasicMaterial({color:0xffd75e,side:THREE.DoubleSide,transparent:true,opacity:0.95,depthWrite:false}));
+  ring2.rotation.x=-Math.PI/2;ring2.position.set(pinX,0.16,pinZ);contractGroup.add(ring2);
+  var pinPost=cyl(contractGroup,0.07,0.07,1.35,M.gold,pinX,0.67,pinZ,8);
+  hitchGuide={strip:strip,ring:ring2,post:pinPost,pinX:pinX,pinZ:pinZ};
   updateTruckTransforms(0,true);
   /* cargo staging south of truck */
   var carColors=[0xb8bcc0,0x7a2020,0x24425e,0xd8d8d8];
@@ -1031,20 +1105,83 @@ function startContract(idx,silent){
   $("menuOverlay").style.display="none";
   $("doneOverlay").style.display="none";
   updateHUD(true);
-  if(!silent)toast("Contrato: <b>"+c.name+"</b><br>Carregue "+c.count+"x "+cargoLabel(c)+" com a empilhadeira.");
+  if(!silent)toast("Contrato: <b>"+c.name+"</b><br>Entre no <b>"+TRUCKS[save.truck].name+"</b>, manobre de ré e engate a carreta no marcador.");
 }
 function cargoLabel(c){
   return c.cargo==="veiculos"?"veículos":(c.cargo==="caixas"?"pallets de caixas":"pallets");
 }
 function fwd(h){return{x:Math.sin(h),z:Math.cos(h)};}
-function hitchPoint(){
+function hitchPoint(){ /* centro da quinta roda do cavalinho */
   var f=fwd(truck.heading);
-  return{x:truck.x-f.x*2.2,z:truck.z-f.z*2.2};
+  return{x:truck.x-f.x*2.6,z:truck.z-f.z*2.6};
+}
+function trailerPin(){ /* pino-rei da primeira carreta */
+  var tr=truck.trailers[0];if(!tr)return null;
+  var f=fwd(tr.angle);
+  return{x:tr.axleX+f.x*tr.hitchDist,z:tr.axleZ+f.z*tr.hitchDist,angle:tr.angle};
+}
+function hitchAlignment(){
+  var pin=trailerPin();if(!pin)return null;
+  var hp=hitchPoint();
+  var dx=hp.x-pin.x,dz=hp.z-pin.z;
+  var pf=fwd(pin.angle);
+  var along=dx*pf.x+dz*pf.z;          /* + = quinta roda à frente do pino */
+  var lateral=dx*pf.z-dz*pf.x;        /* desvio de lado */
+  var ang=Math.abs(((truck.heading-pin.angle+Math.PI*3)%(Math.PI*2))-Math.PI);
+  var dist=Math.sqrt(dx*dx+dz*dz);
+  return{dist:dist,along:along,lateral:lateral,angle:ang,
+    aligned:dist<0.95&&ang<0.38};
+}
+function tryHitch(){
+  if(truck.attached||G.mode!=="truck")return false;
+  var al=hitchAlignment();
+  if(!al||!al.aligned||Math.abs(truck.speed)>1.2)return false;
+  /* encaixa: quinta roda exatamente no pino, carreta mantém o ângulo dela */
+  var pin=trailerPin(),f=fwd(truck.heading);
+  truck.x=pin.x+f.x*2.6;truck.z=pin.z+f.z*2.6;truck.speed=0;
+  truck.attached=true;
+  if(G.stage==="hitch")G.stage="load";
+  beep(180,0.22,"square",0.1);setTimeout(function(){chime();},160);
+  toast("<b>Engatado!</b> Pés de apoio subindo.<br>Agora carregue com a empilhadeira.");
+  updateTruckTransforms(0,false);updateHUD(true);
+  return true;
+}
+function unhitch(){
+  if(!truck.attached||Math.abs(truck.speed)>0.6)return false;
+  truck.attached=false;truck.speed=0;
+  beep(220,0.18,"square",0.08);
+  toast("Desengatado. A carreta ficou apoiada nos pés.");
+  updateHUD(true);
+  return true;
 }
 function updateTruckTransforms(dt,snap){
   if(!truck.cab)return;
   truck.cab.position.set(truck.x,0,truck.z);
   truck.cab.rotation.y=truck.heading;
+  /* pés de apoio sobem engatado, descem desengatado */
+  truck.gearY=lerp(truck.gearY,truck.attached?0.85:0,Math.min(1,(dt||0.016)*3.5));
+  truck.trailers.forEach(function(tr){
+    if(tr.mesh.userData.gear)tr.mesh.userData.gear.position.y=truck.gearY;
+  });
+  if(hitchGuide){
+    var show=!truck.attached&&G.stage!=="done";
+    hitchGuide.strip.visible=show;hitchGuide.ring.visible=show;hitchGuide.post.visible=show;
+    if(show&&G.mode==="truck"){
+      var al=hitchAlignment();
+      var col=al&&al.aligned?0x3fae62:0xffd75e;
+      hitchGuide.strip.material.color.setHex(col);
+      hitchGuide.ring.material.color.setHex(col);
+    }
+  }
+  if(!truck.attached){
+    /* carreta parada nos pés: só o cavalinho se mexe */
+    truck.trailers.forEach(function(tr){
+      tr.mesh.position.set(tr.axleX,0,tr.axleZ);tr.mesh.rotation.y=tr.angle;
+      tr.prevX=tr.axleX;tr.prevZ=tr.axleZ;
+    });
+    slotMarkers.forEach(function(sm){sm.mesh.visible=false;});
+    return;
+  }
   var hp=hitchPoint();
   truck.trailers.forEach(function(tr,i){
     if(snap){
@@ -1052,8 +1189,8 @@ function updateTruckTransforms(dt,snap){
       if(i===0){tr.axleX=hp.x-f.x*tr.hitchDist;tr.axleZ=hp.z-f.z*tr.hitchDist;}
       else{
         var prev=truck.trailers[0],pf=fwd(prev.angle);
-        var rearX=prev.axleX-pf.x*(prev.mesh.userData.length/2+1.5);
-        var rearZ=prev.axleZ-pf.z*(prev.mesh.userData.length/2+1.5);
+        var rearX=prev.axleX-pf.x*(prev.mesh.userData.length/2+2.2);
+        var rearZ=prev.axleZ-pf.z*(prev.mesh.userData.length/2+2.2);
         tr.axleX=rearX-pf.x*tr.hitchDist;tr.axleZ=rearZ-pf.z*tr.hitchDist;
       }
       tr.angle=truck.heading;
@@ -1062,10 +1199,10 @@ function updateTruckTransforms(dt,snap){
       if(i===0){hx=hp.x;hz=hp.z;}
       else{
         var p=truck.trailers[0],pf2=fwd(p.angle);
-        hx=p.axleX-pf2.x*(p.mesh.userData.length/2+1.5);
-        hz=p.axleZ-pf2.z*(p.mesh.userData.length/2+1.5);
+        hx=p.axleX-pf2.x*(p.mesh.userData.length/2+2.2);
+        hz=p.axleZ-pf2.z*(p.mesh.userData.length/2+2.2);
         if(truck.dolly){
-          truck.dolly.position.set(hx,0,hz);
+          truck.dolly.position.set(hx-pf2.x*0.2,0,hz-pf2.z*0.2);
           truck.dolly.rotation.y=p.angle;
         }
       }
@@ -1082,8 +1219,8 @@ function updateTruckTransforms(dt,snap){
   if(snap)truck.dollyPrev=null;
   if(snap&&truck.dolly){
     var p0=truck.trailers[0],f0=fwd(p0.angle);
-    truck.dolly.position.set(p0.axleX-f0.x*(p0.mesh.userData.length/2+1.5),0,
-                             p0.axleZ-f0.z*(p0.mesh.userData.length/2+1.5));
+    truck.dolly.position.set(p0.axleX-f0.x*(p0.mesh.userData.length/2+2.4),0,
+                             p0.axleZ-f0.z*(p0.mesh.userData.length/2+2.4));
     truck.dolly.rotation.y=p0.angle;
   }
   /* slot markers follow trailers */
@@ -1125,6 +1262,7 @@ window.addEventListener("keydown",function(e){
   if(k===" "){G.keys["space"]=true;e.preventDefault();}
   if(k==="e"&&!e.repeat)interact();
   if(k==="v"&&!e.repeat)cycleCam();
+  if(k==="g"&&!e.repeat)hitchToggle();
   if(["arrowup","arrowdown","arrowleft","arrowright"].indexOf(k)>=0)e.preventDefault();
 });
 window.addEventListener("keyup",function(e){
@@ -1176,6 +1314,7 @@ window.addEventListener("wheel",function(e){G.camDist=clamp(G.camDist+e.deltaY*0
   }
   hold("tForkUp","r");hold("tForkDown","f");hold("tBrake","space");
   $("tAction").addEventListener("pointerdown",function(e){e.preventDefault();interact();});
+  $("tHitch").addEventListener("pointerdown",function(e){e.preventDefault();hitchToggle();});
   if(window.matchMedia&&window.matchMedia("(pointer:coarse)").matches)$("touch").style.display="flex";
   window.addEventListener("touchstart",function(){$("touch").style.display="flex";},{once:true});
 })();
@@ -1197,11 +1336,18 @@ function updateHUD(force){
   $("dmgBar").style.width=clamp(G.damage,0,100)+"%";
   var html="";
   if(!c)html="Escolha um contrato para começar.";
+  else if(G.stage==="hitch"){
+    if(G.mode==="truck"){
+      var al=hitchAlignment();
+      if(al&&al.aligned)html="<b>Alinhado!</b> Pare e aperte <b>E</b> para <b>engatar</b> a "+VEHICLE_LABEL[c.vehicle].toLowerCase()+".";
+      else html="Manobre de <b>ré</b> seguindo a faixa amarela até a quinta roda ficar sobre o <b>anel do pino</b>. Faltam <b>"+(al?al.dist.toFixed(1).replace(".",","):"—")+" m</b>"+(al&&Math.abs(al.lateral)>0.6?" · desvio lateral <b>"+Math.abs(al.lateral).toFixed(1).replace(".",",")+" m</b>":"")+".";
+    }else html="A carreta está apoiada nos pés. Entre no <b>"+TRUCKS[save.truck].name+"</b> (<b>E</b>), manobre de ré e <b>engate</b> no marcador amarelo.";
+  }
   else if(G.stage==="load"){
     if(G.loaded>=c.count)html="<b>Carga completa!</b> Saia da empilhadeira (<b>E</b>), vá até a cabine do caminhão e aperte <b>E</b> para dirigir.";
     else if(G.mode==="forklift"&&forklift.carrying)html="Leve a carga até o <b>marcador amarelo</b> na carreta e baixe o garfo (<b>F</b>) para posicionar. <b>"+G.loaded+"/"+c.count+"</b> carregado.";
     else if(G.mode==="forklift")html="Encoste o garfo na carga e levante com <b>R</b>. <b>"+G.loaded+"/"+c.count+"</b> carregado na "+VEHICLE_LABEL[c.vehicle].toLowerCase()+".";
-    else html="Vá até a <b>empilhadeira</b> e aperte <b>E</b> para entrar. Carregue <b>"+c.count+"x "+cargoLabel(c)+"</b>.";
+    else html="Carreta engatada. Vá até a <b>empilhadeira</b> e aperte <b>E</b> para entrar. Carregue <b>"+c.count+"x "+cargoLabel(c)+"</b>.";
   }else if(G.stage==="drive"){
     var d=Math.round(dist2(truck.x,truck.z,DEST.x,DEST.z));
     html="Dirija até o <b>CD Destino</b> pelo marcador verde. <span id=\"objArrow\">▲</span> <b>"+d+" m</b> — pare dentro do círculo para entregar.";
@@ -1233,8 +1379,36 @@ function renderContracts(){
     list.appendChild(row);
   });
 }
-$("btnContracts").onclick=function(){renderContracts();$("menuOverlay").style.display="flex";};
-$("btnMenu2").onclick=function(){$("doneOverlay").style.display="none";renderContracts();$("menuOverlay").style.display="flex";};
+function renderTrucks(){
+  var list=$("truckList");list.innerHTML="";
+  TRUCKS.forEach(function(t,i){
+    var owned=save.trucksOwned[i],sel=save.truck===i;
+    var row=document.createElement("div");
+    row.className="row"+(owned?"":" locked");
+    var hex="#"+t.color.toString(16).padStart(6,"0");
+    row.innerHTML="<div><div class=\"t\"><span style=\"display:inline-block;width:14px;height:14px;border-radius:3px;background:"+hex+";border:1px solid #c9a227;vertical-align:-2px;margin-right:7px\"></span>"+t.name+(sel?" ✓ escolhido":"")+"</div>"+
+      "<div class=\"d\">"+t.desc+"<br>Força: <b>"+Math.round(t.power*100)+"%</b></div></div>"+
+      "<div class=\"p\">"+(owned?"":fmt(t.price)+"<br>")+"</div>";
+    var btn=document.createElement("button");
+    btn.className="btn gold";
+    btn.textContent=sel?"Escolhido":(owned?"Escolher":"Comprar");
+    btn.disabled=sel||(!owned&&save.money<t.price);
+    if(!owned&&save.money<t.price)btn.textContent="Falta dinheiro";
+    btn.onclick=function(){
+      if(!owned){
+        if(save.money<t.price)return;
+        save.money-=t.price;save.trucksOwned[i]=true;
+        toast("<b>"+t.name+"</b> comprado e já escolhido na garagem.");
+      }
+      save.truck=i;persist();renderTrucks();updateHUD(true);
+      if(G.contract>=0){startContract(G.contract,true);$("menuOverlay").style.display="flex";}
+    };
+    row.querySelector(".p").appendChild(btn);
+    list.appendChild(row);
+  });
+}
+$("btnContracts").onclick=function(){renderContracts();renderTrucks();$("menuOverlay").style.display="flex";};
+$("btnMenu2").onclick=function(){$("doneOverlay").style.display="none";renderContracts();renderTrucks();$("menuOverlay").style.display="flex";};
 $("btnNext").onclick=function(){
   var next=Math.min(G.contract+1,CONTRACTS.length-1);
   startContract(next);
@@ -1246,6 +1420,12 @@ function cycleCam(){
   var names=["CÂMERA PRÓXIMA","CÂMERA ALTA","CABINE"];
   var el=$("camName");el.textContent=names[G.camMode];el.style.display="block";
   setTimeout(function(){el.style.display="none";},1400);
+}
+
+function hitchToggle(){
+  if(G.mode!=="truck")return;
+  if(truck.attached)unhitch();else if(!tryHitch())
+    toast("Ainda não alinhou: ré até a quinta roda ficar sobre o anel do pino.",2200);
 }
 
 /* ---------- collision / damage ---------- */
@@ -1280,6 +1460,8 @@ function nearestInteract(){
     if(dist2(player.x,player.z,forklift.x,forklift.z)<3.4)
       return{action:"enterForklift",label:"<b>E</b> — Entrar na empilhadeira"};
     if(truck.cab&&dist2(player.x,player.z,truck.x,truck.z)<4.2){
+      if(!truck.attached)
+        return{action:"enterTruck",label:"<b>E</b> — Entrar no "+TRUCKS[save.truck].name+" e engatar a carreta"};
       if(G.stage==="load"&&G.loaded<CONTRACTS[G.contract].count)
         return{action:"none",label:"Carregue a carga primeiro ("+G.loaded+"/"+CONTRACTS[G.contract].count+")"};
       return{action:"enterTruck",label:"<b>E</b> — Entrar no caminhão e entregar"};
@@ -1287,7 +1469,14 @@ function nearestInteract(){
   }else if(G.mode==="forklift"){
     return{action:"exitForklift",label:"<b>E</b> — Sair da empilhadeira"};
   }else if(G.mode==="truck"){
-    if(Math.abs(truck.speed)<0.5)return{action:"exitTruck",label:"<b>E</b> — Sair do caminhão"};
+    if(!truck.attached){
+      var al=hitchAlignment();
+      if(al&&al.aligned&&Math.abs(truck.speed)<1.2)
+        return{action:"hitch",label:"<b>E</b> — ENGATAR a carreta"};
+      if(Math.abs(truck.speed)<0.5)return{action:"exitTruck",label:"<b>E</b> — Sair do caminhão"};
+      return null;
+    }
+    if(Math.abs(truck.speed)<0.5)return{action:"exitTruck",label:"<b>E</b> — Sair do caminhão · <b>G</b> desengatar"};
   }
   return null;
 }
@@ -1301,9 +1490,15 @@ function interact(){
     var f=fwd(forklift.heading);
     player.x=forklift.x-f.z*1.8;player.z=forklift.z+f.x*1.8;
   }
+  else if(n.action==="hitch"){tryHitch();}
   else if(n.action==="enterTruck"){
-    G.mode="truck";player.mesh.visible=false;G.stage="drive";
-    toast("Carga conferida. <b>Boa viagem!</b><br>Siga o marcador verde até o CD Destino.");
+    G.mode="truck";player.mesh.visible=false;
+    if(truck.attached&&G.loaded>=CONTRACTS[G.contract].count){
+      G.stage="drive";
+      toast("Carga conferida. <b>Boa viagem!</b><br>Siga o marcador verde até o CD Destino.");
+    }else if(!truck.attached){
+      toast("Manobre de <b>ré</b> até a quinta roda alinhar com o <b>anel amarelo</b> no pino da carreta. Alinhou, aperte <b>E</b> para engatar.",4200);
+    }
     beep(330,0.25,"sawtooth",0.05);
   }
   else if(n.action==="exitTruck"){
@@ -1311,6 +1506,7 @@ function interact(){
     var f2=fwd(truck.heading);
     player.x=truck.x-f2.z*2.6;player.z=truck.z+f2.x*2.6;
     if(G.stage==="drive")G.stage="load"; /* can re-enter; loaded stays complete */
+    if(!truck.attached&&G.stage!=="done")G.stage="hitch";
   }
   updateHUD(true);
 }
@@ -1463,8 +1659,9 @@ function placeCargo(cg,sm){
 function updateTruck(dt){
   var ax=inputAxis();
   var loaded=G.loaded>=CONTRACTS[G.contract].count;
-  var maxF=loaded?24:26,maxR=-5;
-  if(ax.y>0.05)truck.speed=Math.min(maxF,truck.speed+ax.y*(loaded?3.4:4.2)*dt);
+  var power=TRUCKS[save.truck].power;
+  var maxF=(loaded?24:26)*(0.92+power*0.08),maxR=-5;
+  if(ax.y>0.05)truck.speed=Math.min(maxF,truck.speed+ax.y*(loaded?3.4:4.2)*power*dt);
   else if(ax.y<-0.05){
     if(truck.speed>0.4)truck.speed=Math.max(0,truck.speed-9*dt);       /* brake */
     else truck.speed=Math.max(maxR,truck.speed+ax.y*3.2*dt);           /* reverse */
@@ -1503,7 +1700,7 @@ function updateTruck(dt){
   }
   if(truck.speed<-0.4){G.beepT-=dt;if(G.beepT<=0){beep(880,0.12,"square",0.05);G.beepT=0.6;}}
   /* delivery */
-  if(G.stage==="drive"&&dist2(truck.x,truck.z,DEST.x,DEST.z)<8.5&&Math.abs(truck.speed)<0.6){
+  if(G.stage==="drive"&&truck.attached&&dist2(truck.x,truck.z,DEST.x,DEST.z)<8.5&&Math.abs(truck.speed)<0.6){
     finishDelivery();
   }
 }
@@ -1521,7 +1718,8 @@ function finishDelivery(){
   $("doneText").innerHTML="Contrato <b>"+c.name+"</b> entregue no CD Destino.<br>"+
     "Frete: <b>"+fmt(gross)+"</b> · Desconto por dano ("+Math.round(G.damage)+"%): <b>-"+fmt(loss)+"</b><br>"+
     "Você recebeu <b>"+fmt(net)+"</b>. Saldo: <b>"+fmt(save.money)+"</b>."+
-    (G.contract+1<CONTRACTS.length?"<br>Novo contrato liberado: <b>"+CONTRACTS[G.contract+1].name+"</b>.":"<br>Você completou todos os contratos. Parabéns, motorista!");
+    (G.contract+1<CONTRACTS.length?"<br>Novo contrato liberado: <b>"+CONTRACTS[G.contract+1].name+"</b>.":"<br>Você completou todos os contratos. Parabéns, motorista!")+
+    "<br>Se quiser, entre no caminhão e aperte <b>G</b> para desengatar a carreta aqui.";
   $("btnNext").style.display=G.contract+1<CONTRACTS.length?"":"none";
   $("doneOverlay").style.display="flex";
   updateHUD(true);
@@ -1551,8 +1749,7 @@ function focusPoint(){
 }
 function updateCamera(dt){
   var fp=focusPoint();
-  sun.position.set(fp.x+80,120,fp.z+40);
-  sun.target.position.set(fp.x,0,fp.z);
+  snapSun(fp.x,fp.z);
   if(G.camMode===2&&(G.mode==="truck"||G.mode==="forklift")){
     var f=fwd(fp.h);
     var eyeY=G.mode==="truck"?3.15:2.35;
@@ -1597,6 +1794,12 @@ function frame(now){
   if(window.__destRing)window.__destRing.material.opacity=0.65+Math.sin(G.time*3)*0.3;
   var n=nearestInteract();
   var prompt=n?n.label:"";
+  if(G.mode==="truck"&&!truck.attached&&G.stage!=="done"){
+    var al2=hitchAlignment();
+    if(al2&&al2.aligned)prompt="<b>E</b> — ENGATAR a carreta";
+    else if(al2)prompt="Ré até o anel do pino: <b>"+al2.dist.toFixed(1).replace(".",",")+" m</b>"+
+      (Math.abs(al2.lateral)>0.6?" · corrija <b>"+Math.abs(al2.lateral).toFixed(1).replace(".",",")+" m</b> de lado":" · alinhado de lado, só recuar");
+  }
   if(G.mode==="forklift"&&G.stage==="load"){
     if(forklift.carrying)prompt="Garfo: <b>R</b> sobe · <b>F</b> desce — baixe no marcador amarelo";
     else prompt="Garfo: <b>R</b> sobe · <b>F</b> desce — levante encostado na carga";
@@ -1614,7 +1817,7 @@ function frame(now){
   renderer.render(scene,camera);
 }
 /* start immediately: menu over live yard, contract 1 preloaded as backdrop */
-renderContracts();
+renderContracts();renderTrucks();
 startContract(0,true);
 $("menuOverlay").style.display="flex";
 updateHUD(true);
@@ -1625,7 +1828,9 @@ window.__CE={
   state:function(){return{mode:G.mode,stage:G.stage,contract:G.contract,loaded:G.loaded,
     damage:G.damage,money:save.money,unlocked:save.unlocked,
     player:{x:player.x,z:player.z},forklift:{x:forklift.x,z:forklift.z,forkH:forklift.forkH,carrying:!!forklift.carrying},
-    truck:{x:truck.x,z:truck.z,speed:truck.speed,trailers:truck.trailers.length}};},
+    truck:{x:truck.x,z:truck.z,speed:truck.speed,trailers:truck.trailers.length,
+      attached:truck.attached,choice:save.truck,gearY:+truck.gearY.toFixed(3),
+      alignment:hitchAlignment()}};},
   start:function(i){startContract(i);},
   enterForklift:function(){G.mode="forklift";player.mesh.visible=false;$("menuOverlay").style.display="none";},
   teleportForklift:function(x,z,h){forklift.x=x;forklift.z=z;if(h!=null)forklift.heading=h;},
@@ -1643,7 +1848,28 @@ window.__CE={
       forklift.carrying=cg;cg.state="carried";placeCargo(cg,sm);
     }
   },
-  enterTruck:function(){G.mode="truck";player.mesh.visible=false;G.stage="drive";$("menuOverlay").style.display="none";},
+  enterTruck:function(){G.mode="truck";player.mesh.visible=false;truck.attached=true;G.stage="drive";$("menuOverlay").style.display="none";updateTruckTransforms(0,true);},
+  alignCab:function(){var pin=trailerPin();truck.heading=pin.angle;var f=fwd(truck.heading);
+    truck.x=pin.x+f.x*2.6;truck.z=pin.z+f.z*2.6;truck.speed=0;G.mode="truck";player.mesh.visible=false;
+    $("menuOverlay").style.display="none";updateTruckTransforms(0,false);},
+  hitch:function(){return tryHitch();},
+  unhitch:function(){return unhitch();},
+  selectTruck:function(i){save.truck=i;save.trucksOwned[i]=true;persist();startContract(G.contract>=0?G.contract:0,true);$("menuOverlay").style.display="none";},
+  gap:function(){ /* vão cabine->frente da carreta e entre semirreboques */
+    var f=fwd(truck.heading),cabRear={x:truck.x-f.x*0.7,z:truck.z-f.z*0.7}; /* traseira do sleeper */
+    var tr=truck.trailers[0],tf=fwd(tr.angle);
+    var front={x:tr.axleX+tf.x*tr.mesh.userData.length/2,z:tr.axleZ+tf.z*tr.mesh.userData.length/2};
+    var out={cabToTrailer:+dist2(cabRear.x,cabRear.z,front.x,front.z).toFixed(2)};
+    if(truck.trailers[1]){
+      var t2=truck.trailers[1],f2=fwd(t2.angle);
+      var rear1={x:tr.axleX-tf.x*tr.mesh.userData.length/2,z:tr.axleZ-tf.z*tr.mesh.userData.length/2};
+      var front2={x:t2.axleX+f2.x*t2.mesh.userData.length/2,z:t2.axleZ+f2.z*t2.mesh.userData.length/2};
+      out.betweenTrailers=+dist2(rear1.x,rear1.z,front2.x,front2.z).toFixed(2);
+      out.totalLength=+dist2(truck.x+f.x*3.2,truck.z+f.z*3.2,
+        t2.axleX-f2.x*t2.mesh.userData.length/2,t2.axleZ-f2.z*t2.mesh.userData.length/2).toFixed(2);
+    }
+    return out;
+  },
   teleportTruck:function(x,z,h){truck.x=x;truck.z=z;if(h!=null)truck.heading=h;updateTruckTransforms(0,true);},
   setCam:function(m,yaw){G.camMode=m;if(yaw!=null)G.camYaw=yaw;camPos.set(camera.position.x,camera.position.y,camera.position.z);},
   wheels:function(){
