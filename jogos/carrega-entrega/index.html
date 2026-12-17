@@ -511,6 +511,7 @@ var DEST={x:560,z:18};
       box(g,6.2,6.0,0.4,M.dark,d*11.5,3.0,13.1);
       for(var s=0;s<6;s++)box(g,6.2,0.16,0.15,M.steel,d*11.5,0.8+s*0.95,13.35,false);
       box(g,8.5,1.1,5,M.concrete,d*11.5,0.55,15.4);
+      addObstacle(cx+d*11.5,cz+15.4,4.25,2.5); /* plataforma da doca sólida */
       box(g,6.4,0.14,2.6,M.steel,d*11.5,1.16,16.6,false);   /* niveladora */
       box(g,0.5,0.8,0.35,M.dark,d*11.5-3.2,0.75,18.05,false); /* batentes */
       box(g,0.5,0.8,0.35,M.dark,d*11.5+3.2,0.75,18.05,false);
@@ -627,6 +628,7 @@ var DEST={x:560,z:18};
   railSegs.forEach(function(sg){
     [42.3,53.7].forEach(function(rz){
       var len=sg[1]-sg[0],cx=(sg[0]+sg[1])/2;
+      addObstacle(cx,rz,len/2,0.18); /* guard-rail sólido (vãos nos pátios) */
       box(scene,len,0.34,0.09,M.chrome,cx,0.68,rz,false);
       box(scene,len,0.1,0.06,M.steel,cx,0.42,rz,false);
       for(var gx=sg[0];gx<sg[1];gx+=6){
@@ -1429,19 +1431,126 @@ function hitchToggle(){
 }
 
 /* ---------- collision / damage ---------- */
-function collideCircle(x,z,r){
-  var hit=false;
-  for(var i=0;i<obstacles.length;i++){
-    var o=obstacles[i];
-    var nx=clamp(x,o.x-o.hw,o.x+o.hw),nz=clamp(z,o.z-o.hd,o.z+o.hd);
-    var dx=x-nx,dz=z-nz,d2=dx*dx+dz*dz;
-    if(d2<r*r){
-      hit=true;
-      if(d2<0.0001){x=o.x+(x<o.x?-o.hw-r:o.hw+r);}
-      else{var d=Math.sqrt(d2);x=nx+dx/d*r;z=nz+dz/d*r;}
+/* Colisão sólida com caixas orientadas (OBB) + SAT: personagem, empilhadeira,
+   cavalinho, carreta/bitrem, pallets e mundo não se atravessam. A resolução
+   empurra o objeto móvel pra fora pelo menor eixo (desliza na parede em vez
+   de travar) e roda em subpassos pra não tunelar em velocidade. */
+function obb(x,z,angle,hw,hl,offLon,offLat,tag){
+  var f=fwd(angle),r={x:f.z,z:-f.x};
+  return{x:x+f.x*(offLon||0)+r.x*(offLat||0),z:z+f.z*(offLon||0)+r.z*(offLat||0),
+    angle:angle,hw:hw,hl:hl,lon:f,lat:r,tag:tag||""};
+}
+function obbMTV(m,o){
+  /* vetor mínimo pra tirar m de dentro de o, ou null se não encostam */
+  var dx=m.x-o.x,dz=m.z-o.z,best=null;
+  var axes=[m.lon,m.lat,o.lon,o.lat];
+  for(var i=0;i<4;i++){
+    var a=axes[i],d=dx*a.x+dz*a.z;
+    var rm=m.hw*Math.abs(a.x*m.lat.x+a.z*m.lat.z)+m.hl*Math.abs(a.x*m.lon.x+a.z*m.lon.z);
+    var ro=o.hw*Math.abs(a.x*o.lat.x+a.z*o.lat.z)+o.hl*Math.abs(a.x*o.lon.x+a.z*o.lon.z);
+    var overlap=rm+ro-Math.abs(d);
+    if(overlap<=0)return null;
+    if(!best||overlap<best.depth){
+      var s=d>=0?1:-1;
+      best={depth:overlap,px:a.x*s*overlap,pz:a.z*s*overlap,tag:o.tag};
     }
   }
-  return{x:x,z:z,hit:hit};
+  return best;
+}
+function trailerColliders(forForklift){
+  var list=[];
+  truck.trailers.forEach(function(tr,i){
+    var L=tr.mesh.userData.length;
+    if(forForklift&&tr.kind==="bau"){
+      /* empilhadeira entra pela rampa: dentro do corredor do baú só as
+         paredes laterais e a parede da frente são sólidas */
+      var f=fwd(tr.angle),r={x:f.z,z:-f.x};
+      var dx=forklift.x-tr.axleX,dz=forklift.z-tr.axleZ;
+      var lon=dx*f.x+dz*f.z,lat=dx*r.x+dz*r.z;
+      if(Math.abs(lat)<1.7&&lon>-L/2-4.8&&lon<L/2+0.6){
+        list.push(obb(tr.axleX,tr.axleZ,tr.angle,0.09,L/2,0,-1.33,"trailer"));
+        list.push(obb(tr.axleX,tr.axleZ,tr.angle,0.09,L/2,0,1.33,"trailer"));
+        list.push(obb(tr.axleX,tr.axleZ,tr.angle,1.38,0.12,L/2+0.05,0,"trailer"));
+        return;
+      }
+    }
+    list.push(obb(tr.axleX,tr.axleZ,tr.angle,1.38,L/2,0,0,"trailer"));
+  });
+  if(truck.dolly)list.push(obb(truck.dolly.position.x,truck.dolly.position.z,
+    truck.dolly.rotation.y,1.0,1.35,0,0,"dolly"));
+  return list;
+}
+function worldColliders(who){
+  /* who: "foot" | "forklift" | "truck" — monta os sólidos que barram cada um */
+  var list=[];
+  obstacles.forEach(function(o){list.push(obb(o.x,o.z,0,o.hw,o.hd,0,0,"world"));});
+  cargos.forEach(function(cg){
+    if(cg.state!=="staging")return; /* carregado/posicionado não trava ninguém */
+    var s=cg.mesh.userData.size||{w:1.5,d:1.5};
+    list.push(obb(cg.x,cg.z,Math.PI,s.w/2,s.d/2,0,0,"cargo"));
+  });
+  traffic.forEach(function(t){
+    list.push(obb(t.x,t.z,t.dir>0?Math.PI/2:-Math.PI/2,0.95,2.25,0,0,"traffic"));
+  });
+  if(who!=="forklift")
+    list.push(obb(forklift.x,forklift.z,forklift.heading,0.68,1.28,-0.32,0,"forklift"));
+  if(who!=="truck"&&truck.cab)
+    list.push(obb(truck.x,truck.z,truck.heading,1.38,3.45,-0.25,0,"cab"));
+  if(who!=="truck")list=list.concat(trailerColliders(who==="forklift"));
+  return list;
+}
+function resolveTruckCollision(){
+  /* conjunto inteiro é sólido: cavalinho + carreta(s) + dolly empurram o
+     caminhão pra fora do que encostarem (parede, container, empilhadeira,
+     pallet, guard-rail, trânsito). Desengatado, o cavalinho também bate na
+     própria carreta — mas só pela cabine/sleeper, porque o chassi e a
+     quinta roda precisam entrar embaixo da frente dela pra engatar. */
+  var colliders=worldColliders("truck");
+  if(!truck.attached)colliders=colliders.concat(trailerColliders(false));
+  var hit=null;
+  for(var pass=0;pass<3;pass++){
+    var parts=[];
+    if(truck.attached)parts.push(obb(truck.x,truck.z,truck.heading,1.38,3.45,-0.25,0,"cab"));
+    else parts.push(obb(truck.x,truck.z,truck.heading,1.38,1.95,1.3,0,"cab"));
+    if(truck.attached){
+      truck.trailers.forEach(function(tr){
+        parts.push(obb(tr.axleX,tr.axleZ,tr.angle,1.38,tr.mesh.userData.length/2,0,0,"trailer"));
+      });
+      if(truck.dolly)parts.push(obb(truck.dolly.position.x,truck.dolly.position.z,
+        truck.dolly.rotation.y,1.0,1.35,0,0,"dolly"));
+    }
+    var best=null;
+    parts.forEach(function(part){
+      colliders.forEach(function(col){
+        /* desengatado: cabine contra a carreta é o único par próprio;
+           engatado as carretas já saíram da lista de sólidos */
+        var mtv=obbMTV(part,col);
+        if(mtv&&(!best||mtv.depth>best.depth))best=mtv;
+      });
+    });
+    if(!best)break;
+    truck.x+=best.px;truck.z+=best.pz;
+    truck.x=clamp(truck.x,-80,DEST.x+70);truck.z=clamp(truck.z,-58,110);
+    updateTruckTransforms(0,false);
+    if(!hit||best.depth>hit.depth)hit=best;
+  }
+  return hit;
+}
+function resolveOBB(mover,colliders){
+  /* empurra o mover pra fora de todos os sólidos; retorna o impacto maior */
+  var hit=null;
+  for(var pass=0;pass<3;pass++){
+    var moved=false;
+    for(var i=0;i<colliders.length;i++){
+      var mtv=obbMTV(mover,colliders[i]);
+      if(mtv){
+        mover.x+=mtv.px;mover.z+=mtv.pz;moved=true;
+        if(!hit||mtv.depth>hit.depth)hit=mtv;
+      }
+    }
+    if(!moved)break;
+  }
+  return hit;
 }
 var dmgCooldown=0;
 function addDamage(amount,why){
@@ -1541,8 +1650,9 @@ function updateFoot(dt){
     player.heading=angLerp(player.heading,Math.atan2(mx,mz),Math.min(1,dt*12));
     player.walkPhase+=dt*(run>5?11:8.5);
   }
-  var col=collideCircle(player.x,player.z,0.45);
-  player.x=clamp(col.x,-70,DEST.x+60);player.z=clamp(col.z,-58,90);
+  var pm=obb(player.x,player.z,player.heading,0.38,0.38,0,0,"player");
+  resolveOBB(pm,worldColliders("foot"));
+  player.x=clamp(pm.x,-70,DEST.x+60);player.z=clamp(pm.z,-58,90);
   player.mesh.position.set(player.x,0,player.z);
   player.mesh.rotation.y=player.heading;
   var sw=moving?Math.sin(player.walkPhase)*0.62:0;
@@ -1577,17 +1687,31 @@ function updateForklift(dt){
   if(G.keys["space"])forklift.speed*=Math.pow(0.02,dt);
   if(Math.abs(forklift.speed)<0.02)forklift.speed=0;
   forklift.steer=lerp(forklift.steer,ax.x*0.62,Math.min(1,dt*8));
-  if(forklift.speed!==0){
-    forklift.heading-=Math.tan(forklift.steer)*forklift.speed*dt/1.97; /* esterço traseiro */
+  var steps=Math.max(1,Math.min(4,Math.ceil(Math.abs(forklift.speed)*dt/0.22)));
+  var sdt=dt/steps,impact=null,impactSpeed=0;
+  for(var st=0;st<steps;st++){
+    if(forklift.speed!==0){
+      forklift.heading-=Math.tan(forklift.steer)*forklift.speed*sdt/1.97; /* esterço traseiro */
+    }
+    var f=fwd(forklift.heading);
+    forklift.x+=f.x*forklift.speed*sdt;forklift.z+=f.z*forklift.speed*sdt;
+    /* caixa um pouco menor que o corpo: garfo/mastro podem avançar sobre o deck e ela cabe de lado no baú */
+    var fm=obb(forklift.x,forklift.z,forklift.heading,0.68,1.28,-0.32,0,"forklift");
+    var bx=fm.x,bz=fm.z;
+    var hit=resolveOBB(fm,worldColliders("forklift"));
+    forklift.x+=fm.x-bx;forklift.z+=fm.z-bz;
+    forklift.x=clamp(forklift.x,-70,DEST.x+60);forklift.z=clamp(forklift.z,-58,90);
+    if(hit){
+      /* encostada leve desliza; batida de frente para e pode dar dano */
+      var into=-(f.x*Math.sign(forklift.speed)*(hit.px/hit.depth)+
+                 f.z*Math.sign(forklift.speed)*(hit.pz/hit.depth));
+      if(into>0.45){
+        if(Math.abs(forklift.speed)>impactSpeed){impact=hit;impactSpeed=Math.abs(forklift.speed);}
+        forklift.speed*=0.12;
+      }else forklift.speed*=0.9;
+    }
   }
-  var f=fwd(forklift.heading);
-  var nx=forklift.x+f.x*forklift.speed*dt,nz=forklift.z+f.z*forklift.speed*dt;
-  var col=collideCircle(nx,nz,1.05);
-  if(col.hit&&Math.abs(forklift.speed)>2.2){
-    addDamage(Math.abs(forklift.speed)*1.1,"Bateu com a empilhadeira.");
-    forklift.speed*=-0.25;
-  }
-  forklift.x=clamp(col.x,-70,DEST.x+60);forklift.z=clamp(col.z,-58,90);
+  if(impact&&impactSpeed>2.2)addDamage(impactSpeed*1.1,"Bateu com a empilhadeira.");
   /* fork height */
   if(G.keys["r"])forklift.forkH=clamp(forklift.forkH+1.9*dt,0.1,3.1);
   if(G.keys["f"])forklift.forkH=clamp(forklift.forkH-1.9*dt,0.1,3.1);
@@ -1668,16 +1792,30 @@ function updateTruck(dt){
   }else truck.speed*=Math.pow(0.55,dt);
   if(G.keys["space"])truck.speed*=Math.pow(0.03,dt);
   if(Math.abs(truck.speed)<0.03)truck.speed=0;
-  truck.steer=lerp(truck.steer,ax.x*0.5,Math.min(1,dt*6));
-  if(truck.speed!==0)truck.heading+=Math.tan(truck.steer)*truck.speed*dt/4.425;
-  var f=fwd(truck.heading);
-  var nx=truck.x+f.x*truck.speed*dt,nz=truck.z+f.z*truck.speed*dt;
-  var col=collideCircle(nx,nz,1.7);
-  if(col.hit&&Math.abs(truck.speed)>3){
-    addDamage(Math.abs(truck.speed)*0.55,"Batida no caminhão.");
-    truck.speed*=-0.2;
+  /* frente do modelo em +z: heading crescente gira pra ESQUERDA da tela,
+     então D (ax.x>0) precisa de esterço negativo pra virar pra direita,
+     com as rodas dianteiras apontando pro mesmo lado da curva. */
+  truck.steer=lerp(truck.steer,-ax.x*0.5,Math.min(1,dt*6));
+  var steps=Math.max(1,Math.min(5,Math.ceil(Math.abs(truck.speed)*dt/0.3)));
+  var sdt=dt/steps,impact=null,impactSpeed=0;
+  for(var st=0;st<steps;st++){
+    if(truck.speed!==0)truck.heading+=Math.tan(truck.steer)*truck.speed*sdt/4.425;
+    var f=fwd(truck.heading);
+    truck.x+=f.x*truck.speed*sdt;truck.z+=f.z*truck.speed*sdt;
+    truck.x=clamp(truck.x,-80,DEST.x+70);truck.z=clamp(truck.z,-58,110);
+    updateTruckTransforms(sdt,false); /* carreta acompanha antes de colidir */
+    var hit=resolveTruckCollision();
+    if(hit){
+      var into=-(f.x*Math.sign(truck.speed)*(hit.px/hit.depth)+
+                 f.z*Math.sign(truck.speed)*(hit.pz/hit.depth));
+      if(into>0.4){
+        if(Math.abs(truck.speed)>impactSpeed){impact=hit;impactSpeed=Math.abs(truck.speed);}
+        truck.speed*=hit.tag==="traffic"?0.45:0.15;
+      }else truck.speed*=0.92; /* raspão lateral: desliza sem travar */
+    }
   }
-  truck.x=clamp(col.x,-80,DEST.x+70);truck.z=clamp(col.z,-58,110);
+  if(impact&&impactSpeed>3)
+    addDamage(impactSpeed*0.55,impact.tag==="traffic"?"Colisão no trânsito.":"Batida no caminhão.");
   updateTruckTransforms(dt,false);
   spinWheels(truck.cab,truck.speed,dt,steerCfg(truck.steer,4.425,-2.275,false));
   truck.trailers.forEach(function(tr){
@@ -1732,11 +1870,7 @@ function updateTraffic(dt){
     t.mesh.position.set(t.x,0,t.z);
     t.mesh.rotation.y=t.dir>0?Math.PI/2:-Math.PI/2;
     spinWheels(t.mesh,t.speed,dt,null);
-    /* gentle collision with truck */
-    if(G.mode==="truck"&&dist2(truck.x,truck.z,t.x,t.z)<4.6&&Math.abs(truck.speed)>4){
-      addDamage(4,"Colisão no trânsito.");
-      truck.speed*=0.35;
-    }
+    /* colisão com o caminhão é resolvida no OBB do updateTruck */
   });
 }
 
@@ -1891,7 +2025,25 @@ window.__CE={
   },
   setCamDist:function(d,pitch){G.camDist=d;if(pitch!=null)G.camPitch=pitch;},
   setTruckSpeed:function(v){truck.speed=v;},
-  setForkliftSpeed:function(v){forklift.speed=v;}
+  setForkliftSpeed:function(v){forklift.speed=v;},
+  teleportPlayer:function(x,z){player.x=x;player.z=z;G.mode="foot";player.mesh.visible=true;$("menuOverlay").style.display="none";},
+  setKeys:function(obj){G.keys={};Object.keys(obj||{}).forEach(function(k){G.keys[k]=obj[k];});},
+  headings:function(){return{truck:truck.heading,forklift:forklift.heading,
+    truckSteer:truck.steer,forkliftSteer:forklift.steer};},
+  colliders:function(who){return worldColliders(who||"forklift").map(function(c){
+    return{x:+c.x.toFixed(2),z:+c.z.toFixed(2),angle:+c.angle.toFixed(2),
+      hw:c.hw,hl:+c.hl.toFixed(2),tag:c.tag};});},
+  step:function(seconds){ /* avança a simulação sem render (teste headless) */
+    var n=Math.round(seconds*60);
+    for(var i=0;i<n;i++){
+      G.time+=1/60;if(dmgCooldown>0)dmgCooldown-=1/60;
+      if(G.mode==="foot")updateFoot(1/60);
+      else if(G.mode==="forklift")updateForklift(1/60);
+      else if(G.mode==="truck")updateTruck(1/60);
+      updateTraffic(1/60);
+    }
+    updateHUD(true);
+  }
 };
 </script>
 </body>
