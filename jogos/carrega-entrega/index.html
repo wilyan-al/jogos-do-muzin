@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Carrega &amp; Entrega — Simulador de Transportadora | Jogos do Wil</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#0b0f14;font-family:"Segoe UI",Arial,Helvetica,sans-serif;color:#e8edf2}
+#c{position:fixed;inset:0;display:block;touch-action:none}
+.hud{position:fixed;z-index:10;pointer-events:none}
+#topbar{top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px 10px;background:linear-gradient(180deg,rgba(8,12,18,.88),rgba(8,12,18,0));flex-wrap:wrap}
+.pill{background:rgba(13,20,30,.88);border:1px solid #2b3a4d;border-bottom:2px solid #c9a227;border-radius:6px;padding:5px 10px;font-size:13px;font-weight:600;letter-spacing:.4px;white-space:nowrap}
+.pill small{display:block;font-size:9px;color:#93a5ba;letter-spacing:1.5px;font-weight:700}
+#money{color:#ffd75e;font-size:16px}
+.bar{width:86px;height:6px;background:#263242;border-radius:3px;margin-top:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:#d9534f;transition:width .2s}
+#objective{top:66px;left:10px;max-width:min(360px,76vw);background:rgba(13,20,30,.9);border:1px solid #2b3a4d;border-left:3px solid #c9a227;border-radius:6px;padding:9px 12px;font-size:14px;line-height:1.5}
+#objective small{display:block;font-size:9px;color:#93a5ba;letter-spacing:1.5px;font-weight:700}
+#objective b{color:#ffd75e}
+#objArrow{display:inline-block;color:#ffd75e;font-size:17px;font-weight:800}
+#dash{right:12px;bottom:12px;text-align:right;background:rgba(13,20,30,.88);border:1px solid #2b3a4d;border-radius:10px;padding:8px 14px;display:none}
+#speed{font-size:38px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#dash small{color:#93a5ba;letter-spacing:1px;font-weight:700}
+#gear{font-size:20px;font-weight:800;color:#ffd75e;margin-left:8px}
+#handbrakeInd{color:#ff5a4e;font-weight:800;font-size:12px;letter-spacing:1px;display:none}
+#prompt{left:50%;bottom:120px;transform:translateX(-50%);background:rgba(10,16,24,.94);border:1px solid #c9a227;color:#ffe9a8;border-radius:8px;padding:9px 16px;font-size:15px;font-weight:700;display:none;text-align:center;max-width:92vw}
+#toast{left:50%;top:16%;transform:translateX(-50%);background:rgba(10,20,14,.95);border:1px solid #3fae62;color:#c9f2d4;border-radius:10px;padding:14px 22px;font-size:17px;font-weight:700;display:none;text-align:center;z-index:40;max-width:92vw;line-height:1.5}
+#camName{left:50%;top:112px;transform:translateX(-50%);background:rgba(10,16,24,.88);border-radius:6px;padding:5px 14px;font-weight:700;letter-spacing:1px;display:none}
+.overlay{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(5,9,14,.72);padding:12px}
+.card{background:linear-gradient(180deg,#141e2b,#0d141f);border:1px solid #33465e;border-top:3px solid #c9a227;border-radius:14px;max-width:660px;width:100%;max-height:94vh;overflow:auto;padding:22px 24px;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+.card h1{font-size:29px;letter-spacing:2px;text-transform:uppercase}
+.card h1 em{color:#c9a227;font-style:normal}
+.card .sub{color:#a9bccd;font-size:14px;line-height:1.55;margin:6px 0 12px}
+.btn{pointer-events:auto;cursor:pointer;background:#1b2a3d;border:1px solid #3a5069;color:#e8edf2;border-radius:8px;padding:11px 16px;font-size:15px;font-weight:700;letter-spacing:.5px;font-family:inherit}
+.btn:hover{border-color:#c9a227}
+.btn.gold{background:linear-gradient(180deg,#d9b13b,#b28c1d);color:#181203;border-color:#e8cd72}
+.btn:disabled{opacity:.4;cursor:default}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:5px 18px;font-size:13px;color:#b9c8d8;margin-top:10px}
+.keys b{color:#ffd75e;font-weight:700}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #28394f;border-radius:10px;padding:11px 13px;margin-top:9px;background:rgba(255,255,255,.02)}
+.row .t{font-weight:700;font-size:15px}
+.row .d{color:#9db1c6;font-size:12.5px;line-height:1.45;margin-top:2px}
+.row .p{color:#ffd75e;font-weight:800;white-space:nowrap;text-align:right}
+.row.locked{opacity:.45}
+#touch{position:fixed;inset:auto 0 0 0;z-index:11;display:none;justify-content:space-between;align-items:flex-end;padding:0 12px 92px;pointer-events:none}
+#joy{pointer-events:auto;width:128px;height:128px;border-radius:50%;background:rgba(16,25,38,.55);border:1.5px solid #46607e;position:relative;touch-action:none}
+#joyKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;background:rgba(201,162,39,.75);transform:translate(-50%,-50%)}
+.tgroup{display:flex;gap:10px;align-items:flex-end}
+.tcol{display:flex;flex-direction:column;gap:10px;align-items:center}
+.tbtn{pointer-events:auto;width:66px;height:66px;border-radius:50%;background:rgba(16,25,38,.82);border:1.5px solid #46607e;color:#e8edf2;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:none;text-align:center;line-height:1.15}
+.tbtn:active{background:rgba(201,162,39,.6)}
+.tbtn.big{width:82px;height:82px;font-size:15px}
+#menuBtns{position:fixed;right:10px;top:66px;z-index:11;display:flex;gap:8px;flex-direction:column}
+#menuBtns .btn{padding:8px 12px;font-size:13px;background:rgba(16,25,38,.9)}
+#fallback{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:#0b0f14;text-align:center;padding:24px;font-size:17px;line-height:1.6}
+@media(max-width:640px){#speed{font-size:30px}.keys{grid-template-columns:1fr}#objective{top:112px;font-size:12.5px;max-width:56vw}#menuBtns{top:112px}#menuBtns .btn{padding:7px 9px;font-size:12px}#touch{display:flex}#dash{bottom:236px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud" id="topbar">
+  <div class="pill"><small>SALDO</small><span id="money">R$ 0</span></div>
+  <div class="pill"><small>CONTRATO</small><span id="contractName">—</span></div>
+  <div class="pill"><small>DANO NA CARGA</small><span id="dmgTxt">0%</span><div class="bar"><i id="dmgBar" style="width:0%"></i></div></div>
+</div>
+<div class="hud" id="objective"><small>ETAPA ATUAL</small><span id="objText">Escolha um contrato para começar.</span></div>
+<div class="hud" id="dash"><span id="speed">0</span><small> km/h</small><span id="gear">N</span><div id="handbrakeInd">FREIO DE MÃO</div></div>
+<div class="hud" id="prompt"></div>
+<div class="hud" id="toast"></div>
+<div class="hud" id="camName"></div>
+<div id="menuBtns">
+  <button class="btn" id="btnContracts">Contratos</button>
+  <button class="btn" id="btnCam">Câmera (V)</button>
+  <button class="btn" id="btnReset">Reiniciar contrato</button>
+</div>
+<div id="touch">
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div class="tgroup">
+    <div class="tcol">
+      <div class="tbtn" id="tForkUp">GARFO ▲</div>
+      <div class="tbtn" id="tForkDown">GARFO ▼</div>
+    </div>
+    <div class="tcol">
+      <div class="tbtn" id="tBrake">FREIO</div>
+      <div class="tbtn big" id="tAction">AÇÃO</div>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="menuOverlay">
+  <div class="card">
+    <h1>Carrega <em>&amp;</em> Entrega</h1>
+    <div class="sub">Simulador de transportadora: você carrega o caminhão com a empilhadeira no pátio, entra na cabine e faz a entrega dirigindo. Pallets, caixas, veículos, carreta baú e <b>bitrem</b> — dano na carga desconta do pagamento.</div>
+    <div id="contractList"></div>
+    <div class="keys">
+      <span><b>WASD</b> andar / dirigir</span><span><b>E</b> entrar / sair do veículo</span>
+      <span><b>R / F</b> garfo sobe / desce</span><span><b>V</b> câmera (perto, alto, cabine)</span>
+      <span><b>Espaço</b> freio de mão</span><span><b>Shift</b> correr a pé</span>
+      <span><b>Arrastar</b> girar a câmera</span><span><b>Celular</b> joystick + botões</span>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="doneOverlay" style="display:none">
+  <div class="card">
+    <h1>Entrega <em>feita</em></h1>
+    <div class="sub" id="doneText"></div>
+    <div class="btnrow">
+      <button class="btn gold" id="btnNext">Próximo contrato</button>
+      <button class="btn" id="btnMenu2">Ver contratos</button>
+    </div>
+  </div>
+</div>
+<div id="fallback"><div>Não foi possível iniciar o 3D neste aparelho.<br>Atualize o navegador e tente de novo.</div></div>
+<script src="three.min.js"></script>
+<script>
+"use strict";
+if(typeof THREE==="undefined"){document.getElementById("fallback").style.display="flex";throw new Error("three");}
+var $=function(id){return document.getElementById(id);};
+var clamp=function(v,a,b){return Math.max(a,Math.min(b,v));};
+var lerp=function(a,b,t){return a+(b-a)*t;};
+var fmt=function(n){return "R$ "+Math.round(n).toLocaleString("pt-BR");};
+var dist2=function(ax,az,bx,bz){var dx=ax-bx,dz=az-bz;return Math.sqrt(dx*dx+dz*dz);};
+function angLerp(a,b,t){var d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return a+d*t;}
+
+/* ---------- save ---------- */
+var save={money:1500,unlocked:1,done:{}};
+try{var s=JSON.parse(localStorage.getItem("carregaEntregaSave")||"null");if(s&&typeof s.money==="number")save=s;}catch(e){}
+function persist(){try{localStorage.setItem("carregaEntregaSave",JSON.stringify(save));}catch(e){}}
+
+/* ---------- renderer / scene ---------- */
+var renderer;
+try{
+  renderer=new THREE.WebGLRenderer({canvas:$("c"),antialias:true});
+}catch(e){$("fallback").style.display="flex";throw e;}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=0.88;
+var scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9fc3e0);
+scene.fog=new THREE.Fog(0x9fc3e0,220,900);
+var camera=new THREE.PerspectiveCamera(58,window.innerWidth/window.innerHeight,0.1,2000);
+camera.position.set(18,10,30);
+window.addEventListener("resize",function(){
+  camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+});
+var hemi=new THREE.HemisphereLight(0xcfe6ff,0x4a4a3a,0.55);scene.add(hemi);
+var sun=new THREE.DirectionalLight(0xfff2d8,1.12);
+sun.position.set(80,120,40);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;
+sun.shadow.camera.far=400;sun.shadow.bias=-0.0004;
+scene.add(sun);scene.add(sun.target);
+
+/* ---------- materials / helpers ---------- */
+function mat(color,rough,metal){return new THREE.MeshStandardMaterial({color:color,roughness:rough==null?0.85:rough,metalness:metal||0});}
+var M={
+  asphalt:mat(0x2e3238,0.98),concrete:mat(0x9aa0a3,0.95),grass:mat(0x476631,1),
+  white:mat(0xf2f4f6,0.5,0.15),dark:mat(0x1c2129,0.7,0.2),glass:mat(0x16222e,0.15,0.6),
+  chrome:mat(0xb9c2cc,0.3,0.8),tire:mat(0x14161a,0.95),gold:mat(0xc9a227,0.45,0.4),
+  wood:mat(0xb08a56,0.9),cardboard:mat(0xb98d5f,0.95),cardboard2:mat(0xa67c50,0.95),
+  forklift:mat(0xd98a16,0.55,0.25),red:mat(0xa52a22,0.5,0.2),blue:mat(0x24507e,0.5,0.2),
+  warehouse:mat(0x8b939c,0.9),warehouseRoof:mat(0x4a5560,0.9),line:mat(0xf5d76e,0.8),
+  lineWhite:mat(0xe8ecef,0.8),trunk:mat(0x5d4630,1),leaf:mat(0x46683a,1),leaf2:mat(0x557a44,1)
+};
+function box(parent,w,h,d,m,x,y,z,shadow){
+  var mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+  mesh.position.set(x||0,y||0,z||0);
+  if(shadow!==false){mesh.castShadow=true;mesh.receiveShadow=true;}
+  parent.add(mesh);return mesh;
+}
+function cyl(parent,r1,r2,h,m,x,y,z,seg){
+  var mesh=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg||14),m);
+  mesh.position.set(x||0,y||0,z||0);mesh.castShadow=true;mesh.receiveShadow=true;
+  parent.add(mesh);return mesh;
+}
+function wheel(parent,x,y,z,r,w){
+  var g=new THREE.Group();g.position.set(x,y,z);parent.add(g);
+  var t=cyl(g,r,r,w||0.35,M.tire,0,0,0,18);t.rotation.z=Math.PI/2;
+  var hub=cyl(g,r*0.45,r*0.45,(w||0.35)+0.04,M.chrome,0,0,0,12);hub.rotation.z=Math.PI/2;
+  return g;
+}
+function textSprite(text,scale,color){
+  var cv=document.createElement("canvas");cv.width=1024;cv.height=192;
+  var g=cv.getContext("2d");
+  g.fillStyle="rgba(10,16,24,0.88)";g.fillRect(0,0,1024,192);
+  g.strokeStyle="#c9a227";g.lineWidth=8;g.strokeRect(6,6,1012,180);
+  g.fillStyle=color||"#f2f4f6";g.font="bold 92px Arial";g.textAlign="center";g.textBaseline="middle";
+  g.fillText(text,512,100);
+  var tex=new THREE.CanvasTexture(cv);tex.encoding=THREE.sRGBEncoding;
+  var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
+  sp.scale.set(scale||16,(scale||16)*0.1875,1);
+  return sp;
+}
+var obstacles=[]; /* {x,z,hw,hd} AABB */
+function addObstacle(x,z,hw,hd){obstacles.push({x:x,z:z,hw:hw,hd:hd});}
+
+/* ---------- world ---------- */
+var DEST={x:560,z:18};
+(function buildWorld(){
+  var ground=new THREE.Mesh(new THREE.PlaneGeometry(2400,1200),M.grass);
+  ground.rotation.x=-Math.PI/2;ground.position.set(280,-0.05,40);ground.receiveShadow=true;scene.add(ground);
+  /* yard asphalt */
+  var yard=new THREE.Mesh(new THREE.PlaneGeometry(120,86),M.asphalt);
+  yard.rotation.x=-Math.PI/2;yard.position.set(-6,0,2);yard.receiveShadow=true;scene.add(yard);
+  var yard2=new THREE.Mesh(new THREE.PlaneGeometry(110,80),M.asphalt);
+  yard2.rotation.x=-Math.PI/2;yard2.position.set(DEST.x,0,4);yard2.receiveShadow=true;scene.add(yard2);
+  /* road east-west z=48 */
+  var road=new THREE.Mesh(new THREE.PlaneGeometry(900,15),mat(0x2e3238,0.98));
+  road.rotation.x=-Math.PI/2;road.position.set(280,0.01,48);road.receiveShadow=true;scene.add(road);
+  for(var x=-160;x<730;x+=9){
+    var dash=new THREE.Mesh(new THREE.PlaneGeometry(4,0.28),M.lineWhite);
+    dash.rotation.x=-Math.PI/2;dash.position.set(x,0.03,48);scene.add(dash);
+  }
+  [-1,1].forEach(function(s){
+    var edge=new THREE.Mesh(new THREE.PlaneGeometry(900,0.3),M.line);
+    edge.rotation.x=-Math.PI/2;edge.position.set(280,0.03,48+s*7.1);scene.add(edge);
+  });
+  /* yard markings */
+  for(var i=0;i<7;i++){
+    var ln=new THREE.Mesh(new THREE.PlaneGeometry(0.25,26),M.line);
+    ln.rotation.x=-Math.PI/2;ln.position.set(-42+i*13,0.02,-12);scene.add(ln);
+  }
+  var staging=new THREE.Mesh(new THREE.PlaneGeometry(56,15),mat(0x363c44,0.98));
+  staging.rotation.x=-Math.PI/2;staging.position.set(-10,0.015,25);staging.receiveShadow=true;scene.add(staging);
+  var stTxt=textSprite("ÁREA DE CARGA",13,"#ffd75e");stTxt.position.set(-10,5.2,33);scene.add(stTxt);
+
+  function warehouse(cx,cz,label){
+    var g=new THREE.Group();g.position.set(cx,0,cz);scene.add(g);
+    box(g,86,13,26,M.warehouse,0,6.5,0);
+    var roof=box(g,88,1.2,28,M.warehouseRoof,0,13.4,0);
+    for(var d=-3;d<=3;d++){
+      box(g,7.5,6.5,0.4,M.dark,d*11.5,3.25,13.1);
+      for(var s=0;s<5;s++)box(g,7.5,0.18,0.15,M.chrome,d*11.5,1+s*1.25,13.35,false);
+      box(g,8.5,1.1,5,M.concrete,d*11.5,0.55,15.4);
+    }
+    var sign=textSprite(label,30,"#ffd75e");sign.position.set(0,16.5,10);g.add(sign);
+    box(g,86,1.6,0.3,M.gold,0,11.4,13.15,false);
+    addObstacle(cx,cz,43,13);
+    return g;
+  }
+  warehouse(-6,-42,"WIL TRANSPORTES");
+  warehouse(DEST.x,-42,"CD DESTINO");
+
+  /* containers */
+  var contColors=[0x7a3b2e,0x2e5a7a,0x3f6b4a,0x8a6d2f,0x5a4a72,0x74584a];
+  function container(x,z,rot,ci,stack){
+    var g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
+    var levels=stack?2:1;
+    for(var l=0;l<levels;l++){
+      var c=box(g,12.2,2.6,2.45,mat(contColors[(ci+l)%contColors.length],0.75,0.25),0,1.3+l*2.62,0);
+      for(var r=-5;r<=5;r++)box(g,0.16,2.4,2.52,mat(0x000000,0.9),r*1.1,1.3+l*2.62,0,false).material=new THREE.MeshStandardMaterial({color:contColors[(ci+l)%contColors.length],roughness:0.8,metalness:0.2});
+    }
+    if(Math.abs(Math.sin(rot))<0.5)addObstacle(x,z,6.2,1.4);else addObstacle(x,z,1.4,6.2);
+  }
+  container(-52,-18,0,0,true);container(-52,-14.8,0,1,false);container(-52,18,Math.PI/2,2,true);
+  container(38,-20,0,3,true);container(38,24,Math.PI/2,4,false);container(-38,36,0,5,false);
+  container(DEST.x-48,-16,0,2,true);container(DEST.x+46,20,Math.PI/2,0,false);
+
+  /* cones + light poles */
+  function cone(x,z){
+    var g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+    var c=cyl(g,0.06,0.3,0.75,mat(0xd95f16,0.8),0,0.38,0,12);
+    cyl(g,0.19,0.23,0.18,M.white,0,0.42,0,12);
+    box(g,0.55,0.06,0.55,mat(0xd95f16,0.8),0,0.03,0);
+  }
+  for(var ci2=0;ci2<8;ci2++){cone(-40+ci2*10,36);cone(-40+ci2*10,-24);}
+  cone(30,40);cone(36,40);cone(DEST.x-20,34);cone(DEST.x+20,34);
+  function pole(x,z){
+    cyl(scene,0.14,0.18,9,M.dark,x,4.5,z,8);
+    box(scene,2.2,0.18,0.5,M.dark,x,9,z);
+    box(scene,1.8,0.1,0.4,mat(0xfff3c4,0.4),x,8.88,z,false);
+    addObstacle(x,z,0.35,0.35);
+  }
+  pole(-44,-26);pole(32,-26);pole(-44,34);pole(32,34);pole(DEST.x-40,30);pole(DEST.x+40,30);
+  for(var px=60;px<540;px+=80)pole(px,39.5);
+
+  /* trees + distant buildings */
+  function tree(x,z,s){
+    var g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s||1);scene.add(g);
+    cyl(g,0.22,0.32,2.6,M.trunk,0,1.3,0,8);
+    var c1=new THREE.Mesh(new THREE.SphereGeometry(2.1,10,8),M.leaf);c1.position.y=4.2;c1.castShadow=true;g.add(c1);
+    var c2=new THREE.Mesh(new THREE.SphereGeometry(1.5,10,8),M.leaf2);c2.position.set(1.1,5.2,0.4);c2.castShadow=true;g.add(c2);
+  }
+  var seed=7;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
+  for(var t=0;t<90;t++){
+    var tx=-120+rnd()*860,tz=-110+rnd()*260;
+    if(Math.abs(tz-48)<16)continue;
+    if(tx>-75&&tx<60&&tz>-60&&tz<48)continue;
+    if(tx>DEST.x-65&&tx<DEST.x+65&&tz>-60&&tz<48)continue;
+    tree(tx,tz,0.8+rnd()*0.9);
+  }
+  for(var b=0;b<26;b++){
+    var bx=-100+rnd()*820,bz=-150-rnd()*70,bh=14+rnd()*38;
+    if(bx>-70&&bx<60)continue;
+    box(scene,16+rnd()*20,bh,16,mat([0x7d8894,0x94897a,0x6d7c8c,0x8c7d6d][b%4],0.95),bx,bh/2,bz);
+  }
+  /* destination marker */
+  var ring=new THREE.Mesh(new THREE.RingGeometry(7.4,8.4,40),new THREE.MeshBasicMaterial({color:0x3fae62,side:THREE.DoubleSide,transparent:true,opacity:0.9}));
+  ring.rotation.x=-Math.PI/2;ring.position.set(DEST.x,0.06,DEST.z);scene.add(ring);
+  var beam=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,46,16,1,true),new THREE.MeshBasicMaterial({color:0x3fae62,transparent:true,opacity:0.16,side:THREE.DoubleSide,depthWrite:false}));
+  beam.position.set(DEST.x,23,DEST.z);scene.add(beam);
+  var dTxt=textSprite("ENTREGA",15,"#9fe8b4");dTxt.position.set(DEST.x,10,DEST.z);scene.add(dTxt);
+  window.__destRing=ring;
+})();
+
+/* ---------- vehicle / cargo builders ---------- */
+function buildCab(color){
+  var g=new THREE.Group();
+  var paint=mat(color,0.35,0.35);
+  box(g,2.5,0.5,6.4,M.dark,0,0.75,0);                       /* chassis */
+  box(g,2.5,1.5,2.1,paint,0,1.75,1.85);                     /* hood/front lower */
+  box(g,2.45,1.55,2.3,paint,0,2.85,1.55);                   /* cab upper */
+  box(g,2.2,0.95,0.12,M.glass,0,3.05,2.72,false);           /* windshield */
+  box(g,0.1,0.8,1.7,M.glass,-1.24,3.0,1.55,false);
+  box(g,0.1,0.8,1.7,M.glass,1.24,3.0,1.55,false);
+  box(g,2.3,0.9,0.18,M.chrome,0,1.55,2.94);                 /* grille */
+  box(g,2.55,0.45,0.3,M.chrome,0,0.72,3.05);                /* bumper */
+  box(g,0.5,0.32,0.1,mat(0xfff3c4,0.3),-0.85,1.62,3.0,false);
+  box(g,0.5,0.32,0.1,mat(0xfff3c4,0.3),0.85,1.62,3.0,false);
+  box(g,2.45,1.9,1.5,paint,0,2.55,0.05);                    /* sleeper */
+  box(g,2.5,0.18,3.9,paint,0,3.72,0.95);                    /* roof */
+  box(g,0.14,0.7,0.5,M.dark,-1.42,3.0,2.55);box(g,0.14,0.7,0.5,M.dark,1.42,3.0,2.55); /* mirrors */
+  cyl(g,0.11,0.11,2.9,M.chrome,1.32,2.5,-0.55,10);          /* exhaust */
+  var tank=cyl(g,0.42,0.42,1.9,M.chrome,-1.05,0.85,0.4,14);tank.rotation.x=Math.PI/2;
+  var tank2=cyl(g,0.42,0.42,1.9,M.chrome,1.05,0.85,0.4,14);tank2.rotation.x=Math.PI/2;
+  box(g,2.3,0.16,1.6,M.dark,0,1.18,-2.2);                   /* fifth wheel plate */
+  var fw=cyl(g,0.75,0.75,0.14,M.dark,0,1.3,-2.2,18);
+  g.userData.wheels=[wheel(g,-1.15,0.55,2.15,0.55,0.42),wheel(g,1.15,0.55,2.15,0.55,0.42),
+    wheel(g,-1.15,0.55,-1.7,0.55,0.6),wheel(g,1.15,0.55,-1.7,0.55,0.6),
+    wheel(g,-1.15,0.55,-2.85,0.55,0.6),wheel(g,1.15,0.55,-2.85,0.55,0.6)];
+  return g;
+}
+function buildTrailer(kind,color,label){
+  /* origin at axle center, forward +z, deck top ~1.35 */
+  var g=new THREE.Group();
+  var isBox=(kind==="bau"),isCeg=(kind==="cegonha");
+  var L=isBox?13.5:(kind==="bitrem"?8.6:12.5);
+  box(g,2.55,0.28,L,M.dark,0,1.18,0);
+  box(g,2.6,0.14,L,mat(0x6b5636,0.9),0,1.38,0);             /* deck */
+  if(isBox){
+    var wall=mat(color,0.55,0.2);
+    box(g,0.12,3.35,L,wall,-1.28,3.12,0);
+    box(g,0.12,3.35,L,wall,1.28,3.12,0);
+    box(g,2.6,3.35,0.14,wall,0,3.12,L/2);
+    box(g,2.65,0.16,L+0.1,mat(0xd8dde2,0.6),0,4.86,0);
+    for(var r=0;r<9;r++){box(g,0.06,3.2,0.14,M.chrome,-1.36,3.12,-L/2+0.8+r*(L-1.6)/8,false);
+                          box(g,0.06,3.2,0.14,M.chrome,1.36,3.12,-L/2+0.8+r*(L-1.6)/8,false);}
+    box(g,2.62,0.5,L,M.gold,0,1.75,0,false).scale.x=1.0;
+    /* rear doors open */
+    var dL=box(g,1.26,3.3,0.09,wall,-1.9,3.12,-L/2-0.55);dL.rotation.y=1.15;
+    var dR=box(g,1.26,3.3,0.09,wall,1.9,3.12,-L/2-0.55);dR.rotation.y=-1.15;
+    var txt=textSprite(label||"WIL TRANSPORTES",11,"#ffd75e");txt.position.set(0,3.9,0);txt.scale.set(11,2.06,1);g.add(txt);
+    var ramp2=box(g,2.3,0.1,4.4,M.dark,0,0.72,-L/2-2.05);ramp2.rotation.x=-0.33; /* loading ramp */
+  }else{
+    box(g,2.62,0.34,0.16,M.gold,0,1.3,L/2,false);
+    box(g,2.62,0.34,0.16,M.gold,0,1.3,-L/2,false);
+    if(isCeg){
+      [-1.28,1.28].forEach(function(sx){
+        box(g,0.1,0.1,L,M.chrome,sx,2.25,0,false);
+        box(g,0.1,0.1,L,M.chrome,sx,1.8,0,false);
+        for(var p=0;p<6;p++)box(g,0.1,0.95,0.1,M.chrome,sx,1.85,-L/2+0.5+p*(L-1)/5,false);
+      });
+      var ramp=box(g,2.4,0.1,2.6,M.dark,0,0.75,-L/2-1.1);ramp.rotation.x=0.42;
+    }
+  }
+  /* landing gear + rear bumper/lights */
+  box(g,0.16,1.15,0.16,M.dark,-1.05,0.58,L/2-1.6);box(g,0.16,1.15,0.16,M.dark,1.05,0.58,L/2-1.6);
+  box(g,2.5,0.3,0.18,M.chrome,0,0.62,-L/2-0.15);
+  box(g,0.42,0.24,0.1,mat(0xd93a2e,0.4),-0.95,0.95,-L/2-0.08,false);
+  box(g,0.42,0.24,0.1,mat(0xd93a2e,0.4),0.95,0.95,-L/2-0.08,false);
+  var axleZ=isBox||kind==="bitrem"?-L/2+1.9:-L/2+2.2;
+  g.userData.wheels=[];
+  [0,-1.25].forEach(function(off){
+    g.userData.wheels.push(wheel(g,-1.15,0.55,axleZ+off,0.55,0.55));
+    g.userData.wheels.push(wheel(g,1.15,0.55,axleZ+off,0.55,0.55));
+  });
+  g.userData.length=L;g.userData.axleZ=axleZ;g.userData.deckY=1.45;
+  return g;
+}
+function buildDolly(){
+  var g=new THREE.Group();
+  box(g,1.7,0.3,2.2,M.dark,0,0.95,0);
+  var fw=cyl(g,0.7,0.7,0.14,M.dark,0,1.18,0.2,16);
+  box(g,0.18,0.18,1.9,M.dark,0,0.8,1.7);
+  g.userData.wheels=[wheel(g,-0.95,0.5,-0.5,0.5,0.5),wheel(g,0.95,0.5,-0.5,0.5,0.5)];
+  return g;
+}
+function buildForklift(){
+  var g=new THREE.Group();
+  box(g,1.25,0.75,2.5,M.forklift,0,0.72,-0.25);
+  box(g,1.3,0.85,0.7,M.forklift,0,0.85,-1.55);              /* counterweight */
+  box(g,1.1,0.16,1.5,M.dark,0,1.18,-0.35);                  /* floor/seat base */
+  box(g,0.85,0.16,0.8,M.dark,0,1.32,-0.75);                 /* seat */
+  box(g,0.85,0.85,0.16,M.dark,0,1.75,-1.12);
+  /* overhead cage */
+  [[-0.58,0.35],[0.58,0.35],[-0.58,-1.25],[0.58,-1.25]].forEach(function(p){
+    box(g,0.11,1.65,0.11,M.dark,p[0],2.05,p[1]);
+  });
+  box(g,1.3,0.12,1.85,M.dark,0,2.92,-0.45);
+  for(var b=0;b<4;b++)box(g,1.24,0.07,0.12,M.dark,0,2.99,-1.2+b*0.5,false);
+  var beacon=cyl(g,0.11,0.13,0.22,mat(0xff8c1a,0.35),0,3.1,-0.45,10);
+  g.userData.beacon=beacon;
+  /* mast */
+  box(g,0.16,3.5,0.2,M.dark,-0.55,1.95,1.02);
+  box(g,0.16,3.5,0.2,M.dark,0.55,1.95,1.02);
+  box(g,1.26,0.22,0.2,M.dark,0,3.62,1.02);
+  box(g,1.26,0.2,0.2,M.dark,0,0.55,1.02);
+  var carriage=new THREE.Group();carriage.position.set(0,0.12,1.18);g.add(carriage);
+  box(carriage,1.15,0.85,0.1,M.dark,0,0.55,0);
+  [-0.34,0.34].forEach(function(fx){
+    box(carriage,0.15,0.07,1.35,M.chrome,fx,0.035,0.72);
+    box(carriage,0.15,0.55,0.08,M.chrome,fx,0.3,0.06);
+  });
+  g.userData.carriage=carriage;
+  g.userData.wheels=[wheel(g,-0.62,0.42,0.72,0.42,0.34),wheel(g,0.62,0.42,0.72,0.42,0.34),
+                     wheel(g,-0.58,0.34,-1.25,0.34,0.3),wheel(g,0.58,0.34,-1.25,0.34,0.3)];
+  return g;
+}
+function buildCharacter(){
+  var g=new THREE.Group();
+  var skin=mat(0xc98e64,0.8),shirt=mat(0x24507e,0.85),pants=mat(0x2b3442,0.9),vest=mat(0xd9b13b,0.7);
+  box(g,0.52,0.72,0.3,shirt,0,1.18,0);
+  box(g,0.56,0.5,0.34,vest,0,1.24,0,false);
+  box(g,0.56,0.1,0.35,M.chrome,0,1.1,0,false);
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.21,14,12),skin);
+  head.position.y=1.78;head.castShadow=true;g.add(head);
+  var cap=cyl(g,0.23,0.24,0.14,M.dark,0,1.93,0,14);
+  box(g,0.34,0.05,0.26,M.dark,0,1.88,0.26,false);
+  function limb(x,y,len,m,r){
+    var pivot=new THREE.Group();pivot.position.set(x,y,0);g.add(pivot);
+    var seg=cyl(pivot,r,r*0.85,len,m,0,-len/2,0,9);return pivot;
+  }
+  g.userData.armL=limb(-0.34,1.46,0.66,shirt,0.1);
+  g.userData.armR=limb(0.34,1.46,0.66,shirt,0.1);
+  g.userData.legL=limb(-0.16,0.84,0.82,pants,0.13);
+  g.userData.legR=limb(0.16,0.84,0.82,pants,0.13);
+  return g;
+}
+function buildPalletCargo(kind,seedN){
+  var g=new THREE.Group();
+  for(var s=0;s<5;s++)box(g,1.5,0.05,0.2,M.wood,0,0.14,-0.62+s*0.31);
+  [-0.62,0,0.62].forEach(function(bx){box(g,0.18,0.11,1.45,M.wood,bx,0.06,0);});
+  if(kind==="caixas"){
+    var cols=[M.cardboard,M.cardboard2,mat(0xc7a06b,0.95)];
+    var n=0;
+    for(var layer=0;layer<3;layer++)for(var ix=0;ix<2;ix++)for(var iz=0;iz<2;iz++){
+      if(layer===2&&((ix+iz+seedN)%2===0))continue;
+      var bx2=box(g,0.68,0.52,0.68,cols[(n+seedN)%3],-0.36+ix*0.72,0.43+layer*0.54,-0.36+iz*0.72);
+      bx2.rotation.y=((n*37+seedN*13)%10-5)*0.012;n++;
+    }
+  }else{
+    box(g,1.42,1.05,1.42,mat(0xd8dde2,0.65),0,0.7,0);        /* wrapped load */
+    box(g,1.46,0.16,1.46,M.blue,0,0.42,0,false);
+    box(g,1.46,0.16,1.46,M.gold,0,1.02,0,false);
+    box(g,0.7,0.4,0.04,M.white,0,0.72,0.73,false);
+  }
+  g.userData.size={w:1.5,h:1.75,d:1.5};
+  return g;
+}
+function buildCarCargo(color){
+  var g=new THREE.Group();
+  var paint=mat(color,0.3,0.45);
+  box(g,1.82,0.52,4.35,paint,0,0.62,0);
+  box(g,1.66,0.5,2.15,paint,0,1.1,-0.15);
+  box(g,1.7,0.42,1.95,M.glass,0,1.12,-0.15,false);
+  box(g,1.84,0.3,0.5,paint,0,0.5,2.05);
+  box(g,0.44,0.18,0.08,mat(0xfff3c4,0.3),-0.6,0.72,2.19,false);
+  box(g,0.44,0.18,0.08,mat(0xfff3c4,0.3),0.6,0.72,2.19,false);
+  box(g,0.44,0.16,0.08,mat(0xd93a2e,0.4),-0.6,0.74,-2.19,false);
+  box(g,0.44,0.16,0.08,mat(0xd93a2e,0.4),0.6,0.74,-2.19,false);
+  g.userData.wheels=[wheel(g,-0.82,0.36,1.45,0.36,0.28),wheel(g,0.82,0.36,1.45,0.36,0.28),
+                     wheel(g,-0.82,0.36,-1.45,0.36,0.28),wheel(g,0.82,0.36,-1.45,0.36,0.28)];
+  g.userData.size={w:1.85,h:1.4,d:4.4};
+  return g;
+}
+function buildTrafficCar(color){
+  var g=buildCarCargo(color);g.scale.setScalar(1.02);return g;
+}
+
+/* ---------- contracts ---------- */
+var CONTRACTS=[
+ {name:"Pallets na prancha",cargo:"pallets",count:4,vehicle:"prancha",pay:1800,
+  desc:"4 pallets na carreta prancha. Aprenda o garfo: R sobe, F desce."},
+ {name:"Caixas na prancha",cargo:"caixas",count:6,vehicle:"prancha",pay:2600,
+  desc:"6 pallets de caixas. Mais carga, mesmo cuidado."},
+ {name:"Veículos na cegonha",cargo:"veiculos",count:2,vehicle:"cegonha",pay:4500,
+  desc:"2 carros na cegonha. Carga cara: dano desconta pesado."},
+ {name:"Carreta baú",cargo:"pallets",count:6,vehicle:"bau",pay:5600,
+  desc:"6 pallets dentro do baú, entrando pela porta traseira."},
+ {name:"BITREM de pallets",cargo:"pallets",count:8,vehicle:"bitrem",pay:9200,
+  desc:"8 pallets divididos nos dois semirreboques do bitrem."},
+ {name:"BITREM de caixas",cargo:"caixas",count:10,vehicle:"bitrem",pay:12500,
+  desc:"O contrato final: 10 pallets de caixas no bitrem."}
+];
+var VEHICLE_LABEL={prancha:"Carreta prancha",cegonha:"Cegonha",bau:"Carreta baú",bitrem:"Bitrem (2 semirreboques)"};
+
+/* ---------- game state ---------- */
+var G={
+  mode:"menu",            /* menu | foot | forklift | truck */
+  stage:"load",           /* load | drive | done */
+  contract:-1,damage:0,loaded:0,
+  camMode:0,camYaw:0.35,camPitch:0.42,camDist:15,
+  keys:{},joy:{x:0,y:0,active:false},
+  time:0,beepT:0,toastT:0,prompt:"",objHTML:""
+};
+var player={mesh:buildCharacter(),x:8,z:14,heading:Math.PI,speed:0,walkPhase:0};
+scene.add(player.mesh);
+var forklift={mesh:buildForklift(),x:4,z:20,heading:Math.PI,speed:0,steer:0,forkH:0.12,carrying:null};
+scene.add(forklift.mesh);
+var truck={cab:null,x:-14,z:6,heading:Math.PI/2,speed:0,steer:0,trailers:[],dolly:null};
+var cargos=[];      /* {mesh,state:staging|carried|placed,slot} */
+var slotMarkers=[];
+var contractGroup=null;
+var traffic=[];
+(function initTraffic(){
+  var cols=[0xb8bcc0,0x7a2020,0x24425e,0x3a3f45,0xd8d8d8,0x5e4a24];
+  for(var i=0;i<7;i++){
+    var east=i%2===0;
+    var m=buildTrafficCar(cols[i%cols.length]);scene.add(m);
+    traffic.push({mesh:m,x:-120+i*105,z:east?44.6:51.4,dir:east?1:-1,speed:13+(i%3)*2.5});
+  }
+})();
+
+function slotLayout(contract){
+  /* returns [{trailer:0|1,lat,lon}] lon measured from trailer center */
+  var slots=[],i;
+  if(contract.vehicle==="bitrem"){
+    var per=Math.ceil(contract.count/2);
+    for(i=0;i<contract.count;i++){
+      var tr=i<per?0:1,idx=i<per?i:i-per,n=tr===0?per:contract.count-per;
+      slots.push({trailer:tr,lat:0,lon:2.9-idx*(5.8/Math.max(1,n-1||1))*(n>1?1:0)});
+      if(n===1)slots[slots.length-1].lon=0;
+    }
+  }else if(contract.vehicle==="cegonha"){
+    for(i=0;i<contract.count;i++)slots.push({trailer:0,lat:0,lon:2.6-i*5.2});
+  }else if(contract.vehicle==="bau"){
+    for(i=0;i<contract.count;i++)slots.push({trailer:0,lat:(i%2===0?-0.72:0.72),lon:4.6-Math.floor(i/2)*2.1});
+  }else{
+    for(i=0;i<contract.count;i++)slots.push({trailer:0,lat:(i%2===0?-0.78:0.78),lon:4.4-Math.floor(i/2)*2.15});
+  }
+  return slots;
+}
+function clearContract(){
+  if(contractGroup){scene.remove(contractGroup);}
+  contractGroup=new THREE.Group();scene.add(contractGroup);
+  cargos=[];slotMarkers=[];truck.trailers=[];truck.dolly=null;truck.cab=null;
+  forklift.carrying=null;
+}
+function startContract(idx,silent){
+  var c=CONTRACTS[idx];
+  G.contract=idx;G.damage=0;G.loaded=0;G.stage="load";G.mode="foot";
+  clearContract();
+  /* truck parked heading east, cab at x=-14 */
+  truck.x=-14;truck.z=6;truck.heading=Math.PI/2;truck.speed=0;truck.steer=0;
+  truck.cab=buildCab(c.vehicle==="bitrem"?0x8c1f1f:0x1d3a5f);
+  contractGroup.add(truck.cab);
+  var kinds=c.vehicle==="bitrem"?["bitrem","bitrem"]:[c.vehicle];
+  var colors=[0xf0f2f4,0xe8e2d4];
+  kinds.forEach(function(kind,i){
+    var mesh=buildTrailer(kind,colors[i],"WIL TRANSPORTES");
+    contractGroup.add(mesh);
+    truck.trailers.push({mesh:mesh,kind:kind,axleX:0,axleZ:0,angle:truck.heading,
+      hitchDist:kind==="bitrem"?6.4:8.6});
+  });
+  if(c.vehicle==="bitrem"){truck.dolly=buildDolly();contractGroup.add(truck.dolly);}
+  updateTruckTransforms(0,true);
+  /* cargo staging south of truck */
+  var carColors=[0xb8bcc0,0x7a2020,0x24425e,0xd8d8d8];
+  for(var i=0;i<c.count;i++){
+    var mesh2;
+    if(c.cargo==="veiculos")mesh2=buildCarCargo(carColors[i%carColors.length]);
+    else mesh2=buildPalletCargo(c.cargo,i);
+    var sx,sz,srot=Math.PI; /* facing north toward truck */
+    if(c.cargo==="veiculos"){sx=-26+i*9;sz=24;}
+    else{sx=-34+(i%5)*7.2;sz=21+Math.floor(i/5)*7;}
+    mesh2.position.set(sx,0,sz);mesh2.rotation.y=srot;
+    contractGroup.add(mesh2);
+    cargos.push({mesh:mesh2,state:"staging",x:sx,z:sz,slot:-1});
+  }
+  /* slot markers */
+  slotLayout(c).forEach(function(slot,i){
+    var isCar=c.cargo==="veiculos";
+    var mk=new THREE.Mesh(new THREE.BoxGeometry(isCar?2.0:1.7,0.1,isCar?4.6:1.7),
+      new THREE.MeshBasicMaterial({color:0xffd75e,transparent:true,opacity:0.4,depthWrite:false}));
+    contractGroup.add(mk);
+    slotMarkers.push({mesh:mk,slot:slot,filled:false});
+  });
+  /* reset actors */
+  player.x=8;player.z=14;player.heading=Math.PI;player.mesh.visible=true;
+  forklift.x=4;forklift.z=20;forklift.heading=Math.PI;forklift.speed=0;forklift.forkH=0.12;forklift.carrying=null;
+  G.camYaw=0.35;
+  $("menuOverlay").style.display="none";
+  $("doneOverlay").style.display="none";
+  updateHUD(true);
+  if(!silent)toast("Contrato: <b>"+c.name+"</b><br>Carregue "+c.count+"x "+cargoLabel(c)+" com a empilhadeira.");
+}
+function cargoLabel(c){
+  return c.cargo==="veiculos"?"veículos":(c.cargo==="caixas"?"pallets de caixas":"pallets");
+}
+function fwd(h){return{x:Math.sin(h),z:Math.cos(h)};}
+function hitchPoint(){
+  var f=fwd(truck.heading);
+  return{x:truck.x-f.x*2.2,z:truck.z-f.z*2.2};
+}
+function updateTruckTransforms(dt,snap){
+  if(!truck.cab)return;
+  truck.cab.position.set(truck.x,0,truck.z);
+  truck.cab.rotation.y=truck.heading;
+  var hp=hitchPoint();
+  truck.trailers.forEach(function(tr,i){
+    if(snap){
+      var f=fwd(truck.heading);
+      if(i===0){tr.axleX=hp.x-f.x*tr.hitchDist;tr.axleZ=hp.z-f.z*tr.hitchDist;}
+      else{
+        var prev=truck.trailers[0],pf=fwd(prev.angle);
+        var rearX=prev.axleX-pf.x*(prev.mesh.userData.length/2+1.5);
+        var rearZ=prev.axleZ-pf.z*(prev.mesh.userData.length/2+1.5);
+        tr.axleX=rearX-pf.x*tr.hitchDist;tr.axleZ=rearZ-pf.z*tr.hitchDist;
+      }
+      tr.angle=truck.heading;
+    }else{
+      var hx,hz;
+      if(i===0){hx=hp.x;hz=hp.z;}
+      else{
+        var p=truck.trailers[0],pf2=fwd(p.angle);
+        hx=p.axleX-pf2.x*(p.mesh.userData.length/2+1.5);
+        hz=p.axleZ-pf2.z*(p.mesh.userData.length/2+1.5);
+        if(truck.dolly){
+          truck.dolly.position.set(hx,0,hz);
+          truck.dolly.rotation.y=p.angle;
+        }
+      }
+      var dx=tr.axleX-hx,dz=tr.axleZ-hz;
+      var d=Math.sqrt(dx*dx+dz*dz)||0.001;
+      tr.axleX=hx+dx/d*tr.hitchDist;
+      tr.axleZ=hz+dz/d*tr.hitchDist;
+      tr.angle=Math.atan2(hx-tr.axleX,hz-tr.axleZ);
+    }
+    tr.mesh.position.set(tr.axleX,0,tr.axleZ);
+    tr.mesh.rotation.y=tr.angle;
+  });
+  if(snap&&truck.dolly){
+    var p0=truck.trailers[0],f0=fwd(p0.angle);
+    truck.dolly.position.set(p0.axleX-f0.x*(p0.mesh.userData.length/2+1.5),0,
+                             p0.axleZ-f0.z*(p0.mesh.userData.length/2+1.5));
+    truck.dolly.rotation.y=p0.angle;
+  }
+  /* slot markers follow trailers */
+  slotMarkers.forEach(function(sm){
+    var w=slotWorld(sm.slot);
+    sm.mesh.position.set(w.x,w.y+0.06,w.z);
+    sm.mesh.rotation.y=w.angle;
+    sm.mesh.visible=!sm.filled&&G.stage==="load";
+  });
+}
+function slotWorld(slot){
+  var tr=truck.trailers[slot.trailer];
+  var f=fwd(tr.angle),right={x:f.z,z:-f.x};
+  return{
+    x:tr.axleX+f.x*slot.lon+right.x*slot.lat,
+    z:tr.axleZ+f.z*slot.lon+right.z*slot.lat,
+    y:tr.mesh.userData.deckY,angle:tr.angle
+  };
+}
+
+/* ---------- audio ---------- */
+var audioCtx=null;
+function beep(freq,dur,type,vol){
+  try{
+    if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type||"sine";o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||0.08,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+    o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+function chime(){beep(660,0.16,"sine",0.09);setTimeout(function(){beep(880,0.22,"sine",0.09);},140);}
+
+/* ---------- input ---------- */
+window.addEventListener("keydown",function(e){
+  var k=e.key.toLowerCase();
+  G.keys[k]=true;
+  if(k===" "){G.keys["space"]=true;e.preventDefault();}
+  if(k==="e"&&!e.repeat)interact();
+  if(k==="v"&&!e.repeat)cycleCam();
+  if(["arrowup","arrowdown","arrowleft","arrowright"].indexOf(k)>=0)e.preventDefault();
+});
+window.addEventListener("keyup",function(e){
+  var k=e.key.toLowerCase();G.keys[k]=false;
+  if(k===" ")G.keys["space"]=false;
+});
+function inputAxis(){
+  var x=0,y=0;
+  if(G.keys["w"]||G.keys["arrowup"])y+=1;
+  if(G.keys["s"]||G.keys["arrowdown"])y-=1;
+  if(G.keys["a"]||G.keys["arrowleft"])x-=1;
+  if(G.keys["d"]||G.keys["arrowright"])x+=1;
+  if(G.joy.active){x+=G.joy.x;y+=-G.joy.y;}
+  return{x:clamp(x,-1,1),y:clamp(y,-1,1)};
+}
+/* camera drag orbit */
+var dragging=false,lastPX=0,lastPY=0;
+$("c").addEventListener("pointerdown",function(e){dragging=true;lastPX=e.clientX;lastPY=e.clientY;});
+window.addEventListener("pointerup",function(){dragging=false;});
+window.addEventListener("pointermove",function(e){
+  if(!dragging)return;
+  G.camYaw-=(e.clientX-lastPX)*0.006;
+  G.camPitch=clamp(G.camPitch+(e.clientY-lastPY)*0.004,0.08,1.25);
+  lastPX=e.clientX;lastPY=e.clientY;
+});
+window.addEventListener("wheel",function(e){G.camDist=clamp(G.camDist+e.deltaY*0.02,8,34);});
+/* touch joystick + buttons */
+(function touchInit(){
+  var joy=$("joy"),knob=$("joyKnob"),joyId=null;
+  function setKnob(dx,dy){knob.style.transform="translate(calc(-50% + "+dx+"px),calc(-50% + "+dy+"px))";}
+  joy.addEventListener("pointerdown",function(e){joyId=e.pointerId;joy.setPointerCapture(joyId);move(e);});
+  joy.addEventListener("pointermove",function(e){if(e.pointerId===joyId)move(e);});
+  function end(e){if(e.pointerId===joyId){joyId=null;G.joy.active=false;G.joy.x=0;G.joy.y=0;setKnob(0,0);}}
+  joy.addEventListener("pointerup",end);joy.addEventListener("pointercancel",end);
+  function move(e){
+    var r=joy.getBoundingClientRect();
+    var dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+    var d=Math.sqrt(dx*dx+dy*dy),max=r.width/2-8;
+    if(d>max){dx*=max/d;dy*=max/d;}
+    setKnob(dx,dy);
+    G.joy.active=true;G.joy.x=dx/max;G.joy.y=dy/max;
+  }
+  function hold(id,key){
+    var el=$(id);
+    el.addEventListener("pointerdown",function(e){e.preventDefault();G.keys[key]=true;});
+    ["pointerup","pointerleave","pointercancel"].forEach(function(ev){
+      el.addEventListener(ev,function(){G.keys[key]=false;});
+    });
+  }
+  hold("tForkUp","r");hold("tForkDown","f");hold("tBrake","space");
+  $("tAction").addEventListener("pointerdown",function(e){e.preventDefault();interact();});
+  if(window.matchMedia&&window.matchMedia("(pointer:coarse)").matches)$("touch").style.display="flex";
+  window.addEventListener("touchstart",function(){$("touch").style.display="flex";},{once:true});
+})();
+
+/* ---------- HUD / menu ---------- */
+function toast(html,ms){
+  var t=$("toast");t.innerHTML=html;t.style.display="block";G.toastT=(ms||3600)/1000;
+}
+function setPrompt(txt){
+  if(txt===G.prompt)return;G.prompt=txt;
+  var p=$("prompt");
+  if(txt){p.innerHTML=txt;p.style.display="block";}else p.style.display="none";
+}
+function updateHUD(force){
+  $("money").textContent=fmt(save.money);
+  var c=G.contract>=0?CONTRACTS[G.contract]:null;
+  $("contractName").textContent=c?c.name:"—";
+  $("dmgTxt").textContent=Math.round(G.damage)+"%";
+  $("dmgBar").style.width=clamp(G.damage,0,100)+"%";
+  var html="";
+  if(!c)html="Escolha um contrato para começar.";
+  else if(G.stage==="load"){
+    if(G.loaded>=c.count)html="<b>Carga completa!</b> Saia da empilhadeira (<b>E</b>), vá até a cabine do caminhão e aperte <b>E</b> para dirigir.";
+    else if(G.mode==="forklift"&&forklift.carrying)html="Leve a carga até o <b>marcador amarelo</b> na carreta e baixe o garfo (<b>F</b>) para posicionar. <b>"+G.loaded+"/"+c.count+"</b> carregado.";
+    else if(G.mode==="forklift")html="Encoste o garfo na carga e levante com <b>R</b>. <b>"+G.loaded+"/"+c.count+"</b> carregado na "+VEHICLE_LABEL[c.vehicle].toLowerCase()+".";
+    else html="Vá até a <b>empilhadeira</b> e aperte <b>E</b> para entrar. Carregue <b>"+c.count+"x "+cargoLabel(c)+"</b>.";
+  }else if(G.stage==="drive"){
+    var d=Math.round(dist2(truck.x,truck.z,DEST.x,DEST.z));
+    html="Dirija até o <b>CD Destino</b> pelo marcador verde. <span id=\"objArrow\">▲</span> <b>"+d+" m</b> — pare dentro do círculo para entregar.";
+  }else html="Entrega concluída.";
+  if(html!==G.objHTML||force){G.objHTML=html;$("objText").innerHTML=html;}
+  var dash=$("dash");
+  if(G.mode==="truck"||G.mode==="forklift"){
+    dash.style.display="block";
+    var v=G.mode==="truck"?truck.speed:forklift.speed;
+    $("speed").textContent=Math.round(Math.abs(v)*3.6);
+    $("gear").textContent=v>0.3?"D":(v<-0.3?"R":"N");
+    $("handbrakeInd").style.display=G.keys["space"]?"block":"none";
+  }else dash.style.display="none";
+}
+function renderContracts(){
+  var list=$("contractList");list.innerHTML="";
+  CONTRACTS.forEach(function(c,i){
+    var locked=i+1>save.unlocked;
+    var row=document.createElement("div");
+    row.className="row"+(locked?" locked":"");
+    row.innerHTML="<div><div class=\"t\">"+(i+1)+". "+c.name+(save.done[i]?" ✓":"")+"</div>"+
+      "<div class=\"d\">"+c.desc+"<br>"+VEHICLE_LABEL[c.vehicle]+" · "+c.count+"x "+cargoLabel(c)+"</div></div>"+
+      "<div class=\"p\">"+fmt(c.pay)+"<br></div>";
+    var btn=document.createElement("button");
+    btn.className="btn gold";btn.textContent=locked?"Bloqueado":"Trabalhar";
+    btn.disabled=locked;
+    btn.onclick=function(){startContract(i);};
+    row.querySelector(".p").appendChild(btn);
+    list.appendChild(row);
+  });
+}
+$("btnContracts").onclick=function(){renderContracts();$("menuOverlay").style.display="flex";};
+$("btnMenu2").onclick=function(){$("doneOverlay").style.display="none";renderContracts();$("menuOverlay").style.display="flex";};
+$("btnNext").onclick=function(){
+  var next=Math.min(G.contract+1,CONTRACTS.length-1);
+  startContract(next);
+};
+$("btnReset").onclick=function(){if(G.contract>=0)startContract(G.contract);};
+$("btnCam").onclick=function(){cycleCam();};
+function cycleCam(){
+  G.camMode=(G.camMode+1)%3;
+  var names=["CÂMERA PRÓXIMA","CÂMERA ALTA","CABINE"];
+  var el=$("camName");el.textContent=names[G.camMode];el.style.display="block";
+  setTimeout(function(){el.style.display="none";},1400);
+}
+
+/* ---------- collision / damage ---------- */
+function collideCircle(x,z,r){
+  var hit=false;
+  for(var i=0;i<obstacles.length;i++){
+    var o=obstacles[i];
+    var nx=clamp(x,o.x-o.hw,o.x+o.hw),nz=clamp(z,o.z-o.hd,o.z+o.hd);
+    var dx=x-nx,dz=z-nz,d2=dx*dx+dz*dz;
+    if(d2<r*r){
+      hit=true;
+      if(d2<0.0001){x=o.x+(x<o.x?-o.hw-r:o.hw+r);}
+      else{var d=Math.sqrt(d2);x=nx+dx/d*r;z=nz+dz/d*r;}
+    }
+  }
+  return{x:x,z:z,hit:hit};
+}
+var dmgCooldown=0;
+function addDamage(amount,why){
+  if(G.stage==="done"||dmgCooldown>0)return;
+  dmgCooldown=0.7;
+  G.damage=clamp(G.damage+amount,0,90);
+  beep(140,0.18,"square",0.07);
+  toast("Impacto! Dano na carga: <b>"+Math.round(G.damage)+"%</b>"+(why?"<br>"+why:""),1800);
+  updateHUD(true);
+}
+
+/* ---------- interaction ---------- */
+function nearestInteract(){
+  if(G.contract<0||G.stage==="done")return null;
+  if(G.mode==="foot"){
+    if(dist2(player.x,player.z,forklift.x,forklift.z)<3.4)
+      return{action:"enterForklift",label:"<b>E</b> — Entrar na empilhadeira"};
+    if(truck.cab&&dist2(player.x,player.z,truck.x,truck.z)<4.2){
+      if(G.stage==="load"&&G.loaded<CONTRACTS[G.contract].count)
+        return{action:"none",label:"Carregue a carga primeiro ("+G.loaded+"/"+CONTRACTS[G.contract].count+")"};
+      return{action:"enterTruck",label:"<b>E</b> — Entrar no caminhão e entregar"};
+    }
+  }else if(G.mode==="forklift"){
+    return{action:"exitForklift",label:"<b>E</b> — Sair da empilhadeira"};
+  }else if(G.mode==="truck"){
+    if(Math.abs(truck.speed)<0.5)return{action:"exitTruck",label:"<b>E</b> — Sair do caminhão"};
+  }
+  return null;
+}
+function interact(){
+  var n=nearestInteract();
+  if(!n||n.action==="none")return;
+  if(n.action==="enterForklift"){G.mode="forklift";player.mesh.visible=false;beep(440,0.1,"sine",0.05);}
+  else if(n.action==="exitForklift"){
+    if(forklift.carrying){toast("Baixe a carga antes de sair da empilhadeira.",2000);return;}
+    G.mode="foot";player.mesh.visible=true;
+    var f=fwd(forklift.heading);
+    player.x=forklift.x-f.z*1.8;player.z=forklift.z+f.x*1.8;
+  }
+  else if(n.action==="enterTruck"){
+    G.mode="truck";player.mesh.visible=false;G.stage="drive";
+    toast("Carga conferida. <b>Boa viagem!</b><br>Siga o marcador verde até o CD Destino.");
+    beep(330,0.25,"sawtooth",0.05);
+  }
+  else if(n.action==="exitTruck"){
+    G.mode="foot";player.mesh.visible=true;
+    var f2=fwd(truck.heading);
+    player.x=truck.x-f2.z*2.6;player.z=truck.z+f2.x*2.6;
+    if(G.stage==="drive")G.stage="load"; /* can re-enter; loaded stays complete */
+  }
+  updateHUD(true);
+}
+
+/* ---------- forklift ground (bau ramp) ---------- */
+function forkliftGroundY(x,z){
+  var c=G.contract>=0?CONTRACTS[G.contract]:null;
+  if(!c||c.vehicle!=="bau"||!truck.trailers.length)return 0;
+  var tr=truck.trailers[0],f=fwd(tr.angle),right={x:f.z,z:-f.x};
+  var dx=x-tr.axleX,dz=z-tr.axleZ;
+  var lon=dx*f.x+dz*f.z,lat=dx*right.x+dz*right.z;
+  var L=tr.mesh.userData.length;
+  if(Math.abs(lat)>1.15)return 0;
+  if(lon>=-L/2&&lon<=L/2)return tr.mesh.userData.deckY;
+  if(lon<-L/2&&lon>=-L/2-4.2)return tr.mesh.userData.deckY*(1-(-L/2-lon)/4.2);
+  return 0;
+}
+
+/* ---------- updates ---------- */
+function updateFoot(dt){
+  var ax=inputAxis();
+  var run=G.keys["shift"]?7.2:4.4;
+  var moving=Math.abs(ax.x)>0.08||Math.abs(ax.y)>0.08;
+  if(moving){
+    var sin=Math.sin(G.camYaw),cos=Math.cos(G.camYaw);
+    /* camera looks along -sin/-cos from behind; forward on ground: */
+    var fx=-Math.sin(G.camYaw),fz=-Math.cos(G.camYaw);
+    var rx=-fz,rz=fx;
+    var mx=fx*ax.y+rx*ax.x,mz=fz*ax.y+rz*ax.x;
+    var ml=Math.sqrt(mx*mx+mz*mz)||1;
+    player.x+=mx/ml*run*dt;player.z+=mz/ml*run*dt;
+    player.heading=angLerp(player.heading,Math.atan2(mx,mz),Math.min(1,dt*12));
+    player.walkPhase+=dt*(run>5?11:8.5);
+  }
+  var col=collideCircle(player.x,player.z,0.45);
+  player.x=clamp(col.x,-70,DEST.x+60);player.z=clamp(col.z,-58,90);
+  player.mesh.position.set(player.x,0,player.z);
+  player.mesh.rotation.y=player.heading;
+  var sw=moving?Math.sin(player.walkPhase)*0.62:0;
+  var u=player.mesh.userData;
+  u.armL.rotation.x=sw;u.armR.rotation.x=-sw;u.legL.rotation.x=-sw;u.legR.rotation.x=sw;
+}
+function spinWheels(mesh,speed,dt,steer){
+  (mesh.userData.wheels||[]).forEach(function(w,i){
+    w.rotation.x+=speed*dt/0.55;
+    if(steer!=null&&i<2)w.rotation.y=steer;
+  });
+}
+function updateForklift(dt){
+  var ax=inputAxis();
+  var maxF=6.2,maxR=-3.6;
+  if(ax.y>0.05)forklift.speed=Math.min(maxF,forklift.speed+ax.y*5.5*dt);
+  else if(ax.y<-0.05)forklift.speed=Math.max(maxR,forklift.speed+ax.y*5.5*dt);
+  else forklift.speed*=Math.pow(0.25,dt);
+  if(G.keys["space"])forklift.speed*=Math.pow(0.02,dt);
+  if(Math.abs(forklift.speed)<0.02)forklift.speed=0;
+  forklift.steer=lerp(forklift.steer,ax.x*0.62,Math.min(1,dt*8));
+  if(forklift.speed!==0){
+    forklift.heading-=forklift.steer*forklift.speed*dt/1.55; /* rear-wheel steer feel */
+  }
+  var f=fwd(forklift.heading);
+  var nx=forklift.x+f.x*forklift.speed*dt,nz=forklift.z+f.z*forklift.speed*dt;
+  var col=collideCircle(nx,nz,1.05);
+  if(col.hit&&Math.abs(forklift.speed)>2.2){
+    addDamage(Math.abs(forklift.speed)*1.1,"Bateu com a empilhadeira.");
+    forklift.speed*=-0.25;
+  }
+  forklift.x=clamp(col.x,-70,DEST.x+60);forklift.z=clamp(col.z,-58,90);
+  /* fork height */
+  if(G.keys["r"])forklift.forkH=clamp(forklift.forkH+1.9*dt,0.1,3.1);
+  if(G.keys["f"])forklift.forkH=clamp(forklift.forkH-1.9*dt,0.1,3.1);
+  var gy=forkliftGroundY(forklift.x,forklift.z);
+  forklift.mesh.position.set(forklift.x,gy,forklift.z);
+  forklift.mesh.rotation.y=forklift.heading;
+  forklift.mesh.userData.carriage.position.y=forklift.forkH;
+  forklift.mesh.userData.beacon.material=mat(Math.floor(G.time*2.4)%2?0xff8c1a:0x8a4a08,0.35);
+  spinWheels(forklift.mesh,forklift.speed,dt,forklift.steer*0.7);
+  if(forklift.speed<-0.4){G.beepT-=dt;if(G.beepT<=0){beep(980,0.11,"square",0.045);G.beepT=0.55;}}
+  updateCargo(dt,gy);
+}
+function forkTip(){
+  var f=fwd(forklift.heading);
+  return{x:forklift.x+f.x*1.95,z:forklift.z+f.z*1.95};
+}
+function updateCargo(dt,gy){
+  var c=CONTRACTS[G.contract];
+  if(!forklift.carrying&&G.stage==="load"){
+    var tip=forkTip();
+    for(var i=0;i<cargos.length;i++){
+      var cg=cargos[i];
+      if(cg.state!=="staging")continue;
+      var d=dist2(tip.x,tip.z,cg.x,cg.z);
+      var reach=c.cargo==="veiculos"?2.9:2.05;
+      if(d<reach&&forklift.forkH>0.3){
+        forklift.carrying=cg;cg.state="carried";
+        beep(520,0.1,"sine",0.05);
+        updateHUD(true);
+        break;
+      }
+    }
+  }
+  if(forklift.carrying){
+    var cg2=forklift.carrying,tip2=forkTip();
+    cg2.x=tip2.x;cg2.z=tip2.z;
+    cg2.mesh.position.set(tip2.x,gy+forklift.forkH+0.1,tip2.z);
+    cg2.mesh.rotation.y=forklift.heading;
+    /* try place */
+    if(forklift.forkH<1.15){
+      for(var s=0;s<slotMarkers.length;s++){
+        var sm=slotMarkers[s];
+        if(sm.filled)continue;
+        var w=slotWorld(sm.slot);
+        var need=c.cargo==="veiculos"?2.6:2.35;
+        if(dist2(cg2.x,cg2.z,w.x,w.z)<need){
+          placeCargo(cg2,sm);
+          break;
+        }
+      }
+    }
+  }
+}
+function placeCargo(cg,sm){
+  var tr=truck.trailers[sm.slot.trailer];
+  sm.filled=true;cg.state="placed";cg.slot=slotMarkers.indexOf(sm);
+  tr.mesh.attach(cg.mesh);
+  cg.mesh.position.set(sm.slot.lat,tr.mesh.userData.deckY+0.02,sm.slot.lon);
+  cg.mesh.rotation.set(0,0,0);
+  forklift.carrying=null;
+  G.loaded++;
+  beep(740,0.13,"sine",0.07);
+  var c=CONTRACTS[G.contract];
+  if(G.loaded>=c.count)toast("<b>Carga completa "+G.loaded+"/"+c.count+"!</b><br>Saia da empilhadeira e entre no caminhão.");
+  else toast("Posicionado! <b>"+G.loaded+"/"+c.count+"</b> carregado.",1700);
+  updateTruckTransforms(0,false);
+  updateHUD(true);
+}
+function updateTruck(dt){
+  var ax=inputAxis();
+  var loaded=G.loaded>=CONTRACTS[G.contract].count;
+  var maxF=loaded?24:26,maxR=-5;
+  if(ax.y>0.05)truck.speed=Math.min(maxF,truck.speed+ax.y*(loaded?3.4:4.2)*dt);
+  else if(ax.y<-0.05){
+    if(truck.speed>0.4)truck.speed=Math.max(0,truck.speed-9*dt);       /* brake */
+    else truck.speed=Math.max(maxR,truck.speed+ax.y*3.2*dt);           /* reverse */
+  }else truck.speed*=Math.pow(0.55,dt);
+  if(G.keys["space"])truck.speed*=Math.pow(0.03,dt);
+  if(Math.abs(truck.speed)<0.03)truck.speed=0;
+  truck.steer=lerp(truck.steer,ax.x*0.5,Math.min(1,dt*6));
+  if(truck.speed!==0)truck.heading+=truck.steer*truck.speed*dt/4.6;
+  var f=fwd(truck.heading);
+  var nx=truck.x+f.x*truck.speed*dt,nz=truck.z+f.z*truck.speed*dt;
+  var col=collideCircle(nx,nz,1.7);
+  if(col.hit&&Math.abs(truck.speed)>3){
+    addDamage(Math.abs(truck.speed)*0.55,"Batida no caminhão.");
+    truck.speed*=-0.2;
+  }
+  truck.x=clamp(col.x,-80,DEST.x+70);truck.z=clamp(col.z,-58,110);
+  updateTruckTransforms(dt,false);
+  spinWheels(truck.cab,truck.speed,dt,truck.steer);
+  truck.trailers.forEach(function(tr){spinWheels(tr.mesh,truck.speed,dt,null);});
+  if(truck.speed<-0.4){G.beepT-=dt;if(G.beepT<=0){beep(880,0.12,"square",0.05);G.beepT=0.6;}}
+  /* delivery */
+  if(G.stage==="drive"&&dist2(truck.x,truck.z,DEST.x,DEST.z)<8.5&&Math.abs(truck.speed)<0.6){
+    finishDelivery();
+  }
+}
+function finishDelivery(){
+  var c=CONTRACTS[G.contract];
+  var gross=c.pay,loss=Math.round(gross*G.damage/100),net=gross-loss;
+  save.money+=net;
+  save.done[G.contract]=true;
+  save.unlocked=Math.max(save.unlocked,Math.min(CONTRACTS.length,G.contract+2));
+  persist();
+  G.stage="done";G.mode="foot";player.mesh.visible=true;
+  var f=fwd(truck.heading);
+  player.x=truck.x-f.z*2.6;player.z=truck.z+f.x*2.6;
+  chime();
+  $("doneText").innerHTML="Contrato <b>"+c.name+"</b> entregue no CD Destino.<br>"+
+    "Frete: <b>"+fmt(gross)+"</b> · Desconto por dano ("+Math.round(G.damage)+"%): <b>-"+fmt(loss)+"</b><br>"+
+    "Você recebeu <b>"+fmt(net)+"</b>. Saldo: <b>"+fmt(save.money)+"</b>."+
+    (G.contract+1<CONTRACTS.length?"<br>Novo contrato liberado: <b>"+CONTRACTS[G.contract+1].name+"</b>.":"<br>Você completou todos os contratos. Parabéns, motorista!");
+  $("btnNext").style.display=G.contract+1<CONTRACTS.length?"":"none";
+  $("doneOverlay").style.display="flex";
+  updateHUD(true);
+}
+function updateTraffic(dt){
+  traffic.forEach(function(t){
+    t.x+=t.dir*t.speed*dt;
+    if(t.x>720)t.x=-160;
+    if(t.x<-170)t.x=710;
+    t.mesh.position.set(t.x,0,t.z);
+    t.mesh.rotation.y=t.dir>0?Math.PI/2:-Math.PI/2;
+    spinWheels(t.mesh,t.speed,dt,null);
+    /* gentle collision with truck */
+    if(G.mode==="truck"&&dist2(truck.x,truck.z,t.x,t.z)<4.6&&Math.abs(truck.speed)>4){
+      addDamage(4,"Colisão no trânsito.");
+      truck.speed*=0.35;
+    }
+  });
+}
+
+/* ---------- camera ---------- */
+var camPos=new THREE.Vector3(20,12,34);
+function focusPoint(){
+  if(G.mode==="forklift")return{x:forklift.x,z:forklift.z,y:1.6,h:forklift.heading};
+  if(G.mode==="truck")return{x:truck.x,z:truck.z,y:2.4,h:truck.heading};
+  return{x:player.x,z:player.z,y:1.5,h:player.heading};
+}
+function updateCamera(dt){
+  var fp=focusPoint();
+  if(G.camMode===2&&(G.mode==="truck"||G.mode==="forklift")){
+    var f=fwd(fp.h);
+    var eyeY=G.mode==="truck"?3.15:2.35;
+    camera.position.set(fp.x+f.x*1.4,eyeY,fp.z+f.z*1.4);
+    camera.lookAt(fp.x+f.x*30,eyeY-1.2,fp.z+f.z*30);
+    camPos.copy(camera.position);
+    return;
+  }
+  var dist=G.camMode===1?Math.max(G.camDist,30):G.camDist;
+  var pitch=G.camMode===1?0.95:G.camPitch;
+  var cx=fp.x+Math.sin(G.camYaw)*Math.cos(pitch)*dist;
+  var cz=fp.z+Math.cos(G.camYaw)*Math.cos(pitch)*dist;
+  var cy=fp.y+Math.sin(pitch)*dist;
+  var k=Math.min(1,dt*5);
+  camPos.x=lerp(camPos.x,cx,k);camPos.y=lerp(camPos.y,Math.max(cy,1.6),k);camPos.z=lerp(camPos.z,cz,k);
+  camera.position.copy(camPos);
+  camera.lookAt(fp.x,fp.y,fp.z);
+  /* sun shadow follows focus */
+  sun.position.set(fp.x+80,120,fp.z+40);
+  sun.target.position.set(fp.x,0,fp.z);
+}
+
+/* ---------- main loop ---------- */
+var lastT=performance.now(),hudT=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  var dt=Math.min(0.05,(now-lastT)/1000);lastT=now;
+  G.time+=dt;
+  if(dmgCooldown>0)dmgCooldown-=dt;
+  if(G.toastT>0){G.toastT-=dt;if(G.toastT<=0)$("toast").style.display="none";}
+  if(G.contract>=0&&$("menuOverlay").style.display!=="flex"){
+    if(G.mode==="foot")updateFoot(dt);
+    else if(G.mode==="forklift")updateForklift(dt);
+    else if(G.mode==="truck")updateTruck(dt);
+  }else{
+    player.mesh.position.set(player.x,0,player.z);
+    player.mesh.rotation.y=player.heading;
+  }
+  forklift.mesh.position.set(forklift.x,forkliftGroundY(forklift.x,forklift.z),forklift.z);
+  forklift.mesh.rotation.y=forklift.heading;
+  updateTraffic(dt);
+  if(window.__destRing)window.__destRing.material.opacity=0.65+Math.sin(G.time*3)*0.3;
+  var n=nearestInteract();
+  var prompt=n?n.label:"";
+  if(G.mode==="forklift"&&G.stage==="load"){
+    if(forklift.carrying)prompt="Garfo: <b>R</b> sobe · <b>F</b> desce — baixe no marcador amarelo";
+    else prompt="Garfo: <b>R</b> sobe · <b>F</b> desce — levante encostado na carga";
+  }
+  setPrompt(prompt);
+  hudT-=dt;
+  if(hudT<=0){hudT=0.15;updateHUD(false);
+    var arrow=$("objArrow");
+    if(arrow&&G.stage==="drive"){
+      var ang=Math.atan2(DEST.x-truck.x,DEST.z-truck.z)-truck.heading;
+      arrow.style.transform="rotate("+(-ang*180/Math.PI)+"deg)";
+    }
+  }
+  updateCamera(dt);
+  renderer.render(scene,camera);
+}
+/* start immediately: menu over live yard, contract 1 preloaded as backdrop */
+renderContracts();
+startContract(0,true);
+$("menuOverlay").style.display="flex";
+updateHUD(true);
+requestAnimationFrame(frame);
+
+/* test hooks for headless verification */
+window.__CE={
+  state:function(){return{mode:G.mode,stage:G.stage,contract:G.contract,loaded:G.loaded,
+    damage:G.damage,money:save.money,unlocked:save.unlocked,
+    player:{x:player.x,z:player.z},forklift:{x:forklift.x,z:forklift.z,forkH:forklift.forkH,carrying:!!forklift.carrying},
+    truck:{x:truck.x,z:truck.z,speed:truck.speed,trailers:truck.trailers.length}};},
+  start:function(i){startContract(i);},
+  enterForklift:function(){G.mode="forklift";player.mesh.visible=false;$("menuOverlay").style.display="none";},
+  teleportForklift:function(x,z,h){forklift.x=x;forklift.z=z;if(h!=null)forklift.heading=h;},
+  setFork:function(h){forklift.forkH=h;},
+  loadAll:function(){
+    var guard=0;
+    if(forklift.carrying){
+      var sm0=slotMarkers.filter(function(s2){return !s2.filled;})[0];
+      if(sm0)placeCargo(forklift.carrying,sm0);
+    }
+    while(G.loaded<CONTRACTS[G.contract].count&&guard++<30){
+      var cg=cargos.filter(function(c2){return c2.state==="staging";})[0];
+      var sm=slotMarkers.filter(function(s2){return !s2.filled;})[0];
+      if(!cg||!sm)break;
+      forklift.carrying=cg;cg.state="carried";placeCargo(cg,sm);
+    }
+  },
+  enterTruck:function(){G.mode="truck";player.mesh.visible=false;G.stage="drive";$("menuOverlay").style.display="none";},
+  teleportTruck:function(x,z,h){truck.x=x;truck.z=z;if(h!=null)truck.heading=h;updateTruckTransforms(0,true);},
+  setCam:function(m,yaw){G.camMode=m;if(yaw!=null)G.camYaw=yaw;camPos.set(camera.position.x,camera.position.y,camera.position.z);}
+};
+</script>
+</body>
+</html>

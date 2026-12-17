@@ -199,6 +199,19 @@
       "tipo": "web",
       "url": "jogos/estrada-do-wil/",
       "destaque": true
+    },
+    {
+      "id": "carrega-entrega",
+      "titulo": "Carrega & Entrega — Simulador de Transportadora",
+      "categoria": "Simulação",
+      "descricao": "Simulador de transportadora em 3D: você carrega o caminhão com a empilhadeira no pátio — pallets, caixas e veículos — entra na cabine e faz a entrega dirigindo até o CD. Seis contratos desbloqueando cargas maiores: prancha, cegonha, carreta baú e BITREM com dois semirreboques articulados. Dano na carga desconta do frete. Tecla V troca a câmera, inclusive cabine em primeira pessoa.",
+      "capa": {
+        "emoji": "🚛",
+        "cor": "linear-gradient(135deg,#10151c,#c9a227)"
+      },
+      "tipo": "web",
+      "url": "jogos/carrega-entrega/",
+      "destaque": true
     }
   ]
 }
