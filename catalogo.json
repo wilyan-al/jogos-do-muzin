@@ -225,6 +225,19 @@
       "tipo": "web",
       "url": "jogos/bichinho-do-wil/",
       "destaque": true
+    },
+    {
+      "id": "imperio-logistica",
+      "titulo": "Império da Logística — CD do Wil",
+      "categoria": "Simulador",
+      "descricao": "Tycoon 3D de logística: comece descarregando caminhão na mão, junte dinheiro, compre paleteira manual, elétrica e empilhadeira, contrate funcionários e expanda seu barracão até virar um CD gigante.",
+      "capa": {
+        "emoji": "🚛",
+        "cor": "linear-gradient(135deg,#0f2748,#ff7300)"
+      },
+      "tipo": "web",
+      "url": "jogos/imperio-logistica/",
+      "destaque": true
     }
   ]
 }

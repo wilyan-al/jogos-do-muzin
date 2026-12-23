@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Império da Logística — CD do Wil</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#070b14;font-family:Arial,Helvetica,sans-serif;color:#fff}
+#game{position:fixed;inset:0}canvas{display:block}
+.panel{background:rgba(7,11,20,.82);border:1px solid rgba(255,196,0,.45);border-radius:12px;backdrop-filter:blur(4px)}
+#hud{position:fixed;top:8px;left:8px;right:8px;display:flex;gap:6px;flex-wrap:wrap;z-index:5;pointer-events:none}
+.chip{padding:7px 10px;font-size:13px;font-weight:700}.chip b{color:#ffc400}.chip span{color:#ff7300}
+#objective{position:fixed;top:52px;left:50%;transform:translateX(-50%);padding:7px 14px;font-size:14px;font-weight:700;z-index:5;text-align:center;max-width:94vw}
+#objective b{color:#ffc400}
+#toast{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);padding:9px 16px;font-size:15px;font-weight:800;color:#ffc400;z-index:6;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;max-width:94vw}
+#shopBtn{position:fixed;right:12px;bottom:96px;z-index:7;background:linear-gradient(180deg,#ff7300,#c2410c);color:#fff;border:2px solid #ffc400;border-radius:14px;padding:14px 18px;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+#shop{position:fixed;right:8px;top:96px;width:min(340px,94vw);max-height:calc(100vh - 210px);overflow:auto;z-index:8;padding:12px;display:none}
+#shop h2{font-size:17px;color:#ffc400;margin-bottom:4px}#shop p{font-size:12px;color:#cbd5e1;margin-bottom:10px}
+.card{border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:10px;margin-bottom:8px;background:rgba(255,255,255,.05)}
+.card h3{font-size:14px}.card small{display:block;color:#cbd5e1;margin:3px 0 8px;line-height:1.35}
+.buy{width:100%;padding:11px;border:0;border-radius:9px;background:#ffc400;color:#111;font-weight:900;font-size:14px;cursor:pointer}
+.buy:disabled{background:#475569;color:#cbd5e1;cursor:not-allowed}.owned{background:#14532d!important;color:#bbf7d0!important}
+#joy{position:fixed;left:18px;bottom:22px;width:118px;height:118px;border-radius:50%;border:2px solid rgba(255,196,0,.6);background:rgba(7,11,20,.45);z-index:7;touch-action:none}
+#stick{position:absolute;left:34px;top:34px;width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd54d,#ff7300);box-shadow:0 3px 10px rgba(0,0,0,.5)}
+#hint{position:fixed;right:12px;bottom:22px;z-index:5;padding:8px 10px;font-size:12px;text-align:right;color:#e2e8f0}
+#fallback{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;background:#070b14;z-index:20;font-size:18px;line-height:1.5}
+@media(max-width:640px){.chip{font-size:11px;padding:6px 7px}#objective{top:86px;font-size:12px}#hint{display:none}#shop{top:128px}}
+</style></head><body>
+<div id="game"></div>
+<div id="hud">
+ <div class="chip panel">CAIXA <b id="money">R$ 0</b></div>
+ <div class="chip panel">ENTREGUES <span id="delivered">0</span></div>
+ <div class="chip panel">EQUIPAMENTO <span id="equipName">Na mão</span></div>
+ <div class="chip panel">EQUIPE <span id="workers">0</span></div>
+ <div class="chip panel">BARRACÃO <span id="warehouseName">Pequeno</span></div>
+ <div class="chip panel">CARGA <b id="carry">0</b></div>
+</div>
+<div id="objective" class="panel">Vá até o caminhão na doca e pegue as caixas</div>
+<div id="toast" class="panel"></div>
+<button id="shopBtn">LOJA / UPGRADES</button>
+<div id="shop" class="panel"><h2>Investir no CD</h2><p>Descarregue, junte dinheiro e evolua: equipamento, equipe e barracão.</p><div id="cards"></div>
+<button class="buy" id="restart" style="background:#7f1d1d;color:#fff;margin-top:4px">Recomeçar do zero</button></div>
+<div id="joy"><div id="stick"></div></div>
+<div id="hint" class="panel">WASD/setas: andar<br>Arrastar: câmera · Rodinha: zoom<br>Pegar e entregar é automático</div>
+<div id="fallback"><div>Não consegui iniciar o 3D neste aparelho.<br>Tente atualizar a página ou usar outro navegador.</div></div>
+<script src="three.min.js"></script>
+<script>
+(function(){
+'use strict';
+var EQUIP=[
+ {name:'Na mão',price:0,cap:1,speed:3.4,desc:'1 caixa por viagem. É o começo de todo império.'},
+ {name:'Paleteira manual',price:300,cap:4,speed:4.1,desc:'Puxa pallet com 4 caixas e anda mais rápido.'},
+ {name:'Paleteira elétrica',price:1200,cap:8,speed:5.1,desc:'Motor elétrico: 8 caixas por viagem, sem esforço.'},
+ {name:'Empilhadeira motorizada',price:4500,cap:16,speed:6.4,desc:'Levanta pallet inteiro: 16 caixas por viagem.'}];
+var WARE=[
+ {name:'Pequeno',price:0,docks:1,maxWorkers:2,width:36,desc:'1 doca, até 2 funcionários.'},
+ {name:'Médio',price:2000,docks:2,maxWorkers:5,width:46,desc:'2 docas, até 5 funcionários, carretas maiores.'},
+ {name:'Grande',price:8000,docks:3,maxWorkers:9,width:58,desc:'3 docas, até 9 funcionários e bitrem na doca.'},
+ {name:'CD Gigante',price:25000,docks:4,maxWorkers:14,width:72,desc:'4 docas, até 14 funcionários. Um centro de distribuição de verdade.'}];
+var TRUCK_TYPES=[
+ {name:'Caminhão baú',boxes:12,pay:9,len:9,color:0x2563eb,minWare:0},
+ {name:'Carreta',boxes:24,pay:12,len:13,color:0xff7300,minWare:1},
+ {name:'Bitrem',boxes:40,pay:16,len:18,color:0x111827,minWare:2}];
+var SAVE_KEY='imperio-logistica-wil-v1';
+var S={money:0,delivered:0,equip:0,workers:0,ware:0,last:Date.now()};
+try{var raw=localStorage.getItem(SAVE_KEY);if(raw){var p=JSON.parse(raw);for(var k in S)if(p[k]!==undefined)S[k]=p[k];}}catch(e){}
+function workerPrice(){return Math.round(250*Math.pow(1.55,S.workers));}
+function save(){S.last=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
+function fmt(n){return 'R$ '+Math.floor(n).toLocaleString('pt-BR');}
+var offline=0;
+if(S.workers>0){var mins=Math.min((Date.now()-S.last)/60000,480);if(mins>2){offline=Math.floor(S.workers*mins*2.2);S.money+=offline;}}
+
+var renderer,scene,camera,clock;
+try{
+ renderer=new THREE.WebGLRenderer({antialias:true});
+}catch(e){document.getElementById('fallback').style.display='grid';return;}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.getElementById('game').appendChild(renderer.domElement);
+scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1626);scene.fog=new THREE.Fog(0x0b1626,55,130);
+camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,220);
+clock=new THREE.Clock();
+scene.add(new THREE.HemisphereLight(0xdbeafe,0x1f2937,.95));
+var sun=new THREE.DirectionalLight(0xffffff,1.15);sun.position.set(22,34,18);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-45;sun.shadow.camera.right=45;sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;
+scene.add(sun);
+function mat(c,r){return new THREE.MeshStandardMaterial({color:c,roughness:r===undefined?.75:r,metalness:.08});}
+function box(parent,w,h,d,x,y,z,c,ry){var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);if(ry)m.rotation.y=ry;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+function cyl(parent,r1,r2,h,x,y,z,c,rz,rx){var m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,14),mat(c,.6));m.position.set(x,y,z);if(rz)m.rotation.z=rz;if(rx)m.rotation.x=rx;m.castShadow=true;parent.add(m);return m;}
+function textSprite(text,color,scale){var cv=document.createElement('canvas');cv.width=512;cv.height=96;var g=cv.getContext('2d');
+ g.fillStyle='rgba(7,11,20,.82)';g.fillRect(0,8,512,80);g.strokeStyle=color||'#ffc400';g.lineWidth=5;g.strokeRect(4,12,504,72);
+ g.fillStyle='#fff';g.font='bold 40px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(text,256,50);
+ var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true}));
+ sp.scale.set(scale||10,(scale||10)*.1875,1);return sp;}
+
+var world=new THREE.Group();scene.add(world);
+var dockXs=[],trucks=[],stockZone={x:0,z:10.5,r:5.2};
+function buildWorld(){
+ while(world.children.length)world.remove(world.children[0]);
+ trucks=[];var W=WARE[S.ware].width,D=34;
+ var floor=box(world,W,.3,D,0,-.15,0,0x334155);floor.receiveShadow=true;
+ // faixas do piso
+ for(var i=-2;i<=2;i++)box(world,.18,.04,D-3,i*(W/5),.03,0,0xffc400);
+ box(world,W,.05,.5,0,.04,-D/2+3.4,0xff7300);
+ // paredes laterais e fundo com docas
+ box(world,.5,7,D,-W/2,3.5,0,0x1e3a5f);box(world,.5,7,D,W/2,3.5,0,0x1e3a5f);
+ box(world,W,7,.5,0,3.5,D/2,0x16283f);
+ box(world,W,2.2,.5,0,6.1,-D/2,0x1e3a5f);
+ var sign=textSprite('CD DO WIL — LOGÍSTICA','#ff7300',15);sign.position.set(0,8.2,-D/2);world.add(sign);
+ // teto parcial / vigas
+ for(var b=-2;b<=2;b++)box(world,W,.35,.45,0,7.2,b*7,0x0f172a);
+ // prateleiras laterais
+ for(var s=-1;s<=1;s+=2)for(var r=0;r<4;r++){var x=s*(W/2-2.2),z=-8+r*6;
+  box(world,2.6,4.6,.35,x,2.3,z,0x92400e);
+  for(var lv=0;lv<3;lv++)for(var bx=0;bx<2;bx++)box(world,1,1,1,x-.55+bx*1.1,.8+lv*1.45,z+.75,[0xb45309,0x2563eb,0x16a34a,0xdc2626][(r+lv+bx)%4]);}
+ // área de estoque
+ var stock=new THREE.Mesh(new THREE.CircleGeometry(stockZone.r,36),new THREE.MeshBasicMaterial({color:0x16a34a,transparent:true,opacity:.32}));
+ stock.rotation.x=-Math.PI/2;stock.position.set(stockZone.x,.06,stockZone.z);world.add(stock);
+ var ring=new THREE.Mesh(new THREE.RingGeometry(stockZone.r-.25,stockZone.r,36),new THREE.MeshBasicMaterial({color:0x4ade80,side:THREE.DoubleSide}));
+ ring.rotation.x=-Math.PI/2;ring.position.set(stockZone.x,.07,stockZone.z);world.add(ring);
+ var st=textSprite('ESTOQUE','#4ade80',8);st.position.set(stockZone.x,3.4,stockZone.z+3);world.add(st);
+ for(var px=-1;px<=1;px++)for(var pz=0;pz<2;pz++){box(world,2.2,.18,2.2,px*3.2,.1,stockZone.z+pz*2.8,0x92400e);
+  box(world,1.7,1.2,1.7,px*3.2,.8,stockZone.z+pz*2.8,0xb45309);}
+ // docas + caminhões
+ dockXs=[];var nd=WARE[S.ware].docks;
+ for(var d=0;d<nd;d++){var dx=nd===1?0:(d-(nd-1)/2)*(W/(nd+.4));dockXs.push(dx);
+  box(world,5.4,5,.4,dx,2.5,-D/2+.2,0x0f172a);
+  for(var sl=0;sl<5;sl++)box(world,5.4,.16,.12,dx,.7+sl*.95,-D/2+.45,0x64748b);
+  box(world,5.8,.5,1.4,dx,.25,-D/2+1,0x475569);
+  var dl=textSprite('DOCA '+(d+1),'#ffc400',6);dl.position.set(dx,5.8,-D/2+1);world.add(dl);
+  spawnTruck(d,true);}
+ // pátio externo
+ box(world,W+30,.2,26,0,-.25,-D/2-13,0x1f2937);
+}
+function pickTruckType(){var opts=TRUCK_TYPES.filter(function(t){return S.ware>=t.minWare;});
+ var r=Math.random();if(opts.length===3)return r<.35?opts[0]:r<.75?opts[1]:opts[2];
+ if(opts.length===2)return r<.55?opts[0]:opts[1];return opts[0];}
+function makeTruckMesh(t){
+ var g=new THREE.Group();var L=t.len;
+ // baú (traseira encostada na doca, frente pra -z)
+ var trailers=t.name==='Bitrem'?2:1,segL=(L-3.4)/trailers;
+ for(var i=0;i<trailers;i++){var cz=-segL/2-i*(segL+.7);
+  box(g,3.1,3.2,segL,0,2.15,cz,0xf1f5f9);
+  box(g,3.16,.55,segL,0,1.05,cz,t.color);
+  box(g,3.16,.3,segL,0,3.55,cz,0xffc400);
+  for(var wI=-1;wI<=1;wI+=2){cyl(g,.52,.52,.4,wI*1.45,.52,cz-segL/2+1.1,0x111827,Math.PI/2);cyl(g,.52,.52,.4,wI*1.45,.52,cz+segL/2-1,0x111827,Math.PI/2);}}
+ var cabZ=-(trailers*(segL+.7)+1.7);
+ box(g,2.9,2.5,3,0,1.75,cabZ,t.color);box(g,2.7,1, .18,0,2.35,cabZ-1.45,0x0ea5e9);
+ box(g,2.95,.5,3.05,0,.55,cabZ,0x111827);
+ for(var s=-1;s<=1;s+=2){cyl(g,.58,.58,.42,s*1.45,.58,cabZ-1,0x111827,Math.PI/2);cyl(g,.58,.58,.42,s*1.45,.58,cabZ+1.05,0x111827,Math.PI/2);}
+ var label=textSprite(t.name.toUpperCase(),'#ffc400',7);label.position.set(0,5.1,-L/2);g.add(label);
+ return g;}
+function spawnTruck(dock,instant){
+ var t=pickTruckType();var g=makeTruckMesh(t);
+ var x=dockXs[dock],z=-17.2;
+ g.position.set(instant?x:x-55,0,z);world.add(g);
+ var boxesGroup=new THREE.Group();g.add(boxesGroup);
+ var tr={dock:dock,type:t,group:g,boxes:t.boxes,total:t.boxes,state:instant?'docked':'arriving',timer:0,boxesGroup:boxesGroup,x:x,z:z};
+ trucks.push(tr);drawTruckBoxes(tr);return tr;}
+function drawTruckBoxes(tr){
+ while(tr.boxesGroup.children.length)tr.boxesGroup.remove(tr.boxesGroup.children[0]);
+ var show=Math.min(tr.boxes,12);
+ for(var i=0;i<show;i++){var col=i%3,row=Math.floor(i/3);
+  box(tr.boxesGroup,.95,.95,.95,-1+col,0.75+row*1.0,0.7,0xb45309);}
+}
+function makePerson(shirt,pants,skin){
+ var g=new THREE.Group();
+ box(g,.72,1.05,.42,0,1.25,0,shirt);                       // tronco/colete
+ box(g,.5,.5,.5,0,2.05,0,skin||0xf2c49b);                  // cabeça
+ box(g,.56,.18,.56,0,2.36,0,0xffc400);                     // capacete
+ var armL=box(g,.24,.85,.24,-.5,1.3,0,shirt),armR=box(g,.24,.85,.24,.5,1.3,0,shirt);
+ var legL=box(g,.3,.85,.3,-.2,.43,0,pants),legR=box(g,.3,.85,.3,.2,.43,0,pants);
+ g.userData={armL:armL,armR:armR,legL:legL,legR:legR};return g;}
+var player={group:new THREE.Group(),x:0,z:3,heading:Math.PI,carry:0,carryPay:0,moving:0,walkPhase:0};
+scene.add(player.group);
+var carryMesh=null;
+function buildPlayer(){
+ while(player.group.children.length)player.group.remove(player.group.children[0]);
+ carryMesh=null;
+ if(S.equip<3){
+  var p=makePerson(0xff7300,0x1e3a5f);player.group.add(p);player.body=p;
+  if(S.equip===1||S.equip===2){var elec=S.equip===2;
+   var jack=new THREE.Group();jack.position.set(0,0,1.25);player.group.add(jack);
+   box(jack,.16,.12,1.7,-.32,.12,.45,elec?0xdc2626:0xf59e0b);box(jack,.16,.12,1.7,.32,.12,.45,elec?0xdc2626:0xf59e0b);
+   box(jack,.75,.65,.5,0,.45,-.55,elec?0x991b1b:0xb45309);
+   cyl(jack,.17,.17,.16,-.32,.17,1.2,0x111827,Math.PI/2);cyl(jack,.17,.17,.16,.32,.17,1.2,0x111827,Math.PI/2);
+   box(jack,.12,.9,.12,0,.95,-.8,0x334155);
+   if(elec)box(jack,.5,.28,.08,0,.78,-.82,0x22c55e);
+   carryMesh=new THREE.Group();carryMesh.position.set(0,.2,1.35);player.group.add(carryMesh);
+  }else{carryMesh=new THREE.Group();carryMesh.position.set(0,1.15,.55);player.group.add(carryMesh);}
+ }else{
+  var f=new THREE.Group();player.group.add(f);player.body=f;
+  box(f,1.5,.85,2.5,0,.72,-.2,0xf59e0b);box(f,1.55,.35,1.1,0,.42,.95,0x111827);
+  for(var sx=-1;sx<=1;sx+=2){box(f,.14,1.9,.14,sx*.68,1.75,.75,0x334155);box(f,.14,1.7,.14,sx*.68,1.65,-1.05,0x334155);
+   cyl(f,.42,.42,.3,sx*.78,.42,.75,0x111827,Math.PI/2);cyl(f,.34,.34,.3,sx*.78,.34,-1.15,0x111827,Math.PI/2);}
+  box(f,1.5,.14,2,0,2.72,-.15,0x334155);
+  var driver=makePerson(0xff7300,0x1e3a5f);driver.position.set(0,.75,-.45);driver.scale.set(.92,.92,.92);f.add(driver);
+  // mastro + garfo
+  box(f,.14,2.6,.14,-.55,1.5,1.28,0x1f2937);box(f,.14,2.6,.14,.55,1.5,1.28,0x1f2937);box(f,1.25,.16,.14,0,2.75,1.28,0x1f2937);
+  carryMesh=new THREE.Group();carryMesh.position.set(0,.15,1.45);player.group.add(carryMesh);
+  box(carryMesh,.16,.08,1.5,-.4,.05,.6,0x64748b);box(carryMesh,.16,.08,1.5,.4,.05,.6,0x64748b);
+ }
+ drawCarry();
+}
+function drawCarry(){
+ if(!carryMesh)return;
+ var keep=S.equip===3?2:0;
+ while(carryMesh.children.length>keep)carryMesh.remove(carryMesh.children[keep]);
+ if(player.carry<=0)return;
+ if(S.equip===0){box(carryMesh,.85,.85,.85,0,.1,0,0xb45309);return;}
+ box(carryMesh,1.9,.16,1.7,0,.12,.35,0x92400e);
+ var show=Math.min(player.carry,8);
+ for(var i=0;i<show;i++){var col=i%2,row=Math.floor(i/2);
+  box(carryMesh,.82,.72,.82,-.45+col*.9,.58+(row%2)*.78,.05+Math.floor(row/2)*.8,0xb45309);}
+}
+
+var npcs=[];
+var NPC_COLORS=[0x2563eb,0x16a34a,0x9333ea,0xdc2626,0x0891b2,0xdb2777,0x65a30d,0xea580c];
+function syncNPCs(){
+ while(npcs.length<S.workers){var i=npcs.length;
+  var g=makePerson(NPC_COLORS[i%NPC_COLORS.length],0x334155);
+  var cm=new THREE.Group();cm.position.set(0,1.15,.55);g.add(cm);
+  scene.add(g);
+  npcs.push({group:g,carryMesh:cm,x:-6+i*1.6,z:6,heading:0,state:'toTruck',carry:0,carryPay:0,wait:Math.random()*.5,phase:Math.random()*6,dock:i%Math.max(1,WARE[S.ware].docks)});}
+ while(npcs.length>S.workers){var n=npcs.pop();scene.remove(n.group);}
+}
+function toast(msg){var t=document.getElementById('toast');t.textContent=msg;t.style.opacity=1;
+ clearTimeout(toast._h);toast._h=setTimeout(function(){t.style.opacity=0;},2400);}
+function objective(txt){document.getElementById('objective').innerHTML=txt;}
+function refreshHUD(){
+ document.getElementById('money').textContent=fmt(S.money);
+ document.getElementById('delivered').textContent=S.delivered;
+ document.getElementById('equipName').textContent=EQUIP[S.equip].name;
+ document.getElementById('workers').textContent=S.workers+'/'+WARE[S.ware].maxWorkers;
+ document.getElementById('warehouseName').textContent=WARE[S.ware].name;
+ document.getElementById('carry').textContent=player.carry+'/'+EQUIP[S.equip].cap;
+ renderShop();
+}
+function renderShop(){
+ var c=document.getElementById('cards');if(!c)return;c.innerHTML='';
+ EQUIP.forEach(function(e,i){if(i===0)return;var owned=S.equip>=i,next=S.equip===i-1;
+  var d=document.createElement('div');d.className='card';
+  d.innerHTML='<h3>'+e.name+'</h3><small>'+e.desc+' Capacidade '+e.cap+' caixas.</small>';
+  var b=document.createElement('button');b.className='buy'+(owned?' owned':'');
+  b.textContent=owned?'COMPRADO':next?('COMPRAR — '+fmt(e.price)):('Compre o anterior primeiro');
+  b.disabled=owned||!next||S.money<e.price;
+  b.onclick=function(){buyEquip(i);};d.appendChild(b);c.appendChild(d);});
+ var wp=workerPrice(),full=S.workers>=WARE[S.ware].maxWorkers;
+ var d2=document.createElement('div');d2.className='card';
+ d2.innerHTML='<h3>Contratar funcionário ('+S.workers+'/'+WARE[S.ware].maxWorkers+')</h3><small>Descarrega sozinho e gera dinheiro passivo, inclusive com o jogo fechado.</small>';
+ var b2=document.createElement('button');b2.className='buy';
+ b2.textContent=full?'BARRACÃO LOTADO — EXPANDA':('CONTRATAR — '+fmt(wp));
+ b2.disabled=full||S.money<wp;b2.onclick=buyWorker;d2.appendChild(b2);c.appendChild(d2);
+ if(S.ware<WARE.length-1){var w=WARE[S.ware+1];
+  var d3=document.createElement('div');d3.className='card';
+  d3.innerHTML='<h3>Expandir: Barracão '+w.name+'</h3><small>'+w.desc+'</small>';
+  var b3=document.createElement('button');b3.className='buy';b3.textContent='EXPANDIR — '+fmt(w.price);
+  b3.disabled=S.money<w.price;b3.onclick=buyWarehouse;d3.appendChild(b3);c.appendChild(d3);}
+ else{var d4=document.createElement('div');d4.className='card';
+  d4.innerHTML='<h3>CD Gigante</h3><small>Seu império chegou ao topo. Continue lucrando!</small>';c.appendChild(d4);}
+}
+function buyEquip(i){var e=EQUIP[i];if(S.equip!==i-1||S.money<e.price)return false;
+ S.money-=e.price;S.equip=i;buildPlayer();save();refreshHUD();toast('Agora você usa: '+e.name+'!');return true;}
+function buyWorker(){var p=workerPrice();if(S.workers>=WARE[S.ware].maxWorkers||S.money<p)return false;
+ S.money-=p;S.workers++;syncNPCs();save();refreshHUD();toast('Funcionário contratado! Equipe: '+S.workers);return true;}
+function buyWarehouse(){if(S.ware>=WARE.length-1)return false;var w=WARE[S.ware+1];
+ if(S.money<w.price)return false;S.money-=w.price;S.ware++;buildWorld();syncNPCs();save();refreshHUD();
+ toast('Barracão expandido: '+w.name+'!');return true;}
+document.getElementById('shopBtn').onclick=function(){var s=document.getElementById('shop');
+ s.style.display=s.style.display==='block'?'none':'block';renderShop();};
+document.getElementById('restart').onclick=function(){
+ if(confirm('Recomeçar do zero? Você perde dinheiro, equipamentos, equipe e barracão.')){
+  S={money:0,delivered:0,equip:0,workers:0,ware:0,last:Date.now()};player.carry=0;
+  buildWorld();buildPlayer();syncNPCs();save();refreshHUD();toast('Novo começo: na mão, como todo império.');}};
+
+function nearestDockedTruck(x,z){var best=null,bd=1e9;
+ trucks.forEach(function(t){if(t.state!=='docked'||t.boxes<=0)return;
+  var d=Math.hypot(x-t.x,z-(-13.2));if(d<bd){bd=d;best=t;}});return{truck:best,dist:bd};}
+function takeBoxes(tr,cap){var n=Math.min(cap,tr.boxes);tr.boxes-=n;drawTruckBoxes(tr);
+ if(tr.boxes<=0){tr.state='leaving';tr.timer=0;var bonus=tr.type.boxes*2;S.money+=bonus;
+  toast(tr.type.name+' descarregado! Bônus '+fmt(bonus));}
+ return{n:n,pay:tr.type.pay};}
+function deliverBoxes(n,pay){var gain=n*pay;S.money+=gain;S.delivered+=n;save();refreshHUD();return gain;}
+
+var keys={},joy={x:0,y:0,active:false};
+addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;});
+addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
+var joyEl=document.getElementById('joy'),stick=document.getElementById('stick');
+function joyMove(e){var r=joyEl.getBoundingClientRect();var cx=r.left+r.width/2,cy=r.top+r.height/2;
+ var dx=e.clientX-cx,dy=e.clientY-cy;var m=Math.hypot(dx,dy),max=42;
+ if(m>max){dx*=max/m;dy*=max/m;}joy.x=dx/max;joy.y=dy/max;
+ stick.style.left=(34+dx)+'px';stick.style.top=(34+dy)+'px';}
+joyEl.addEventListener('pointerdown',function(e){joy.active=true;joyEl.setPointerCapture(e.pointerId);joyMove(e);});
+joyEl.addEventListener('pointermove',function(e){if(joy.active)joyMove(e);});
+function joyEnd(){joy.active=false;joy.x=0;joy.y=0;stick.style.left='34px';stick.style.top='34px';}
+joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
+
+var camYaw=0,camDist=24,dragging=false,lastPX=0,lastPY=0,pinchD=0;
+var cvs=renderer.domElement;
+cvs.addEventListener('pointerdown',function(e){dragging=true;lastPX=e.clientX;lastPY=e.clientY;});
+addEventListener('pointermove',function(e){if(!dragging)return;
+ camYaw-=(e.clientX-lastPX)*.006;lastPX=e.clientX;lastPY=e.clientY;});
+addEventListener('pointerup',function(){dragging=false;});
+addEventListener('wheel',function(e){camDist=Math.max(13,Math.min(38,camDist+e.deltaY*.02));},{passive:true});
+cvs.addEventListener('touchmove',function(e){if(e.touches.length===2){
+ var d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+ if(pinchD)camDist=Math.max(13,Math.min(38,camDist-(d-pinchD)*.05));pinchD=d;}},{passive:true});
+cvs.addEventListener('touchend',function(){pinchD=0;});
+addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);});
+
+function animatePerson(g,phase,moving,carrying){
+ var u=g.userData;if(!u||!u.armL)return;var sw=moving?Math.sin(phase)*.65:0;
+ u.legL.rotation.x=sw;u.legR.rotation.x=-sw;
+ if(carrying){u.armL.rotation.x=-1.25;u.armR.rotation.x=-1.25;}
+ else{u.armL.rotation.x=-sw;u.armR.rotation.x=sw;}}
+function moveToward(o,tx,tz,speed,dt){
+ var dx=tx-o.x,dz=tz-o.z,d=Math.hypot(dx,dz);
+ if(d<.25)return true;
+ o.heading=Math.atan2(dx,dz);
+ var step=Math.min(d,speed*dt);o.x+=dx/d*step;o.z+=dz/d*step;o.phase=(o.phase||0)+dt*9;return d-step<.3;}
+var loadCooldown=0,saveTimer=0;
+function update(dt){
+ // jogador
+ var ix=joy.x,iz=joy.y;
+ if(keys['a']||keys['arrowleft'])ix-=1;if(keys['d']||keys['arrowright'])ix+=1;
+ if(keys['w']||keys['arrowup'])iz-=1;if(keys['s']||keys['arrowdown'])iz+=1;
+ var mag=Math.hypot(ix,iz);player.moving=mag>.12?1:0;
+ if(player.moving){ix/=Math.max(1,mag);iz/=Math.max(1,mag);
+  var sin=Math.sin(camYaw),cos=Math.cos(camYaw);
+  var wx=ix*cos-iz*sin,wz=-ix*sin-iz*cos;
+  // frente da câmera é -z quando camYaw=0: iz=-1 (W) deve ir pra -z
+  wx=ix*cos+iz*sin;wz=-ix*sin+iz*cos;
+  var sp=EQUIP[S.equip].speed*(player.carry>0&&S.equip===0?.82:1);
+  player.x+=wx*sp*dt;player.z+=wz*sp*dt;player.heading=Math.atan2(wx,wz);player.walkPhase+=dt*10;}
+ var W=WARE[S.ware].width;
+ player.x=Math.max(-W/2+1.4,Math.min(W/2-1.4,player.x));
+ player.z=Math.max(-14.6,Math.min(15.4,player.z));
+ player.group.position.set(player.x,0,player.z);player.group.rotation.y=player.heading;
+ if(S.equip<3)animatePerson(player.body,player.walkPhase,player.moving,player.carry>0&&S.equip===0);
+ loadCooldown-=dt;
+ var near=nearestDockedTruck(player.x,player.z);
+ if(player.carry===0&&near.truck&&near.dist<3.4&&loadCooldown<=0){
+  var got=takeBoxes(near.truck,EQUIP[S.equip].cap);
+  player.carry=got.n;player.carryPay=got.pay;drawCarry();loadCooldown=.6;refreshHUD();
+  objective('Leve <b>'+player.carry+' caixa(s)</b> até a área verde do <b>ESTOQUE</b>');}
+ if(player.carry>0&&Math.hypot(player.x-stockZone.x,player.z-stockZone.z)<stockZone.r){
+  var gain=deliverBoxes(player.carry,player.carryPay);
+  toast('+'+fmt(gain)+' — caixa entregue!');player.carry=0;drawCarry();refreshHUD();
+  objective('Volte ao <b>caminhão na doca</b> e pegue mais caixas');}
+ // caminhões
+ for(var ti=trucks.length-1;ti>=0;ti--){var tr=trucks[ti];
+  if(tr.state==='arriving'){tr.group.position.x+=14*dt;
+   if(tr.group.position.x>=tr.x){tr.group.position.x=tr.x;tr.state='docked';}}
+  else if(tr.state==='leaving'){tr.timer+=dt;tr.group.position.x+=10*dt;tr.group.position.z-=2*dt;
+   if(tr.timer>3.2){world.remove(tr.group);trucks.splice(ti,1);
+    setTimeout((function(d){return function(){spawnTruck(d,false);};})(tr.dock),1200);}}}
+ // NPCs
+ npcs.forEach(function(n){
+  n.group.position.set(n.x,0,n.z);n.group.rotation.y=n.heading;
+  animatePerson(n.group,n.phase||0,n.state==='toTruck'||n.state==='toStock',n.carry>0);
+  if(n.wait>0){n.wait-=dt;return;}
+  if(n.state==='toTruck'){
+   var t=trucks.filter(function(x){return x.state==='docked'&&x.boxes>0;})[n.dock%Math.max(1,trucks.filter(function(x){return x.state==='docked'&&x.boxes>0;}).length)];
+   if(!t){n.wait=.6;return;}
+   if(moveToward(n,t.x,-13.2,3.5,dt)){var g=takeBoxes(t,2);n.carry=g.n;n.carryPay=g.pay;
+    while(n.carryMesh.children.length)n.carryMesh.remove(n.carryMesh.children[0]);
+    if(n.carry>0)box(n.carryMesh,.85,.85,.85,0,.1,0,0xb45309);
+    n.state='toStock';n.wait=.35;}}
+  else if(n.state==='toStock'){
+   if(moveToward(n,stockZone.x+(n.dock-1)*2,stockZone.z,3.5,dt)){
+    if(n.carry>0)deliverBoxes(n.carry,n.carryPay);
+    n.carry=0;while(n.carryMesh.children.length)n.carryMesh.remove(n.carryMesh.children[0]);
+    n.state='toTruck';n.wait=.3;n.dock=(n.dock+1)%WARE[S.ware].docks;refreshHUD();}}
+ });
+ // câmera
+ var cx=player.x+Math.sin(camYaw)*camDist,cz=player.z+Math.cos(camYaw)*camDist;
+ camera.position.lerp(new THREE.Vector3(cx,camDist*.72,cz),Math.min(1,dt*4));
+ camera.lookAt(player.x,1.4,player.z-2);
+ saveTimer+=dt;if(saveTimer>5){saveTimer=0;save();}
+}
+buildWorld();buildPlayer();syncNPCs();refreshHUD();save();
+if(offline>0)toast('Sua equipe faturou '+fmt(offline)+' enquanto você estava fora!');
+else if(S.delivered===0)toast('Descarregue o caminhão na doca pra juntar dinheiro!');
+objective(player.carry>0?'Leve a carga até o <b>ESTOQUE</b>':'Vá até o <b>caminhão na doca</b> e pegue as caixas');
+window.__logistica={state:function(){return S;},buyEquip:buyEquip,buyWorker:buyWorker,buyWarehouse:buyWarehouse,
+ player:player,trucks:function(){return trucks;},npcs:function(){return npcs;},
+ give:function(n){S.money+=n;refreshHUD();},equip:EQUIP,ware:WARE,workerPrice:workerPrice};
+function loop(){requestAnimationFrame(loop);var dt=Math.min(clock.getDelta(),.05);update(dt);renderer.render(scene,camera);}
+loop();
+})();
+</script></body></html>
