@@ -52,22 +52,29 @@ var EQUIP=[
  {name:'Paleteira elétrica',price:1200,cap:8,speed:5.1,desc:'Motor elétrico: 8 caixas por viagem, sem esforço.'},
  {name:'Empilhadeira motorizada',price:4500,cap:16,speed:6.4,desc:'Levanta pallet inteiro: 16 caixas por viagem.'}];
 var WARE=[
- {name:'Pequeno',price:0,docks:1,maxWorkers:2,width:36,desc:'1 doca, até 2 funcionários.'},
- {name:'Médio',price:2000,docks:2,maxWorkers:5,width:46,desc:'2 docas, até 5 funcionários, carretas maiores.'},
- {name:'Grande',price:8000,docks:3,maxWorkers:9,width:58,desc:'3 docas, até 9 funcionários e bitrem na doca.'},
- {name:'CD Gigante',price:25000,docks:4,maxWorkers:14,width:72,desc:'4 docas, até 14 funcionários. Um centro de distribuição de verdade.'}];
+ {name:'Pequeno',price:0,docks:1,maxWorkers:4,width:36,desc:'1 doca, até 4 funcionários.'},
+ {name:'Médio',price:2000,docks:2,maxWorkers:8,width:46,desc:'2 docas, até 8 funcionários, carretas maiores.'},
+ {name:'Grande',price:8000,docks:3,maxWorkers:14,width:58,desc:'3 docas, até 14 funcionários e bitrem na doca.'},
+ {name:'CD Gigante',price:25000,docks:4,maxWorkers:22,width:72,desc:'4 docas, até 22 funcionários. Um centro de distribuição de verdade.'}];
+var TEAM_EQUIP=[
+ {name:'Na mão',price:0,cap:2,speed:3.5,desc:'Cada funcionário carrega 2 caixas por viagem.'},
+ {name:'Paleteira manual da equipe',price:600,cap:4,speed:4.0,desc:'Toda a equipe puxa pallet: 4 caixas por funcionário.'},
+ {name:'Paleteira elétrica da equipe',price:2400,cap:7,speed:4.8,desc:'Equipe motorizada: 7 caixas por funcionário, mais rápido.'},
+ {name:'Empilhadeiras da equipe',price:9000,cap:12,speed:5.8,desc:'Cada funcionário de empilhadeira: 12 caixas por viagem.'}];
 var TRUCK_TYPES=[
  {name:'Caminhão baú',boxes:12,pay:9,len:9,color:0x2563eb,minWare:0},
  {name:'Carreta',boxes:24,pay:12,len:13,color:0xff7300,minWare:1},
  {name:'Bitrem',boxes:40,pay:16,len:18,color:0x111827,minWare:2}];
 var SAVE_KEY='imperio-logistica-wil-v1';
-var S={money:0,delivered:0,equip:0,workers:0,ware:0,last:Date.now()};
+var S={money:0,delivered:0,equip:0,workers:0,ware:0,teamEquip:0,last:Date.now()};
 try{var raw=localStorage.getItem(SAVE_KEY);if(raw){var p=JSON.parse(raw);for(var k in S)if(p[k]!==undefined)S[k]=p[k];}}catch(e){}
+S.equip=Math.max(0,Math.min(3,S.equip|0));S.teamEquip=Math.max(0,Math.min(3,S.teamEquip|0));
+S.ware=Math.max(0,Math.min(3,S.ware|0));S.workers=Math.max(0,S.workers|0);
 function workerPrice(){return Math.round(250*Math.pow(1.55,S.workers));}
 function save(){S.last=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
 function fmt(n){return 'R$ '+Math.floor(n).toLocaleString('pt-BR');}
 var offline=0;
-if(S.workers>0){var mins=Math.min((Date.now()-S.last)/60000,480);if(mins>2){offline=Math.floor(S.workers*mins*2.2);S.money+=offline;}}
+if(S.workers>0){var mins=Math.min((Date.now()-S.last)/60000,480);if(mins>2){offline=Math.floor(S.workers*mins*2.2*(TEAM_EQUIP[S.teamEquip].cap/2)*(TEAM_EQUIP[S.teamEquip].speed/3.5));S.money+=offline;}}
 
 var renderer,scene,camera,clock;
 try{
@@ -215,14 +222,53 @@ function drawCarry(){
 
 var npcs=[];
 var NPC_COLORS=[0x2563eb,0x16a34a,0x9333ea,0xdc2626,0x0891b2,0xdb2777,0x65a30d,0xea580c];
+function buildNPC(n){
+ while(n.group.children.length)n.group.remove(n.group.children[0]);
+ var color=NPC_COLORS[n.idx%NPC_COLORS.length];
+ if(S.teamEquip<3){
+  var p=makePerson(color,0x334155);n.group.add(p);n.body=p;
+  if(S.teamEquip===1||S.teamEquip===2){var elec=S.teamEquip===2;
+   var jack=new THREE.Group();jack.position.set(0,0,1.25);n.group.add(jack);
+   box(jack,.16,.12,1.7,-.32,.12,.45,elec?0xdc2626:0xf59e0b);box(jack,.16,.12,1.7,.32,.12,.45,elec?0xdc2626:0xf59e0b);
+   box(jack,.75,.65,.5,0,.45,-.55,elec?0x991b1b:0xb45309);
+   cyl(jack,.17,.17,.16,-.32,.17,1.2,0x111827,Math.PI/2);cyl(jack,.17,.17,.16,.32,.17,1.2,0x111827,Math.PI/2);
+   box(jack,.12,.9,.12,0,.95,-.8,0x334155);
+   if(elec)box(jack,.5,.28,.08,0,.78,-.82,0x22c55e);
+   n.carryMesh=new THREE.Group();n.carryMesh.position.set(0,.2,1.35);n.group.add(n.carryMesh);
+  }else{n.carryMesh=new THREE.Group();n.carryMesh.position.set(0,1.15,.55);n.group.add(n.carryMesh);}
+ }else{
+  var f=new THREE.Group();n.group.add(f);n.body=f;
+  box(f,1.5,.85,2.5,0,.72,-.2,color);box(f,1.55,.35,1.1,0,.42,.95,0x111827);
+  for(var sx=-1;sx<=1;sx+=2){box(f,.14,1.9,.14,sx*.68,1.75,.75,0x334155);box(f,.14,1.7,.14,sx*.68,1.65,-1.05,0x334155);
+   cyl(f,.42,.42,.3,sx*.78,.42,.75,0x111827,Math.PI/2);cyl(f,.34,.34,.3,sx*.78,.34,-1.15,0x111827,Math.PI/2);}
+  box(f,1.5,.14,2,0,2.72,-.15,0x334155);
+  var driver=makePerson(color,0x334155);driver.position.set(0,.75,-.45);driver.scale.set(.92,.92,.92);f.add(driver);
+  box(f,.14,2.6,.14,-.55,1.5,1.28,0x1f2937);box(f,.14,2.6,.14,.55,1.5,1.28,0x1f2937);box(f,1.25,.16,.14,0,2.75,1.28,0x1f2937);
+  n.carryMesh=new THREE.Group();n.carryMesh.position.set(0,.15,1.45);n.group.add(n.carryMesh);
+  box(n.carryMesh,.16,.08,1.5,-.4,.05,.6,0x64748b);box(n.carryMesh,.16,.08,1.5,.4,.05,.6,0x64748b);
+ }
+ drawNPCCarry(n);
+}
+function drawNPCCarry(n){
+ if(!n.carryMesh)return;
+ var keep=S.teamEquip===3?2:0;
+ while(n.carryMesh.children.length>keep)n.carryMesh.remove(n.carryMesh.children[keep]);
+ if(n.carry<=0)return;
+ if(S.teamEquip===0){box(n.carryMesh,.85,.85,.85,0,.1,0,0xb45309);
+  if(n.carry>1)box(n.carryMesh,.8,.8,.8,0,.92,0,0x92400e);return;}
+ box(n.carryMesh,1.9,.16,1.7,0,.12,.35,0x92400e);
+ var show=Math.min(n.carry,8);
+ for(var i=0;i<show;i++){var col=i%2,row=Math.floor(i/2);
+  box(n.carryMesh,.82,.72,.82,-.45+col*.9,.58+(row%2)*.78,.05+Math.floor(row/2)*.8,0xb45309);}
+}
 function syncNPCs(){
  while(npcs.length<S.workers){var i=npcs.length;
-  var g=makePerson(NPC_COLORS[i%NPC_COLORS.length],0x334155);
-  var cm=new THREE.Group();cm.position.set(0,1.15,.55);g.add(cm);
-  scene.add(g);
-  npcs.push({group:g,carryMesh:cm,x:-6+i*1.6,z:6,heading:0,state:'toTruck',carry:0,carryPay:0,wait:Math.random()*.5,phase:Math.random()*6,dock:i%Math.max(1,WARE[S.ware].docks)});}
- while(npcs.length>S.workers){var n=npcs.pop();scene.remove(n.group);}
+  var g=new THREE.Group();scene.add(g);
+  var n={group:g,body:null,carryMesh:null,idx:i,x:-7+(i%8)*1.9,z:5+Math.floor(i/8)*2.2,heading:0,state:'toTruck',carry:0,carryPay:0,wait:(i%5)*.22,phase:Math.random()*6,dock:i%Math.max(1,WARE[S.ware].docks)};
+  npcs.push(n);buildNPC(n);}
+ while(npcs.length>S.workers){var n2=npcs.pop();scene.remove(n2.group);}
 }
+function rebuildNPCs(){npcs.forEach(buildNPC);}
 function toast(msg){var t=document.getElementById('toast');t.textContent=msg;t.style.opacity=1;
  clearTimeout(toast._h);toast._h=setTimeout(function(){t.style.opacity=0;},2400);}
 function objective(txt){document.getElementById('objective').innerHTML=txt;}
@@ -230,7 +276,7 @@ function refreshHUD(){
  document.getElementById('money').textContent=fmt(S.money);
  document.getElementById('delivered').textContent=S.delivered;
  document.getElementById('equipName').textContent=EQUIP[S.equip].name;
- document.getElementById('workers').textContent=S.workers+'/'+WARE[S.ware].maxWorkers;
+ document.getElementById('workers').textContent=S.workers+'/'+WARE[S.ware].maxWorkers+' · '+TEAM_EQUIP[S.teamEquip].name.replace(' da equipe','');
  document.getElementById('warehouseName').textContent=WARE[S.ware].name;
  document.getElementById('carry').textContent=player.carry+'/'+EQUIP[S.equip].cap;
  renderShop();
@@ -250,6 +296,16 @@ function renderShop(){
  var b2=document.createElement('button');b2.className='buy';
  b2.textContent=full?'BARRACÃO LOTADO — EXPANDA':('CONTRATAR — '+fmt(wp));
  b2.disabled=full||S.money<wp;b2.onclick=buyWorker;d2.appendChild(b2);c.appendChild(d2);
+ var te=TEAM_EQUIP[S.teamEquip];
+ var d5=document.createElement('div');d5.className='card';
+ d5.innerHTML='<h3>Equipamento da equipe: '+te.name+'</h3><small>Cada funcionário carrega '+te.cap+' caixas por viagem.</small>';
+ if(S.teamEquip<TEAM_EQUIP.length-1){var nx=TEAM_EQUIP[S.teamEquip+1];
+  var b5=document.createElement('button');b5.className='buy';
+  b5.textContent='UPGRADE EQUIPE: '+nx.name.replace(' da equipe','').toUpperCase()+' — '+fmt(nx.price);
+  b5.disabled=S.money<nx.price;b5.onclick=buyTeamEquip;d5.appendChild(b5);
+  var sm=document.createElement('small');sm.textContent=nx.desc;d5.appendChild(sm);}
+ else{var b6=document.createElement('button');b6.className='buy owned';b6.textContent='EQUIPE NO MÁXIMO';b6.disabled=true;d5.appendChild(b6);}
+ c.appendChild(d5);
  if(S.ware<WARE.length-1){var w=WARE[S.ware+1];
   var d3=document.createElement('div');d3.className='card';
   d3.innerHTML='<h3>Expandir: Barracão '+w.name+'</h3><small>'+w.desc+'</small>';
@@ -260,6 +316,9 @@ function renderShop(){
 }
 function buyEquip(i){var e=EQUIP[i];if(S.equip!==i-1||S.money<e.price)return false;
  S.money-=e.price;S.equip=i;buildPlayer();save();refreshHUD();toast('Agora você usa: '+e.name+'!');return true;}
+function buyTeamEquip(){if(S.teamEquip>=TEAM_EQUIP.length-1)return false;var e=TEAM_EQUIP[S.teamEquip+1];
+ if(S.money<e.price)return false;S.money-=e.price;S.teamEquip++;rebuildNPCs();save();refreshHUD();
+ toast('Equipe equipada: '+e.name+'!');return true;}
 function buyWorker(){var p=workerPrice();if(S.workers>=WARE[S.ware].maxWorkers||S.money<p)return false;
  S.money-=p;S.workers++;syncNPCs();save();refreshHUD();toast('Funcionário contratado! Equipe: '+S.workers);return true;}
 function buyWarehouse(){if(S.ware>=WARE.length-1)return false;var w=WARE[S.ware+1];
@@ -269,8 +328,8 @@ document.getElementById('shopBtn').onclick=function(){var s=document.getElementB
  s.style.display=s.style.display==='block'?'none':'block';renderShop();};
 document.getElementById('restart').onclick=function(){
  if(confirm('Recomeçar do zero? Você perde dinheiro, equipamentos, equipe e barracão.')){
-  S={money:0,delivered:0,equip:0,workers:0,ware:0,last:Date.now()};player.carry=0;
-  buildWorld();buildPlayer();syncNPCs();save();refreshHUD();toast('Novo começo: na mão, como todo império.');}};
+  S={money:0,delivered:0,equip:0,workers:0,ware:0,teamEquip:0,last:Date.now()};player.carry=0;
+  buildWorld();buildPlayer();syncNPCs();rebuildNPCs();save();refreshHUD();toast('Novo começo: na mão, como todo império.');}};
 
 function nearestDockedTruck(x,z){var best=null,bd=1e9;
  trucks.forEach(function(t){if(t.state!=='docked'||t.boxes<=0)return;
@@ -355,22 +414,27 @@ function update(dt){
    if(tr.timer>3.2){world.remove(tr.group);trucks.splice(ti,1);
     setTimeout((function(d){return function(){spawnTruck(d,false);};})(tr.dock),1200);}}}
  // NPCs
+ var teamSpeed=TEAM_EQUIP[S.teamEquip].speed;
  npcs.forEach(function(n){
+  // separação simples: ninguém empilha no mesmo ponto
+  npcs.forEach(function(o){if(o===n)return;var dx=n.x-o.x,dz=n.z-o.z,d=Math.hypot(dx,dz);
+   if(d>0.01&&d<1.35){n.x+=dx/d*(1.35-d)*dt*2.2;n.z+=dz/d*(1.35-d)*dt*2.2;}});
+  var lane=((n.idx%5)-2)*1.05;
   n.group.position.set(n.x,0,n.z);n.group.rotation.y=n.heading;
-  animatePerson(n.group,n.phase||0,n.state==='toTruck'||n.state==='toStock',n.carry>0);
+  if(S.teamEquip<3)animatePerson(n.body,n.phase||0,n.state==='toTruck'||n.state==='toStock',n.carry>0&&S.teamEquip===0);
   if(n.wait>0){n.wait-=dt;return;}
   if(n.state==='toTruck'){
-   var t=trucks.filter(function(x){return x.state==='docked'&&x.boxes>0;})[n.dock%Math.max(1,trucks.filter(function(x){return x.state==='docked'&&x.boxes>0;}).length)];
+   var docked=trucks.filter(function(x){return x.state==='docked'&&x.boxes>0;});
+   var t=docked.length?docked[n.idx%docked.length]:null;
    if(!t){n.wait=.6;return;}
-   if(moveToward(n,t.x,-13.2,3.5,dt)){var g=takeBoxes(t,2);n.carry=g.n;n.carryPay=g.pay;
-    while(n.carryMesh.children.length)n.carryMesh.remove(n.carryMesh.children[0]);
-    if(n.carry>0)box(n.carryMesh,.85,.85,.85,0,.1,0,0xb45309);
-    n.state='toStock';n.wait=.35;}}
+   if(moveToward(n,t.x+lane,-13.2,teamSpeed,dt)){var g=takeBoxes(t,TEAM_EQUIP[S.teamEquip].cap);n.carry=g.n;n.carryPay=g.pay;
+    drawNPCCarry(n);n.state='toStock';n.wait=S.teamEquip===3?.18:.35;}}
   else if(n.state==='toStock'){
-   if(moveToward(n,stockZone.x+(n.dock-1)*2,stockZone.z,3.5,dt)){
+   var sx=stockZone.x+((n.idx%5)-2)*1.7,sz=stockZone.z+(Math.floor(n.idx/5)%3-1)*1.6;
+   if(moveToward(n,sx,sz,teamSpeed,dt)){
     if(n.carry>0)deliverBoxes(n.carry,n.carryPay);
-    n.carry=0;while(n.carryMesh.children.length)n.carryMesh.remove(n.carryMesh.children[0]);
-    n.state='toTruck';n.wait=.3;n.dock=(n.dock+1)%WARE[S.ware].docks;refreshHUD();}}
+    n.carry=0;drawNPCCarry(n);
+    n.state='toTruck';n.wait=.25;refreshHUD();}}
  });
  // câmera
  var cx=player.x+Math.sin(camYaw)*camDist,cz=player.z+Math.cos(camYaw)*camDist;
@@ -382,7 +446,7 @@ buildWorld();buildPlayer();syncNPCs();refreshHUD();save();
 if(offline>0)toast('Sua equipe faturou '+fmt(offline)+' enquanto você estava fora!');
 else if(S.delivered===0)toast('Descarregue o caminhão na doca pra juntar dinheiro!');
 objective(player.carry>0?'Leve a carga até o <b>ESTOQUE</b>':'Vá até o <b>caminhão na doca</b> e pegue as caixas');
-window.__logistica={state:function(){return S;},buyEquip:buyEquip,buyWorker:buyWorker,buyWarehouse:buyWarehouse,
+window.__logistica={state:function(){return S;},buyEquip:buyEquip,buyWorker:buyWorker,buyWarehouse:buyWarehouse,buyTeamEquip:buyTeamEquip,teamEquip:TEAM_EQUIP,
  player:player,trucks:function(){return trucks;},npcs:function(){return npcs;},
  give:function(n){S.money+=n;refreshHUD();},equip:EQUIP,ware:WARE,workerPrice:workerPrice};
 function loop(){requestAnimationFrame(loop);var dt=Math.min(clock.getDelta(),.05);update(dt);renderer.render(scene,camera);}
