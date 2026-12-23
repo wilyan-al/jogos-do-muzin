@@ -77,10 +77,10 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.getElementById('game').appendChild(renderer.domElement);
-scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1626);scene.fog=new THREE.Fog(0x0b1626,55,130);
+scene=new THREE.Scene();scene.background=new THREE.Color(0x12233d);scene.fog=new THREE.Fog(0x12233d,70,150);
 camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,220);
 clock=new THREE.Clock();
-scene.add(new THREE.HemisphereLight(0xdbeafe,0x1f2937,.95));
+scene.add(new THREE.HemisphereLight(0xdbeafe,0x334155,1.25));
 var sun=new THREE.DirectionalLight(0xffffff,1.15);sun.position.set(22,34,18);sun.castShadow=true;
 sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-45;sun.shadow.camera.right=45;sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;
 scene.add(sun);
@@ -106,9 +106,8 @@ function buildWorld(){
  box(world,.5,7,D,-W/2,3.5,0,0x1e3a5f);box(world,.5,7,D,W/2,3.5,0,0x1e3a5f);
  box(world,W,7,.5,0,3.5,D/2,0x16283f);
  box(world,W,2.2,.5,0,6.1,-D/2,0x1e3a5f);
- var sign=textSprite('CD DO WIL — LOGÍSTICA','#ff7300',15);sign.position.set(0,8.2,-D/2);world.add(sign);
+ var sign=textSprite('CD DO WIL — LOGÍSTICA','#ff7300',12);sign.position.set(0,8.6,-D/2);world.add(sign);
  // teto parcial / vigas
- for(var b=-2;b<=2;b++)box(world,W,.35,.45,0,7.2,b*7,0x0f172a);
  // prateleiras laterais
  for(var s=-1;s<=1;s+=2)for(var r=0;r<4;r++){var x=s*(W/2-2.2),z=-8+r*6;
   box(world,2.6,4.6,.35,x,2.3,z,0x92400e);
@@ -295,7 +294,7 @@ joyEl.addEventListener('pointermove',function(e){if(joy.active)joyMove(e);});
 function joyEnd(){joy.active=false;joy.x=0;joy.y=0;stick.style.left='34px';stick.style.top='34px';}
 joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
 
-var camYaw=0,camDist=24,dragging=false,lastPX=0,lastPY=0,pinchD=0;
+var camYaw=0,camDist=27,dragging=false,lastPX=0,lastPY=0,pinchD=0;
 var cvs=renderer.domElement;
 cvs.addEventListener('pointerdown',function(e){dragging=true;lastPX=e.clientX;lastPY=e.clientY;});
 addEventListener('pointermove',function(e){if(!dragging)return;
@@ -375,8 +374,8 @@ function update(dt){
  });
  // câmera
  var cx=player.x+Math.sin(camYaw)*camDist,cz=player.z+Math.cos(camYaw)*camDist;
- camera.position.lerp(new THREE.Vector3(cx,camDist*.72,cz),Math.min(1,dt*4));
- camera.lookAt(player.x,1.4,player.z-2);
+ camera.position.lerp(new THREE.Vector3(cx,camDist*.66,cz),Math.min(1,dt*4));
+ camera.lookAt(player.x,1.2,player.z-4);
  saveTimer+=dt;if(saveTimer>5){saveTimer=0;save();}
 }
 buildWorld();buildPlayer();syncNPCs();refreshHUD();save();
