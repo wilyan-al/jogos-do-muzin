@@ -212,6 +212,19 @@
       "tipo": "web",
       "url": "jogos/carrega-entrega/",
       "destaque": true
+    },
+    {
+      "id": "bichinho-do-wil",
+      "titulo": "Bichinho do Wil — Tamagotchi 3D",
+      "categoria": "Virtual Pet",
+      "descricao": "Seu bichinho virtual em 3D: choque o ovo, alimente, brinque de pegar estrelas, dê banho, carinho e remédio, e veja ele evoluir de bebê a adulto. Ele sente fome, sono e saudade mesmo com a página fechada — mas nunca morre, só espera seu cuidado.",
+      "capa": {
+        "emoji": "🐣",
+        "cor": "linear-gradient(135deg,#ec4899,#fbbf24)"
+      },
+      "tipo": "web",
+      "url": "jogos/bichinho-do-wil/",
+      "destaque": true
     }
   ]
 }
