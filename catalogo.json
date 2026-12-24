@@ -238,6 +238,19 @@
       "tipo": "web",
       "url": "jogos/imperio-logistica/",
       "destaque": true
+    },
+    {
+      "id": "imperio-burger",
+      "titulo": "Império do Burger — Lanchonete do Wil",
+      "categoria": "Simulador",
+      "descricao": "Tycoon 3D de lanchonete: pegue hambúrgueres na máquina, entregue no balcão antes do cliente ficar bravo, contrate atendentes, equipe a galera com bandejas e patins e expanda da barraca até virar uma rede com batata frita, refrigerante e combo.",
+      "capa": {
+        "emoji": "🍔",
+        "cor": "linear-gradient(135deg,#c62828,#ffb300)"
+      },
+      "tipo": "web",
+      "url": "jogos/imperio-burger/",
+      "destaque": true
     }
   ]
 }

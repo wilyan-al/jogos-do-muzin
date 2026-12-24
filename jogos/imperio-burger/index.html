@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Império do Burger — Lanchonete do Wil</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#7ec850;font-family:Arial,Helvetica,sans-serif;color:#fff}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;top:8px;left:8px;right:8px;display:flex;gap:6px;flex-wrap:wrap;z-index:5;pointer-events:none}
+.chip{background:rgba(255,248,230,.94);color:#5b3413;border:2px solid #f5a623;border-radius:999px;padding:7px 12px;font-size:14px;font-weight:800;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.chip b{color:#d97706}
+#objective{position:fixed;top:52px;left:50%;transform:translateX(-50%);background:rgba(91,52,19,.88);border-radius:999px;padding:7px 16px;font-size:14px;font-weight:700;z-index:5;text-align:center;max-width:94vw;line-height:1.3}
+#objective b{color:#ffd54d}
+#toast{position:fixed;left:50%;bottom:132px;transform:translateX(-50%);background:rgba(91,52,19,.92);border:2px solid #ffd54d;border-radius:12px;padding:9px 16px;font-size:15px;font-weight:800;color:#ffd54d;z-index:6;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;max-width:94vw}
+#shopBtn{position:fixed;right:12px;bottom:96px;z-index:7;background:linear-gradient(180deg,#ff8a3d,#e65100);color:#fff;border:3px solid #ffd54d;border-radius:16px;padding:14px 18px;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 5px 18px rgba(0,0,0,.4)}
+#shop{position:fixed;right:8px;top:96px;width:min(350px,94vw);max-height:calc(100vh - 210px);overflow:auto;z-index:8;padding:12px;display:none;background:rgba(255,248,230,.97);color:#5b3413;border:3px solid #f5a623;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+#shop h2{font-size:18px;color:#c2410c;margin-bottom:4px}#shop p{font-size:12px;color:#7c5a36;margin-bottom:10px}
+.card{border:2px solid #f3d9ae;border-radius:12px;padding:10px;margin-bottom:8px;background:#fff}
+.card h3{font-size:14px}.card small{display:block;color:#7c5a36;margin:3px 0 8px;line-height:1.35}
+.buy{width:100%;padding:11px;border:0;border-radius:10px;background:#ffb300;color:#4a2c0a;font-weight:900;font-size:14px;cursor:pointer}
+.buy:disabled{background:#d6c7ae;color:#8a7a5f;cursor:not-allowed}.owned{background:#2e7d32!important;color:#e8f5e9!important}
+#resetBtn{width:100%;padding:9px;border:2px solid #c62828;border-radius:10px;background:#fff;color:#c62828;font-weight:800;cursor:pointer}
+#joy{position:fixed;left:18px;bottom:22px;width:118px;height:118px;border-radius:50%;border:3px solid rgba(255,213,77,.85);background:rgba(91,52,19,.35);z-index:7;touch-action:none}
+#stick{position:absolute;left:32px;top:32px;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd54d,#ff8a3d);box-shadow:0 3px 10px rgba(0,0,0,.5)}
+#hint{position:fixed;right:12px;bottom:22px;z-index:5;padding:8px 10px;font-size:12px;text-align:right;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6);font-weight:700}
+#fallback{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;background:#7ec850;color:#274e13;z-index:20;font-size:18px;line-height:1.5;font-weight:700}
+@media(max-width:640px){.chip{font-size:11px;padding:6px 8px}#objective{top:86px;font-size:12px}#hint{display:none}}
+</style></head><body>
+<div id="game"></div>
+<div id="hud"></div>
+<div id="objective"></div>
+<div id="toast"></div>
+<button id="shopBtn">🛒 Melhorias</button>
+<div id="shop"><h2>🍔 Império do Burger</h2><p>Invista as moedas: máquina mais rápida, bandeja maior, atendentes e lanchonete maior com cardápio novo.</p><div id="cards"></div><button id="resetBtn">Recomeçar do zero</button></div>
+<div id="joy"><div id="stick"></div></div>
+<div id="hint">Joystick ou WASD/setas<br>Arraste pra girar • pinça/rodinha zoom</div>
+<div id="fallback">🍔 Não consegui abrir o 3D neste aparelho.<br>Tente atualizar o navegador ou abrir em outro celular.</div>
+<script src="three.min.js"></script>
+<script>
+(function(){
+"use strict";
+var SAVE_KEY="imperio-burger-v1";
+var SHOP=[{name:"Barraca do Wil",staff:2,queue:4,price:0},
+ {name:"Lanchonete",staff:4,queue:6,price:800},
+ {name:"Restaurante",staff:8,queue:9,price:3000},
+ {name:"Rede do Wil",staff:14,queue:12,price:10000}];
+var MACHINE=[{name:"Chapa simples",price:0,interval:2.2,stock:8},
+ {name:"Chapa dupla",price:150,interval:1.6,stock:12},
+ {name:"Máquina de burger",price:500,interval:1.15,stock:18},
+ {name:"Linha de produção",price:1500,interval:0.85,stock:26},
+ {name:"Fábrica de lanches",price:4000,interval:0.6,stock:40}];
+var CARRY=[{name:"Nas mãos",price:0,cap:1},{name:"Bandeja",price:100,cap:3},
+ {name:"Bandeja grande",price:350,cap:5},{name:"Carrinho de servir",price:1000,cap:8},
+ {name:"Carrinho turbo",price:2500,cap:12}];
+var TEAM=[{name:"Nas mãos",price:0,cap:1,speed:3.6},{name:"Bandejas pra equipe",price:400,cap:3,speed:3.9},
+ {name:"Patins pra equipe",price:1200,cap:5,speed:5.2},{name:"Carrinhos pra equipe",price:3500,cap:9,speed:5.8}];
+var ITEMS={
+ burger:{emoji:"🍔",label:"Hambúrguer",price:12,unlock:0,x:-5.6,z:0.9,color:0xe65100},
+ fries:{emoji:"🍟",label:"Batata frita",price:16,unlock:1,x:-0.6,z:1.6,color:0xf9a825},
+ soda:{emoji:"🥤",label:"Refrigerante",price:20,unlock:2,x:3.6,z:1.6,color:0xc62828},
+ combo:{emoji:"🍱",label:"Combo completo",price:42,unlock:3,x:6.8,z:0.9,color:0x6a1b9a}};
+var state={coins:30,served:0,machine:0,carry:0,staff:0,team:0,shop:0,last:Date.now()};
+try{var raw=localStorage.getItem(SAVE_KEY);if(raw){var s=JSON.parse(raw);for(var k in state)if(s[k]!==undefined)state[k]=s[k];}}catch(e){}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+state.machine=clamp(state.machine|0,0,MACHINE.length-1);state.carry=clamp(state.carry|0,0,CARRY.length-1);
+state.team=clamp(state.team|0,0,TEAM.length-1);state.shop=clamp(state.shop|0,0,SHOP.length-1);
+state.staff=clamp(state.staff|0,0,SHOP[state.shop].staff);state.coins=Math.max(0,state.coins|0);
+var offlineGain=0;
+(function(){var mins=(Date.now()-(state.last||Date.now()))/60000;
+ if(state.staff>0&&mins>2){var perMin=state.staff*TEAM[state.team].cap*2.2;
+  offlineGain=Math.floor(Math.min(mins,480)*perMin);state.coins+=offlineGain;}})();
+function save(){state.last=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(state));}catch(e){}}
+function fmt(n){return n.toLocaleString("pt-BR");}
+function hirePrice(){return Math.round(200*Math.pow(1.55,state.staff));}
+var toastEl=document.getElementById("toast"),toastT=null;
+function toast(msg){toastEl.textContent=msg;toastEl.style.opacity=1;clearTimeout(toastT);
+ toastT=setTimeout(function(){toastEl.style.opacity=0;},2600);}
+if(typeof THREE==="undefined"){document.getElementById("fallback").style.display="grid";return;}
+var renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true});}
+catch(e){document.getElementById("fallback").style.display="grid";return;}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.getElementById("game").appendChild(renderer.domElement);
+var scene=new THREE.Scene();scene.background=new THREE.Color(0x9fd8f0);
+scene.fog=new THREE.Fog(0x9fd8f0,45,90);
+var camera=new THREE.PerspectiveCamera(innerWidth<innerHeight?56:46,innerWidth/innerHeight,0.1,220);
+var camAngle=0,camDist=(innerWidth<innerHeight?36:28);
+function placeCamera(){camera.position.set(Math.sin(camAngle)*camDist*0.62,camDist*0.66,Math.cos(camAngle)*camDist*0.80);
+ camera.lookAt(0,0,-0.6);}
+placeCamera();
+scene.add(new THREE.HemisphereLight(0xffffff,0x6ab04c,0.72));
+var sun=new THREE.DirectionalLight(0xfff2cc,0.82);sun.position.set(14,24,10);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-20;sun.shadow.camera.right=20;
+sun.shadow.camera.top=20;sun.shadow.camera.bottom=-20;scene.add(sun);
+function mat(c){return new THREE.MeshLambertMaterial({color:c});}
+function box(w,h,d,c,x,y,z,parent){var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));
+ m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;(parent||scene).add(m);return m;}
+function cyl(rt,rb,h,c,x,y,z,parent,seg){var m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||18),mat(c));
+ m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;(parent||scene).add(m);return m;}
+function sph(r,c,x,y,z,parent){var m=new THREE.Mesh(new THREE.SphereGeometry(r,18,14),mat(c));
+ m.position.set(x,y,z);m.castShadow=true;(parent||scene).add(m);return m;}
+/* ---- cenário ---- */
+var grass=new THREE.Mesh(new THREE.PlaneGeometry(90,70),mat(0x3f9142));
+grass.rotation.x=-Math.PI/2;grass.position.y=-0.32;grass.receiveShadow=true;scene.add(grass);
+box(20,0.6,14,0xdbaf7d,0,-0.05,0);                 /* piso da lanchonete */
+box(20.4,0.35,0.5,0xffffff,0,0.35,7);box(20.4,0.18,0.55,0xd32f2f,0,0.12,7);
+box(0.5,0.35,14,0xffffff,-10,0.35,0);box(0.5,0.35,14,0xffffff,10,0.35,0);
+[[-10,7],[10,7],[-10,-7],[10,-7]].forEach(function(p){box(0.7,1.5,0.7,0xffd54d,p[0],0.75,p[1]);});
+/* balcão */
+var counter=new THREE.Group();scene.add(counter);
+box(15,1.0,1.1,0xffb300,0,0.75,-4.4,counter);
+box(15,0.28,1.1,0xd32f2f,0,0.35,-4.4,counter);
+box(15.6,0.22,1.5,0x90a4ae,0,1.35,-4.4,counter);
+/* bancos, cerca, árvores, flores */
+function bench(x,z,ry){var g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
+ box(2.4,0.14,0.6,0xa9713f,0,0.55,0,g);box(2.4,0.5,0.12,0xa9713f,0,0.95,-0.3,g);
+ box(0.12,0.55,0.55,0x37474f,-1,0.28,0,g);box(0.12,0.55,0.55,0x37474f,1,0.28,0,g);}
+bench(-6,9.5,0);bench(7,9.5,0);bench(-13,-3,Math.PI/2);
+for(var i=0;i<9;i++){box(0.14,0.85,0.3,0xffffff,-12.5+i*0.85,0.42,-7.6);}
+for(var j=0;j<9;j++){box(0.14,0.85,0.3,0xffffff,5.7+j*0.85,0.42,-7.6);}
+function tree(x,z,s){cyl(0.22*s,0.3*s,1.6*s,0x795548,x,0.8*s,z);
+ sph(1.25*s,0x43a047,x,2.4*s,z);sph(0.9*s,0x66bb6a,x-0.8*s,1.9*s,z+0.3);
+ sph(0.85*s,0x388e3c,x+0.8*s,2.0*s,z-0.2);}
+tree(-14,6,1.3);tree(14,5,1.15);tree(-15,-8,1);tree(15,-8.5,1.25);tree(12.5,10,0.95);
+var flowerColors=[0xec407a,0xffeb3b,0xffffff,0xab47bc,0xff7043];
+for(var f=0;f<70;f++){var fx=(Math.random()-0.5)*34,fz=(Math.random()-0.5)*26;
+ if(Math.abs(fx)<11&&Math.abs(fz)<8)continue;
+ sph(0.11,flowerColors[f%5],fx,0.02,fz);}
+for(var st=0;st<6;st++){var stone=cyl(0.55,0.65,0.1,0xbcaaa4,-7+st*1.5,-0.24,11.5+(st%2)*0.7);stone.scale.z=0.75;}
+/* ---- lanches 3D ---- */
+function makeBurger(scale){var g=new THREE.Group();var s=scale||1;
+ cyl(0.30*s,0.32*s,0.13*s,0xf2b25c,0,0.07*s,0,g);
+ cyl(0.34*s,0.34*s,0.07*s,0x7ac74f,0,0.16*s,0,g);
+ cyl(0.32*s,0.32*s,0.12*s,0x6d3b1e,0,0.25*s,0,g);
+ cyl(0.33*s,0.33*s,0.05*s,0xffc400,0,0.33*s,0,g);
+ var top=sph(0.31*s,0xf6c453,0,0.42*s,0,g);top.scale.y=0.72;
+ for(var i=0;i<7;i++){var a=i/7*Math.PI*2;sph(0.035*s,0xfff8e1,Math.cos(a)*0.18*s,0.60*s,Math.sin(a)*0.18*s,g);}
+ return g;}
+function makeFries(scale){var g=new THREE.Group();var s=scale||1;
+ box(0.5*s,0.55*s,0.3*s,0xd32f2f,0,0.28*s,0,g);
+ for(var i=0;i<6;i++){var f=box(0.09*s,0.55*s,0.09*s,0xffd54d,-0.18*s+i*0.075*s,0.72*s,(i%2?0.05:-0.05)*s,g);
+  f.rotation.z=(i-2.5)*0.09;}
+ return g;}
+function makeSoda(scale){var g=new THREE.Group();var s=scale||1;
+ cyl(0.20*s,0.15*s,0.6*s,0xffffff,0,0.3*s,0,g);
+ cyl(0.205*s,0.17*s,0.3*s,0xc62828,0,0.32*s,0,g);
+ var straw=cyl(0.035*s,0.035*s,0.5*s,0xffeb3b,0.08*s,0.78*s,0,g);straw.rotation.z=-0.25;
+ return g;}
+function makeCombo(scale){var g=new THREE.Group();var s=scale||1;
+ box(0.85*s,0.16*s,0.6*s,0x6a1b9a,0,0.08*s,0,g);
+ var b=makeBurger(0.8*s);b.position.set(-0.22*s,0.16*s,0);g.add(b);
+ var f=makeFries(0.7*s);f.position.set(0.28*s,0.16*s,-0.1*s);g.add(f);
+ var d=makeSoda(0.65*s);d.position.set(0.3*s,0.16*s,0.22*s);g.add(d);
+ return g;}
+var MAKERS={burger:makeBurger,fries:makeFries,soda:makeSoda,combo:makeCombo};
+/* ---- estações ---- */
+var stations={},stocks={burger:5,fries:0,soda:0,combo:0},prodTimers={burger:0,fries:0,soda:0,combo:0};
+function buildStation(key){
+ var it=ITEMS[key],g=new THREE.Group();g.position.set(it.x,0.25,it.z);scene.add(g);
+ if(key==="burger"){
+  box(2.2,1.5,1.8,0xd32f2f,0,0.75,0,g);box(2.4,0.25,2.0,0xffffff,0,0.12,0,g);
+  box(1.6,0.35,0.1,0x37474f,0,0.75,0.93,g);
+  sph(0.11,0x69f0ae,-0.45,0.75,1.0,g);sph(0.11,0xffeb3b,0,0.75,1.0,g);sph(0.11,0xff5252,0.45,0.75,1.0,g);
+  var big=makeBurger(2.5);big.position.set(0,1.55,0);g.add(big);
+  box(3.2,0.16,0.9,0xffb74d,-2.6,0.85,0,g); /* esteira com bifes */
+  for(var i=0;i<3;i++)cyl(0.34,0.34,0.12,0x6d3b1e,-3.7+i*1.05,1.0,0,g);
+  box(2.5,0.18,1.9,0xffffff,2.6,0.35,0.2,g);box(2.7,0.14,2.1,0xd32f2f,2.6,0.22,0.2,g); /* bandeja */
+ }else if(key==="fries"){
+  box(1.9,1.25,1.5,0xf9a825,0,0.62,0,g);box(1.6,0.2,1.2,0x5d4037,0,1.32,0,g);
+  var bf=makeFries(1.7);bf.position.set(0,1.42,0);g.add(bf);
+  box(2.1,0.16,1.6,0xffffff,0,0.1,1.35,g);
+ }else if(key==="soda"){
+  box(1.7,2.0,1.3,0xc62828,0,1.0,0,g);box(1.3,0.8,0.1,0x81d4fa,0,1.45,0.68,g);
+  var bs=makeSoda(1.8);bs.position.set(0,2.05,0);g.add(bs);
+  box(2.0,0.16,1.4,0xffffff,0,0.1,1.25,g);
+ }else{
+  box(2.2,1.1,1.7,0x6a1b9a,0,0.55,0,g);box(2.4,0.18,1.9,0xffd54d,0,1.18,0,g);
+  var bc=makeCombo(1.5);bc.position.set(0,1.3,0);g.add(bc);
+  box(2.3,0.16,1.7,0xffffff,0,0.1,1.5,g);
+ }
+ var pile=new THREE.Group();g.add(pile);
+ stations[key]={group:g,pile:pile,pickX:it.x+(key==="burger"?2.6:0),pickZ:it.z+(key==="burger"?0.2:1.35)};
+}
+Object.keys(ITEMS).forEach(buildStation);
+function refreshStations(){
+ Object.keys(ITEMS).forEach(function(key){
+  var unlocked=state.shop>=ITEMS[key].unlock;
+  stations[key].group.visible=unlocked;
+  var pile=stations[key].pile;
+  while(pile.children.length)pile.remove(pile.children[0]);
+  if(!unlocked)return;
+  var n=Math.min(stocks[key],12);
+  for(var i=0;i<n;i++){var item=MAKERS[key](0.85);
+   var col=i%4,row=Math.floor(i/4);
+   if(key==="burger")item.position.set(1.9+col*0.48,0.45+row*0.34,-0.35+(i%2)*0.7);
+   else item.position.set(-0.66+col*0.45,0.2+row*0.4,key==="combo"?1.5:1.35);
+   pile.add(item);}
+ });
+}
+/* placa de upgrade da máquina no chão, como na referência */
+var signCanvas=document.createElement("canvas");signCanvas.width=512;signCanvas.height=320;
+var signTex=new THREE.CanvasTexture(signCanvas);
+var floorSign=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.65),
+ new THREE.MeshBasicMaterial({map:signTex,transparent:true}));
+floorSign.rotation.x=-Math.PI/2;floorSign.rotation.z=0.12;
+floorSign.position.set(-3.4,0.28,3.6);scene.add(floorSign);
+function drawSign(){var g=signCanvas.getContext("2d");g.clearRect(0,0,512,320);
+ g.fillStyle="rgba(38,50,56,.94)";g.strokeStyle="#26c6da";g.lineWidth=14;
+ g.beginPath();g.roundRect(10,10,492,300,42);g.fill();g.stroke();
+ g.fillStyle="#fff";g.textAlign="center";g.font="110px Arial";g.fillText("🍔",256,140);
+ g.font="900 74px Arial";g.fillStyle="#ffd54d";
+ var next=MACHINE[state.machine+1];
+ g.fillText(next?("⬆ "+fmt(next.price)):"MÁXIMO",256,262);signTex.needsUpdate=true;}
+
+/* ---- personagens ---- */
+var SKIN=[0xffcc9e,0xe8a87c,0xc68642,0x8d5524],SHIRT=[0x26a69a,0xec407a,0x42a5f5,0xffa726,0xab47bc,0xef5350,0x66bb6a];
+function makePerson(shirt,apron){
+ var g=new THREE.Group();
+ var legL=box(0.2,0.62,0.22,0x37474f,-0.14,0.31,0,g),legR=box(0.2,0.62,0.22,0x37474f,0.14,0.31,0,g);
+ legL.geometry.translate(0,-0.31,0);legL.position.y=0.62;legR.geometry.translate(0,-0.31,0);legR.position.y=0.62;
+ var body=cyl(0.30,0.38,0.78,shirt,0,1.0,0,g);
+ if(apron)box(0.52,0.62,0.1,0x43a047,0,0.98,0.32,g);
+ var armL=box(0.16,0.62,0.18,shirt,-0.44,1.18,0,g),armR=box(0.16,0.62,0.18,shirt,0.44,1.18,0,g);
+ armL.geometry.translate(0,-0.31,0);armL.position.y=1.32;armR.geometry.translate(0,-0.31,0);armR.position.y=1.32;
+ sph(0.30,SKIN[Math.floor(Math.random()*SKIN.length)],0,1.72,0,g);
+ var hair=sph(0.32,SHIRT[Math.floor(Math.random()*SHIRT.length)],0,1.84,-0.04,g);hair.scale.y=0.72;
+ var carry=new THREE.Group();carry.position.set(0,1.05,0.55);g.add(carry);
+ g.userData={legL:legL,legR:legR,armL:armL,armR:armR,carry:carry,phase:Math.random()*6};
+ return g;
+}
+function animatePerson(g,moving,dt,speed){
+ var u=g.userData;if(moving)u.phase+=dt*(speed||5)*1.9;
+ var sw=moving?Math.sin(u.phase)*0.65:0;
+ u.legL.rotation.x=sw;u.legR.rotation.x=-sw;
+ var carrying=u.carry.children.length>0;
+ u.armL.rotation.x=carrying?-1.15:-sw*0.8;u.armR.rotation.x=carrying?-1.15:sw*0.8;
+}
+function refreshCarry(actor){
+ var carry=actor.mesh.userData.carry;
+ while(carry.children.length)carry.remove(carry.children[0]);
+ actor.carry.forEach(function(key,i){
+  var item=MAKERS[key](0.72);
+  item.position.set(0,i*0.30,0);carry.add(item);});
+ if(actor.carry.length&&actor.equipVisual>0){
+  var tray=box(0.95,0.07,0.7,0xb0bec5,0,-0.06,0,carry);}
+ if(actor.equipVisual>=2){ /* patins/carrinho */
+  sph(0.13,0x263238,-0.16,0.13,0.1,actor.mesh);sph(0.13,0x263238,0.16,0.13,0.1,actor.mesh);
+  sph(0.13,0x263238,-0.16,0.13,-0.12,actor.mesh);sph(0.13,0x263238,0.16,0.13,-0.12,actor.mesh);}
+}
+/* jogador */
+var player={mesh:makePerson(0x26a69a,true),x:0.5,z:3.4,carry:[],equipVisual:0,cool:0};
+player.mesh.position.set(player.x,0.25,player.z);scene.add(player.mesh);
+/* atendentes NPC */
+var npcs=[];
+function syncStaff(){
+ while(npcs.length<state.staff){
+  var i=npcs.length;
+  var npc={mesh:makePerson(SHIRT[i%SHIRT.length],true),x:-7+i*1.4,z:4.6,carry:[],
+   equipVisual:state.team,target:null,cool:0,lane:(i%5-2)*0.85,state:"pick"};
+  npc.mesh.position.set(npc.x,0.25,npc.z);scene.add(npc.mesh);npcs.push(npc);}
+ while(npcs.length>state.staff){var n=npcs.pop();scene.remove(n.mesh);}
+ npcs.forEach(function(n){n.equipVisual=state.team;refreshCarry(n);});
+}
+/* ---- clientes ---- */
+var customers=[],spawnTimer=0.4;
+function queueSlots(){var cap=SHOP[state.shop].queue,slots=[];
+ for(var i=0;i<cap;i++)slots.push(cap===1?0:-7.2+i*(14.4/(cap-1)));return slots;}
+function unlockedItems(){return Object.keys(ITEMS).filter(function(k){return state.shop>=ITEMS[k].unlock;});}
+function pickOrder(){var pool=[];unlockedItems().forEach(function(k){
+ var w=k==="burger"?5:k==="fries"?3:k==="soda"?3:2;for(var i=0;i<w;i++)pool.push(k);});
+ return pool[Math.floor(Math.random()*pool.length)];}
+function makeBubble(c){
+ var cv=document.createElement("canvas");cv.width=160;cv.height=160;
+ var tex=new THREE.CanvasTexture(cv);
+ var spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
+ spr.scale.set(1.35,1.35,1);spr.position.y=2.85;c.mesh.add(spr);
+ c.bubbleCanvas=cv;c.bubbleTex=tex;drawBubble(c);
+}
+function drawBubble(c){
+ var g=c.bubbleCanvas.getContext("2d");g.clearRect(0,0,160,160);
+ var frac=clamp(c.patience/c.maxPatience,0,1),angry=frac<0.35;
+ g.fillStyle="#ffffff";g.strokeStyle=angry?"#e53935":"#f5a623";g.lineWidth=6;
+ g.beginPath();g.roundRect(18,8,124,104,26);g.fill();g.stroke();
+ g.beginPath();g.moveTo(68,112);g.lineTo(80,138);g.lineTo(94,112);g.closePath();g.fill();
+ g.textAlign="center";g.font="62px Arial";
+ g.fillText(ITEMS[c.order].emoji,angry?58:80,84);
+ if(angry){g.font="44px Arial";g.fillText("😡",112,80);}
+ g.fillStyle="#e0e0e0";g.fillRect(30,96,100,9);
+ g.fillStyle=frac>0.5?"#43a047":frac>0.3?"#ffb300":"#e53935";
+ g.fillRect(30,96,100*frac,9);
+ c.bubbleTex.needsUpdate=true;
+}
+function spawnCustomer(){
+ var slots=queueSlots(),used={};
+ customers.forEach(function(c){used[c.slot]=true;});
+ var free=slots.map(function(x,i){return i;}).filter(function(i){return !used[i];});
+ if(!free.length)return;
+ var slot=free[Math.floor(Math.random()*free.length)];
+ var c={mesh:makePerson(SHIRT[Math.floor(Math.random()*SHIRT.length)],false),
+  slot:slot,x:slots[slot]+(Math.random()<0.5?-11:11),z:-6.1,tx:slots[slot],
+  order:pickOrder(),patience:0,maxPatience:38+Math.random()*18,leaving:false,happy:false,bubbleTimer:0};
+ c.patience=c.maxPatience;
+ c.mesh.position.set(c.x,0.25,c.z);c.mesh.rotation.y=0;scene.add(c.mesh);
+ makeBubble(c);customers.push(c);updateHUD();
+}
+function wantedCounts(){var w={};customers.forEach(function(c){
+ if(!c.leaving)w[c.order]=(w[c.order]||0)+1;});return w;}
+/* ---- pegar / entregar ---- */
+function tryPickup(actor,cap){
+ var want=wantedCounts();
+ var keys=unlockedItems().sort(function(a,b){return (want[b]||0)-(want[a]||0);});
+ for(var i=0;i<keys.length;i++){var key=keys[i],st=stations[key];
+  var dx=actor.x-st.pickX,dz=actor.z-st.pickZ;
+  if(dx*dx+dz*dz<2.9){
+   /* devolve itens de outro tipo pra não travar com a bandeja errada */
+   actor.carry=actor.carry.filter(function(k){if(k!==key){stocks[k]++;return false;}return true;});
+   while(actor.carry.length<cap&&stocks[key]>0){stocks[key]--;actor.carry.push(key);}
+   refreshCarry(actor);refreshStations();return true;}}
+ return false;
+}
+function tryDeliver(actor){
+ if(actor.z>-2.85||!actor.carry.length)return false;
+ var servedAny=false;
+ for(var i=0;i<customers.length;i++){var c=customers[i];
+  if(c.leaving)continue;
+  var idx=actor.carry.indexOf(c.order);
+  if(idx>=0){actor.carry.splice(idx,1);
+   var tip=c.patience/c.maxPatience>0.7?Math.ceil(ITEMS[c.order].price*0.5):0;
+   var gain=ITEMS[c.order].price+tip;
+   state.coins+=gain;state.served++;c.leaving=true;c.happy=true;
+   toast(ITEMS[c.order].emoji+" +"+gain+" moedas"+(tip?" (gorjeta!)":""));
+   servedAny=true;break;}}
+ if(servedAny){refreshCarry(actor);updateHUD();save();}
+ return servedAny;
+}
+function moveActor(actor,tx,tz,dt,speed){
+ var dx=tx-actor.x,dz=tz-actor.z,d=Math.hypot(dx,dz);
+ if(d<0.12)return true;
+ var step=Math.min(d,speed*dt);
+ actor.x+=dx/d*step;actor.z+=dz/d*step;
+ actor.mesh.rotation.y=Math.atan2(dx,dz);
+ return d-step<0.12;
+}
+function npcThink(npc,dt){
+ npc.cool-=dt;
+ var cap=TEAM[state.team].cap,speed=TEAM[state.team].speed;
+ var want=wantedCounts();
+ var hasWanted=npc.carry.some(function(k){return want[k]>0;});
+ if(npc.carry.length>=cap||(npc.carry.length&&hasWanted&&
+    unlockedItems().every(function(k){return !want[k]||stocks[k]<=0||npc.carry.indexOf(k)>=0;}))){
+  var tx=clamp(npc.x,-6.5,6.5)+npc.lane*0.3;
+  var arrived=moveActor(npc,tx,-3.0,dt,speed);
+  animatePerson(npc.mesh,!arrived,dt,speed);
+  if(arrived&&npc.cool<=0){tryDeliver(npc);npc.cool=0.3;
+   if(!npc.carry.length||!npc.carry.some(function(k){return wantedCounts()[k]>0;}))
+    npc.carry.forEach(function(k){stocks[k]++;}),npc.carry=[],refreshCarry(npc),refreshStations();}
+  return;
+ }
+ var keys=unlockedItems().filter(function(k){return stocks[k]>0;})
+  .sort(function(a,b){return (want[b]||0)-(want[a]||0);});
+ if(!keys.length){animatePerson(npc.mesh,false,dt,speed);return;}
+ var st=stations[keys[0]];
+ var arrived2=moveActor(npc,st.pickX+npc.lane*0.5,st.pickZ+0.9,dt,speed);
+ animatePerson(npc.mesh,!arrived2,dt,speed);
+ if(arrived2&&npc.cool<=0){tryPickup(npc,cap);npc.cool=0.35;}
+}
+/* ---- HUD e loja ---- */
+var hudEl=document.getElementById("hud"),objEl=document.getElementById("objective");
+function updateHUD(){
+ hudEl.innerHTML=
+  '<span class="chip">🪙 <b>'+fmt(state.coins)+'</b></span>'+
+  '<span class="chip">🍔 Atendidos <b>'+fmt(state.served)+'</b></span>'+
+  '<span class="chip">👥 Equipe <b>'+state.staff+'/'+SHOP[state.shop].staff+'</b></span>'+
+  '<span class="chip">🏪 <b>'+SHOP[state.shop].name+'</b></span>'+
+  '<span class="chip">🎒 <b>'+player.carry.length+'/'+CARRY[state.carry].cap+'</b></span>';
+ var want=wantedCounts(),waiting=Object.keys(want).reduce(function(a,k){return a+want[k];},0);
+ objEl.innerHTML=waiting?("Pegue na máquina e entregue no balcão — <b>"+waiting+" cliente(s) esperando</b>")
+  :"Aguardando clientes chegarem…";
+ drawSign();if(document.getElementById("shop").style.display==="block")renderShop();
+}
+function cardHTML(title,desc,btn,disabled,owned,action){
+ return '<div class="card"><h3>'+title+'</h3><small>'+desc+'</small>'+
+ '<button class="buy'+(owned?" owned":"")+'" data-buy="'+action+'"'+(disabled?" disabled":"")+'>'+btn+'</button></div>';
+}
+function renderShop(){
+ var el=document.getElementById("cards");if(!el)return;var h="";
+ var nm=MACHINE[state.machine+1];
+ h+=cardHTML("🔥 Máquina: "+MACHINE[state.machine].name,
+  nm?("Produz a cada "+nm.interval+"s e guarda "+nm.stock+" lanches. Placa no chão: "+fmt(nm.price))
+    :"Produção máxima atingida.",
+  nm?("Melhorar por 🪙 "+fmt(nm.price)):"MÁXIMO",!nm||state.coins<nm.price,!nm,"machine");
+ var nc=CARRY[state.carry+1];
+ h+=cardHTML("🎒 Você carrega: "+CARRY[state.carry].name+" ("+CARRY[state.carry].cap+")",
+  nc?("Leve até "+nc.cap+" lanches por viagem."):"Capacidade máxima.",
+  nc?("Comprar por 🪙 "+fmt(nc.price)):"MÁXIMO",!nc||state.coins<nc.price,!nc,"carry");
+ var cap=SHOP[state.shop].staff,full=state.staff>=cap;
+ h+=cardHTML("👥 Atendentes: "+state.staff+"/"+cap,
+  full?"Equipe cheia neste tamanho. Expanda a lanchonete pra contratar mais."
+      :"Contrate quem pega e entrega sozinho, gerando moedas até offline.",
+  full?"EQUIPE CHEIA":("Contratar por 🪙 "+fmt(hirePrice())),
+  full||state.coins<hirePrice(),full,"hire");
+ var nt=TEAM[state.team+1];
+ h+=cardHTML("🛼 Equipamento da equipe: "+TEAM[state.team].name,
+  nt?("Cada atendente carrega "+nt.cap+" e anda mais rápido."):"Equipe no máximo.",
+  nt?("Comprar por 🪙 "+fmt(nt.price)):"MÁXIMO",!nt||state.coins<nt.price,!nt,"team");
+ var ns=SHOP[state.shop+1];
+ var unlockText=ns?(ns===SHOP[1]?" Desbloqueia 🍟 batata frita.":ns===SHOP[2]?" Desbloqueia 🥤 refrigerante.":" Desbloqueia 🍱 combo completo."):"";
+ h+=cardHTML("🏪 "+SHOP[state.shop].name,
+  ns?("Vira "+ns.name+": fila de "+ns.queue+", equipe até "+ns.staff+"."+unlockText):"Você tem uma rede!",
+  ns?("Expandir por 🪙 "+fmt(ns.price)):"MÁXIMO",!ns||state.coins<ns.price,!ns,"shop");
+ el.innerHTML=h;
+ Array.prototype.forEach.call(el.querySelectorAll("[data-buy]"),function(b){
+  b.onclick=function(){buy(b.getAttribute("data-buy"));};});
+}
+function buy(kind){
+ if(kind==="machine"&&MACHINE[state.machine+1]&&state.coins>=MACHINE[state.machine+1].price){
+  state.coins-=MACHINE[state.machine+1].price;state.machine++;
+  toast("🔥 "+MACHINE[state.machine].name+" instalada!");}
+ else if(kind==="carry"&&CARRY[state.carry+1]&&state.coins>=CARRY[state.carry+1].price){
+  state.coins-=CARRY[state.carry+1].price;state.carry++;player.equipVisual=state.carry;
+  refreshCarry(player);toast("🎒 Agora você carrega "+CARRY[state.carry].cap+" lanches!");}
+ else if(kind==="hire"&&state.staff<SHOP[state.shop].staff&&state.coins>=hirePrice()){
+  state.coins-=hirePrice();state.staff++;syncStaff();toast("👥 Novo atendente contratado!");}
+ else if(kind==="team"&&TEAM[state.team+1]&&state.coins>=TEAM[state.team+1].price){
+  state.coins-=TEAM[state.team+1].price;state.team++;syncStaff();
+  toast("🛼 Equipe equipada: "+TEAM[state.team].name+"!");}
+ else if(kind==="shop"&&SHOP[state.shop+1]&&state.coins>=SHOP[state.shop+1].price){
+  state.coins-=SHOP[state.shop+1].price;state.shop++;refreshStations();
+  toast("🏪 Agora é "+SHOP[state.shop].name+"! Cardápio novo liberado!");}
+ else return;
+ save();updateHUD();
+}
+document.getElementById("shopBtn").onclick=function(){
+ var s=document.getElementById("shop");
+ s.style.display=s.style.display==="block"?"none":"block";renderShop();};
+document.getElementById("resetBtn").onclick=function(){
+ if(confirm("Recomeçar do zero? Moedas, equipe e melhorias serão apagadas.")){
+  try{localStorage.removeItem(SAVE_KEY);}catch(e){}location.reload();}};
+/* ---- controles ---- */
+var keys={},joyVec={x:0,y:0};
+addEventListener("keydown",function(e){keys[e.key.toLowerCase()]=true;});
+addEventListener("keyup",function(e){keys[e.key.toLowerCase()]=false;});
+var joy=document.getElementById("joy"),stick=document.getElementById("stick"),joyId=null;
+function joyMove(e){var r=joy.getBoundingClientRect();
+ var dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+ var d=Math.hypot(dx,dy),max=42;if(d>max){dx*=max/d;dy*=max/d;}
+ stick.style.left=(32+dx)+"px";stick.style.top=(32+dy)+"px";
+ joyVec.x=dx/max;joyVec.y=dy/max;}
+joy.addEventListener("pointerdown",function(e){joyId=e.pointerId;joy.setPointerCapture(joyId);joyMove(e);});
+joy.addEventListener("pointermove",function(e){if(e.pointerId===joyId)joyMove(e);});
+function joyEnd(e){if(e.pointerId!==joyId)return;joyId=null;joyVec.x=joyVec.y=0;
+ stick.style.left="32px";stick.style.top="32px";}
+joy.addEventListener("pointerup",joyEnd);joy.addEventListener("pointercancel",joyEnd);
+/* câmera: arrastar gira, pinça/rodinha zoom */
+var pointers={},lastPinch=0;
+renderer.domElement.addEventListener("pointerdown",function(e){pointers[e.pointerId]={x:e.clientX,y:e.clientY};});
+renderer.domElement.addEventListener("pointermove",function(e){
+ var p=pointers[e.pointerId];if(!p)return;
+ var ids=Object.keys(pointers);
+ if(ids.length===2){pointers[e.pointerId]={x:e.clientX,y:e.clientY};
+  var a=pointers[ids[0]],b=pointers[ids[1]];
+  var d=Math.hypot(a.x-b.x,a.y-b.y);
+  if(lastPinch)camDist=clamp(camDist-(d-lastPinch)*0.08,20,58);
+  lastPinch=d;placeCamera();return;}
+ camAngle=clamp(camAngle+(e.clientX-p.x)*0.005,-0.7,0.7);
+ pointers[e.pointerId]={x:e.clientX,y:e.clientY};placeCamera();});
+function ptrEnd(e){delete pointers[e.pointerId];lastPinch=0;}
+renderer.domElement.addEventListener("pointerup",ptrEnd);
+renderer.domElement.addEventListener("pointercancel",ptrEnd);
+renderer.domElement.addEventListener("wheel",function(e){
+ camDist=clamp(camDist+e.deltaY*0.03,20,58);placeCamera();});
+addEventListener("resize",function(){camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<innerHeight?56:46;
+ camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+/* ---- loop ---- */
+syncStaff();refreshStations();refreshCarry(player);updateHUD();
+if(offlineGain>0)setTimeout(function(){toast("🌙 Sua equipe vendeu enquanto você estava fora: +"+fmt(offlineGain)+" moedas!");},600);
+else setTimeout(function(){toast("🍔 Pegue lanches na máquina e entregue no balcão!");},600);
+var last=performance.now(),saveTimer=0,hudTimer=0;
+function frame(now){
+ requestAnimationFrame(frame);
+ var dt=Math.min(0.05,(now-last)/1000);last=now;
+ /* produção */
+ unlockedItems().forEach(function(key){
+  prodTimers[key]+=dt;
+  var interval=MACHINE[state.machine].interval*(key==="combo"?2.2:key==="burger"?1:1.5);
+  if(prodTimers[key]>=interval){prodTimers[key]=0;
+   if(stocks[key]<MACHINE[state.machine].stock){stocks[key]++;refreshStations();}}});
+ /* clientes */
+ spawnTimer-=dt;
+ if(spawnTimer<=0){spawnCustomer();
+  spawnTimer=Math.max(1.6,4.2-state.shop*0.6-state.served*0.004)*(0.7+Math.random()*0.6);}
+ for(var i=customers.length-1;i>=0;i--){var c=customers[i];
+  if(c.leaving){c.x+= (c.happy?1:-1)*dt*3.4;c.z-=dt*2.2;
+   c.mesh.rotation.y=c.happy?Math.PI/2:-Math.PI/2;
+   animatePerson(c.mesh,true,dt,4);
+   if(c.z<-11||Math.abs(c.x)>15){scene.remove(c.mesh);customers.splice(i,1);continue;}}
+  else{
+   var arrived=moveActor(c,c.tx,-6.1,dt,3.2);
+   c.mesh.rotation.y=arrived?0:c.mesh.rotation.y;
+   animatePerson(c.mesh,!arrived,dt,3.2);
+   if(arrived){c.patience-=dt;
+    c.bubbleTimer-=dt;if(c.bubbleTimer<=0){drawBubble(c);c.bubbleTimer=0.3;}
+    if(c.patience<=0){c.leaving=true;c.happy=false;
+     toast("😡 Um cliente cansou de esperar e foi embora!");}}}
+  c.mesh.position.set(c.x,0.25,c.z);}
+ /* jogador */
+ var mx=joyVec.x,mz=joyVec.y;
+ if(keys["a"]||keys["arrowleft"])mx-=1;if(keys["d"]||keys["arrowright"])mx+=1;
+ if(keys["w"]||keys["arrowup"])mz-=1;if(keys["s"]||keys["arrowdown"])mz+=1;
+ var mag=Math.hypot(mx,mz),moving=mag>0.12;
+ if(moving){mx/=Math.max(1,mag);mz/=Math.max(1,mag);
+  var cos=Math.cos(camAngle),sin=Math.sin(camAngle);
+  var wx=mx*cos-mz*sin,wz=mx*sin+mz*cos;
+  var speed=5.4+state.carry*0.25;
+  player.x=clamp(player.x+wx*speed*dt,-9.2,9.2);
+  player.z=clamp(player.z+wz*speed*dt,-3.0,6.2);
+  player.mesh.rotation.y=Math.atan2(wx,wz);}
+ player.mesh.position.set(player.x,0.25,player.z);
+ animatePerson(player.mesh,moving,dt,6);
+ player.cool-=dt;
+ if(player.cool<=0){var acted=tryDeliver(player)||tryPickup(player,CARRY[state.carry].cap);
+  player.cool=acted?0.28:0.08;}
+ npcs.forEach(function(n){npcThink(n,dt);n.mesh.position.set(n.x,0.25,n.z);});
+ hudTimer-=dt;if(hudTimer<=0){hudTimer=0.8;updateHUD();}
+ saveTimer+=dt;if(saveTimer>4){saveTimer=0;save();}
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(frame);
+/* gancho de teste automatizado */
+window.__burgerTest={state:state,stocks:stocks,customers:customers,player:player,npcs:npcs,
+ buy:buy,spawnCustomer:spawnCustomer,tryPickup:tryPickup,tryDeliver:tryDeliver,
+ hirePrice:hirePrice,npcThink:npcThink,SHOP:SHOP,TEAM:TEAM,CARRY:CARRY,MACHINE:MACHINE};
+})();
+</script></body></html>
