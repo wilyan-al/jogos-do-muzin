@@ -251,6 +251,19 @@
       "tipo": "web",
       "url": "jogos/imperio-burger/",
       "destaque": true
+    },
+    {
+      "id": "vida-aberta",
+      "titulo": "Vida Aberta — Mundo do Wil",
+      "categoria": "Simulação",
+      "descricao": "Mundo aberto estilo The Sims: bairro inteiro pra explorar, casa mobiliada, vizinhos pra fazer amizade, necessidades, trabalho, modo construir e ciclo dia/noite com vagalumes no lago. Toque no chão pra andar e nos objetos pra interagir.",
+      "capa": {
+        "emoji": "💎",
+        "cor": "linear-gradient(135deg,#14532d,#38bdf8)"
+      },
+      "tipo": "web",
+      "url": "jogos/vida-aberta/",
+      "destaque": true
     }
   ]
 }
