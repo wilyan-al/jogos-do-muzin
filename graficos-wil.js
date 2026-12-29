@@ -25,6 +25,12 @@
      Médio: pós completo, reflexo planar 256px a cada 2 frames.
      Alto : pós com mais amostras, reflexo 512px todo frame,
             mais partículas e nuvens.
+   Diretrizes visuais permanentes (2026-12-29): nada de primitivo
+   pelado nem cor sólida sem variação — albedo procedural com
+   variação em todo material sem mapa, geometria detalhada
+   (esfera/cilindro/cone com segmentos, caixa com chanfro),
+   sombra suave PCFSoft ajustada, fog atmosférico onde falta e
+   pós moderado com bloom leve + contraste/exposição/saturação.
    Nenhuma mecânica é tocada: o pacote só envolve o render.
    Se qualquer coisa falhar, ele desliga e o jogo segue normal.
    ============================================================ */
@@ -64,14 +70,16 @@ var Q="medio";
 try{Q=localStorage.getItem("wil-gfx-q")||"medio";}catch(e){}
 if(["baixo","medio","alto"].indexOf(Q)<0)Q="medio";
 var QCONF={
-  baixo:{post:0,aoTaps:0, motion:0, refl:0,   part:.35, clouds:.4},
-  medio:{post:1,aoTaps:8, motion:.55,refl:256,part:1,   clouds:1},
-  alto: {post:1,aoTaps:12,motion:.45,refl:512,part:1.6, clouds:1.5}
+  baixo:{post:0,aoTaps:0, motion:0, refl:0,   part:.35, clouds:.4, bloom:0,   shadow:512},
+  medio:{post:1,aoTaps:8, motion:.55,refl:256,part:1,   clouds:1,  bloom:.5,  shadow:1024},
+  alto: {post:1,aoTaps:12,motion:.45,refl:512,part:1.6, clouds:1.5,bloom:.75, shadow:2048}
 };
 function qc(){return QCONF[Q];}
 
 var stats={game:id,quality:Q,frames:0,postFrames:0,reflFrames:0,
-  converted:0,culledChecked:0,particles:0,clouds:0,scatter:0,errors:0};
+  converted:0,culledChecked:0,particles:0,clouds:0,scatter:0,errors:0,
+  albedo:0,bevelled:0,smoothed:0,addedFog:0,addedShadow:0,bloom:0};
+stats.bloom=qc().bloom;
 window.__wilGfx=stats;
 
 /* ---------- utilidades ---------- */
@@ -115,6 +123,39 @@ function normalTex(){
   _normalTex.wrapS=_normalTex.wrapT=THREE.RepeatWrapping;
   _normalTex.repeat.set(3,3);return _normalTex;
 }
+var _albedoTex=null;
+function albedoTex(){
+  // variação de albedo: ruído claro multiplicado pela cor do material,
+  // pra nenhuma superfície ficar cor sólida chapada
+  if(_albedoTex)return _albedoTex;
+  var c=noiseCanvas(256,function(x,y){
+    var v=224+Math.floor(fbm(x*1.7,y*1.7)*31);
+    var v2=224+Math.floor(fbm(x*1.7+9,y*1.7+4)*31);
+    return [v,Math.min(255,v2+2),Math.min(255,v+5)];
+  });
+  _albedoTex=new THREE.CanvasTexture(c);
+  _albedoTex.wrapS=_albedoTex.wrapT=THREE.RepeatWrapping;
+  _albedoTex.repeat.set(2,2);return _albedoTex;
+}
+var _albedoCache={};
+function albedoFor(geo){
+  // superfície grande (chão, parede, pista): variação mais forte e
+  // repetição proporcional ao tamanho, pra não virar mancha única
+  var r=0;
+  if(geo){if(!geo.boundingSphere)geo.computeBoundingSphere();
+    r=geo.boundingSphere?geo.boundingSphere.radius:0;}
+  if(r<=20)return albedoTex();
+  var rep=Math.min(28,Math.max(6,Math.round(r/3)));
+  if(_albedoCache[rep])return _albedoCache[rep];
+  var c=noiseCanvas(256,function(x,y){
+    var v=196+Math.floor(fbm(x*2.3,y*2.3)*59);
+    var v2=196+Math.floor(fbm(x*2.3+7,y*2.3+3)*59);
+    return [v,Math.min(255,v2+3),Math.min(255,v+6)];
+  });
+  var t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);
+  _albedoCache[rep]=t;return t;
+}
 function dotTex(){
   if(_dotTex)return _dotTex;
   var c=document.createElement("canvas");c.width=c.height=64;
@@ -156,9 +197,17 @@ function makeEnvironment(renderer,bg){
 /* ---------- conversão Lambert -> Standard (PBR) com sincronia ---------- */
 var matPairs=[];           // {from, to} p/ sincronizar cor/emissivo
 var matCache=new WeakMap();
-function pbrMaterial(m){
+function pbrMaterial(m,geo){
   if(!m||m.userData.__wilPbr)return m;
+  var hasUv=!!(geo&&geo.attributes&&geo.attributes.uv);
+  if(m.isMeshBasicMaterial){
+    // básico (janela acesa, letreiro, céu): só variação de albedo,
+    // sem virar PBR pra não apagar o brilho próprio
+    if(hasUv&&!m.map){m.map=albedoFor(geo);m.needsUpdate=true;stats.albedo++;}
+    m.userData.__wilPbr=1;return m;
+  }
   if(m.isMeshStandardMaterial||m.isMeshPhysicalMaterial){
+    if(hasUv&&!m.map){m.map=albedoFor(geo);stats.albedo++;}
     if(!m.roughnessMap)m.roughnessMap=roughTex();
     if(!m.normalMap){m.normalMap=normalTex();m.normalScale=new THREE.Vector2(.35,.35);}
     if(m.envMapIntensity===1)m.envMapIntensity=.55;
@@ -169,7 +218,7 @@ function pbrMaterial(m){
     if(matCache.has(m))return matCache.get(m);
     var n=new THREE.MeshStandardMaterial({
       color:m.color?m.color.clone():0xffffff,
-      map:m.map||null, emissive:m.emissive?m.emissive.clone():0x000000,
+      map:m.map||(hasUv?albedoFor(geo):null), emissive:m.emissive?m.emissive.clone():0x000000,
       emissiveMap:m.emissiveMap||null, alphaMap:m.alphaMap||null,
       transparent:!!m.transparent, opacity:(m.opacity==null?1:m.opacity),
       side:m.side, vertexColors:!!m.vertexColors,
@@ -191,7 +240,7 @@ function syncMaterials(){
     if(a.emissive&&b.emissive)b.emissive.copy(a.emissive);
     if(a.opacity!==b.opacity)b.opacity=a.opacity;
     if(a.transparent!==b.transparent)b.transparent=a.transparent;
-    if(a.map!==b.map){b.map=a.map;b.needsUpdate=true;}
+    if(a.map&&a.map!==b.map){b.map=a.map;b.needsUpdate=true;}
   }
 }
 
@@ -460,11 +509,12 @@ function makePost(renderer){
     depthWrite:false,
     uniforms:{tColor:{value:null},tDepth:{value:null},tPrev:{value:null},
       uTexel:{value:new THREE.Vector2()},uNear:{value:.1},uFar:{value:300},
-      uAO:{value:.38},uTaps:{value:8},uBlend:{value:1},uHasDepth:{value:webgl2?1:0}},
+      uAO:{value:.38},uTaps:{value:8},uBlend:{value:1},uHasDepth:{value:webgl2?1:0},
+      uBloom:{value:.5}},
     fragmentShader:[
       "varying vec2 vUv;",
       "uniform sampler2D tColor,tDepth,tPrev;",
-      "uniform vec2 uTexel;uniform float uNear,uFar,uAO,uTaps,uBlend,uHasDepth;",
+      "uniform vec2 uTexel;uniform float uNear,uFar,uAO,uTaps,uBlend,uHasDepth,uBloom;",
       "float viewZ(vec2 uv){float d=texture2D(tDepth,uv).x;",
       " return (uNear*uFar)/((uFar-uNear)*d-uFar);}", // negativo p/ frente
       "void main(){",
@@ -500,6 +550,23 @@ function makePost(renderer){
       "   col*=1.0-clamp(occ*uAO*2.2,0.0,.42);",
       "  }",
       " }",
+      // bloom leve: halo só onde a cena já é clara (sol, farol, letreiro)
+      " if(uBloom>0.0){",
+      "  vec3 glow=vec3(0.0);",
+      "  for(int i=0;i<8;i++){",
+      "   float a=float(i)*0.785398;",
+      "   vec2 off=vec2(cos(a),sin(a))*6.0*uTexel;",
+      "   vec3 c=texture2D(tColor,vUv+off).rgb;",
+      "   float lum=dot(c,vec3(.299,.587,.114));",
+      "   glow+=c*max(lum-0.72,0.0);",
+      "  }",
+      "  col+=glow*0.125*uBloom*1.6;",
+      " }",
+      // exposição, contraste e saturação moderados
+      " col*=1.04;",
+      " col=(col-0.5)*1.07+0.5;",
+      " float lum2=dot(col,vec3(.299,.587,.114));",
+      " col=mix(vec3(lum2),col,1.06);",
       // desfoque de movimento: acumulação com o frame anterior
       " vec3 prev=texture2D(tPrev,vUv).rgb;",
       " col=mix(prev,col,uBlend);",
@@ -552,6 +619,7 @@ function postRender(st,renderer,scene,camera,origRender){
   u.uTexel.value.set(1/W,1/H);
   u.uNear.value=camera.near;u.uFar.value=camera.far;
   u.uTaps.value=qc().aoTaps;
+  u.uBloom.value=qc().bloom;
   u.uBlend.value=post.hasPrev?blend:1;
   post.fsMesh.material=post.compMat;
   renderer.setRenderTarget(post.accumB);
@@ -581,8 +649,67 @@ function findSunDir(scene){
   });
   return dir||new THREE.Vector3(.45,.75,.35).normalize();
 }
+function setupLightAndFog(st,renderer,scene,camera,bg){
+  // fog atmosférico onde o jogo não tem (interno fica sem, de propósito)
+  if(!scene.fog&&P.sky&&P.sky!=="interno"){
+    var dens=P.sky==="noite"?.0045:(P.sky==="espaco"?.0012:.0028);
+    scene.fog=new THREE.FogExp2(bg.clone(),dens);
+    st.addedFog=true;stats.addedFog++;
+  }
+  // sombra suave: PCFSoft + viés ajustado; liga a direcional se
+  // nenhuma projeta sombra no jogo
+  var lights=[];
+  scene.traverse(function(o){if(o.isDirectionalLight)lights.push(o);});
+  if(!lights.length)return;
+  if(!renderer.shadowMap.enabled){
+    renderer.shadowMap.enabled=true;
+    scene.traverse(function(o){
+      if(o.material)(Array.isArray(o.material)?o.material:[o.material])
+        .forEach(function(m){m.needsUpdate=true;});
+    });
+  }
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  var light=lights.filter(function(l){return l.castShadow;})[0]||
+    lights.slice().sort(function(a,b){return b.intensity-a.intensity;})[0];
+  st.sunLight=light;
+  if(!light.castShadow){
+    light.castShadow=true;st.addedShadow=true;stats.addedShadow++;
+    scene.updateMatrixWorld(true);
+    var tmp=new THREE.Box3(),sph=new THREE.Sphere();
+    scene.traverse(function(o){
+      if(o.isMesh&&!o.userData.__wil&&o.geometry){
+        if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
+        sph.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+        if(isFinite(sph.center.x)&&sph.radius<400){
+          tmp.expandByPoint(new THREE.Vector3(
+            sph.center.x-sph.radius,sph.center.y-sph.radius,sph.center.z-sph.radius));
+          tmp.expandByPoint(new THREE.Vector3(
+            sph.center.x+sph.radius,sph.center.y+sph.radius,sph.center.z+sph.radius));
+        }
+      }
+    });
+    var size=tmp.getSize(new THREE.Vector3());
+    var radius=Math.max(18,Math.min(90,Math.max(size.x,size.z)*.6||30));
+    var cam=light.shadow.camera;
+    cam.left=-radius;cam.right=radius;cam.top=radius;cam.bottom=-radius;
+    cam.near=.5;cam.far=radius*4+120;cam.updateProjectionMatrix();
+  }
+  light.shadow.bias=-0.0004;
+  light.shadow.normalBias=.03;
+  applyShadowQuality(st);
+}
+function applyShadowQuality(st){
+  var light=st.sunLight;if(!light)return;
+  if(st.addedShadow)light.castShadow=(Q!=="baixo");
+  var target=qc().shadow,cur=light.shadow.mapSize.x;
+  if(cur!==target){
+    light.shadow.mapSize.set(target,target);
+    if(light.shadow.map){light.shadow.map.dispose();light.shadow.map=null;}
+  }
+}
 function enhanceScene(st,renderer,scene,camera){
   var bg=sceneBackground(scene);
+  setupLightAndFog(st,renderer,scene,camera,bg);
   if(!scene.environment){
     var env=makeEnvironment(renderer,bg);
     if(env)scene.environment=env;
@@ -613,15 +740,97 @@ function enhanceScene(st,renderer,scene,camera){
   if(!st.post)st.post=makePost(renderer);
   st.scene=scene;
 }
-function sweepScene(scene){
+
+/* ---------- geometria detalhada: nada de primitivo pelado ---------- */
+var geoCache={},geoBudget=260;
+function cachedGeo(key,make){
+  if(geoCache[key])return geoCache[key];
+  if(geoBudget--<=0)return null;
+  var g=make();geoCache[key]=g;return g;
+}
+function roundedBox(w,h,d){
+  // caixa com chanfro procedural: projeta os vértices numa caixa
+  // arredondada, mantendo as dimensões e os UVs originais
+  var r=Math.min(w,h,d)*.16;
+  var g=new THREE.BoxGeometry(w,h,d,4,4,4);
+  var pos=g.attributes.position,ix=w/2-r,iy=h/2-r,iz=d/2-r;
+  for(var i=0;i<pos.count;i++){
+    var x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    var cx=Math.max(-ix,Math.min(ix,x)),cy=Math.max(-iy,Math.min(iy,y)),
+        cz=Math.max(-iz,Math.min(iz,z));
+    var dx=x-cx,dy=y-cy,dz=z-cz,len=Math.sqrt(dx*dx+dy*dy+dz*dz);
+    if(len>0.0001)pos.setXYZ(i,cx+dx/len*r,cy+dy/len*r,cz+dz/len*r);
+  }
+  var flat=g.toNonIndexed?g.toNonIndexed():g;
+  flat.computeVertexNormals(); // facetas do chanfro leem como detalhe
+  return flat;
+}
+function detailedGeometry(geo){
+  if(!geo||!geo.parameters||geo.userData.__wilDetailed)return geo;
+  var p=geo.parameters,t=geo.type,out=null;
+  try{
+    if(t==="SphereGeometry"&&(p.widthSegments<24||p.heightSegments<18)){
+      out=cachedGeo("s"+p.radius+"_"+(p.phiLength||6.283),function(){
+        return new THREE.SphereGeometry(p.radius,28,20,
+          p.phiStart||0,p.phiLength||Math.PI*2,
+          p.thetaStart||0,p.thetaLength||Math.PI);});
+      if(out)stats.smoothed++;
+    }else if(t==="CylinderGeometry"&&p.radialSegments<20){
+      out=cachedGeo("c"+[p.radiusTop,p.radiusBottom,p.height,p.openEnded].join("_"),
+        function(){return new THREE.CylinderGeometry(p.radiusTop,p.radiusBottom,
+          p.height,28,1,!!p.openEnded,p.thetaStart||0,p.thetaLength||Math.PI*2);});
+      if(out)stats.smoothed++;
+    }else if(t==="ConeGeometry"&&p.radialSegments<20){
+      out=cachedGeo("k"+p.radius+"_"+p.height,function(){
+        return new THREE.ConeGeometry(p.radius,p.height,28,1,!!p.openEnded);});
+      if(out)stats.smoothed++;
+    }else if(t==="TorusGeometry"&&(p.radialSegments<14||p.tubularSegments<32)){
+      out=cachedGeo("t"+p.radius+"_"+p.tube,function(){
+        return new THREE.TorusGeometry(p.radius,p.tube,16,40,p.arc||Math.PI*2);});
+      if(out)stats.smoothed++;
+    }else if(t==="BoxGeometry"){
+      var mx=Math.max(p.width,p.height,p.depth),
+          mn=Math.min(p.width,p.height,p.depth);
+      // chanfro só em peça de verdade: laje/parede/chão fino fica reto
+      // pra não abrir vão entre tiles nem mudar a leitura do cenário
+      if(mx<=30&&mn>mx*.12){
+        out=cachedGeo("b"+[p.width,p.height,p.depth].join("_"),function(){
+          return roundedBox(p.width,p.height,p.depth);});
+        if(out)stats.bevelled++;
+      }
+    }
+  }catch(e){out=null;}
+  if(out){out.userData.__wilDetailed=1;return out;}
+  geo.userData.__wilDetailed=1;return geo;
+}
+
+function sweepScene(scene,st){
   // PBR nos materiais novos + frustum culling conferido
   scene.traverse(function(o){
     if(o.userData.__wil)return;
     if(o.isMesh||o.isInstancedMesh){
+      if(o.isMesh&&!o.isSkinnedMesh&&o.geometry)
+        o.geometry=detailedGeometry(o.geometry);
       if(o.material){
+        var geo=o.geometry;
         if(Array.isArray(o.material))
-          o.material=o.material.map(pbrMaterial);
-        else o.material=pbrMaterial(o.material);
+          o.material=o.material.map(function(m){return pbrMaterial(m,geo);});
+        else o.material=pbrMaterial(o.material,geo);
+      }
+      // contato com o chão: recebe sombra sempre; projeta quando a
+      // sombra foi ligada por nós (jogo sem sombra própria)
+      if(o.isMesh){
+        var mats=Array.isArray(o.material)?o.material:[o.material];
+        var opaque=mats.every(function(m){return m&&!m.transparent&&
+          (m.opacity==null||m.opacity>=.95)&&!m.isMeshBasicMaterial;});
+        if(opaque){
+          o.receiveShadow=true;
+          if(o.geometry&&!o.geometry.boundingSphere)
+            o.geometry.computeBoundingSphere();
+          var bigPlane=o.geometry&&o.geometry.type==="PlaneGeometry"&&
+            o.geometry.boundingSphere&&o.geometry.boundingSphere.radius>15;
+          if(st&&st.addedShadow&&!bigPlane)o.castShadow=true;
+        }
       }
       if(o.isInstancedMesh){
         o.frustumCulled=false; // instâncias espalhadas: esfera da geometria não cobre
@@ -651,7 +860,8 @@ function makeButton(){
   b.addEventListener("click",function(ev){
     ev.stopPropagation();
     Q=(Q==="baixo")?"medio":(Q==="medio")?"alto":"baixo";
-    stats.quality=Q;
+    stats.quality=Q;stats.bloom=qc().bloom;
+    if(window.__wilGfxApplyQ)window.__wilGfxApplyQ();
     try{localStorage.setItem("wil-gfx-q",Q);}catch(e){}
     draw();
     // partículas/nuvens mudam de contagem no próximo carregamento;
@@ -670,7 +880,9 @@ function WrappedRenderer(){
     [null].concat([].slice.call(arguments))))();
   var origRender=renderer.render.bind(renderer);
   var st={scene:null,sky:null,clouds:null,scatter:null,particles:null,
-    refl:null,post:null,frame:0,failed:false,t0:performance.now()};
+    refl:null,post:null,frame:0,failed:false,t0:performance.now(),
+    addedFog:false,addedShadow:false,sunLight:null};
+  window.__wilGfxApplyQ=function(){try{applyShadowQuality(st);}catch(e){}};
   renderer.render=function(scene,camera){
     if(st.failed)return origRender(scene,camera);
     try{
@@ -687,9 +899,9 @@ function WrappedRenderer(){
       st.frame++;stats.frames++;
       if(!st.scene||st.scene!==scene){
         enhanceScene(st,renderer,scene,camera);
-        sweepScene(scene);
+        sweepScene(scene,st);
       }else if(st.frame%45===0){
-        sweepScene(scene);
+        sweepScene(scene,st);
       }
       syncMaterials();
       var t=(performance.now()-st.t0)/1000;
@@ -701,6 +913,7 @@ function WrappedRenderer(){
           st.sky.uni.uHor.value.lerp(
             bg.clone().lerp(new THREE.Color(0xffffff),.5),.25);
           st.sky.uni.uGround.value.lerp(bg.clone().multiplyScalar(.55),.25);
+          if(st.addedFog&&scene.fog)scene.fog.color.lerp(bg,.25);
         }
       }
       if(st.clouds){
