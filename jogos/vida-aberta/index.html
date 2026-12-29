@@ -255,9 +255,9 @@ document.querySelectorAll("#qualityRow .chip").forEach(c=>{
   if(c.dataset.q===S.quality)c.classList.add("on");
   c.onclick=()=>{S.quality=c.dataset.q;document.querySelectorAll("#qualityRow .chip").forEach(x=>x.classList.toggle("on",x===c));applyQuality();save();};
 });
-const Q=()=>({baixo:{pr:1,shadow:512,particles:140,trees:.5,tufts:350,post:0,refl:0,vol:0,bloom:0},
-              medio:{pr:Math.min(devicePixelRatio||1,1.4),shadow:1024,particles:340,trees:.8,tufts:950,post:1,refl:512,vol:1,bloom:.55},
-              alto:{pr:Math.min(devicePixelRatio||1,2),shadow:2048,particles:800,trees:1,tufts:1900,post:1,refl:1024,vol:1,bloom:.8}}[S.quality]);
+const Q=()=>({baixo:{pr:1,shadow:512,particles:140,trees:.5,tufts:350,post:0,refl:0,vol:0,bloom:0,ao:0,aoTaps:0,motion:0},
+              medio:{pr:Math.min(devicePixelRatio||1,1.4),shadow:1024,particles:340,trees:.8,tufts:950,post:1,refl:512,vol:1,bloom:.55,ao:.34,aoTaps:8,motion:.5},
+              alto:{pr:Math.min(devicePixelRatio||1,2),shadow:2048,particles:800,trees:1,tufts:1900,post:1,refl:1024,vol:1,bloom:.8,ao:.42,aoTaps:12,motion:.42}}[S.quality]);
 
 /* ---------------- renderer / cena ---------------- */
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
@@ -296,7 +296,9 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(420,24,16),new THREE.ShaderMat
    void main(){float h=clamp(vP.y,-.08,1.0);
     vec3 c=h<.22?mix(bot,mid,smoothstep(-.08,.22,h)):mix(mid,top,smoothstep(.22,.75,h));
     float s=max(dot(vP,normalize(sunDir)),0.0);
-    c+=sunCol*(pow(s,700.0)*1.6+pow(s,24.0)*.32);
+    float ray=pow(clamp(1.0-max(vP.y,0.0),0.0,1.0),2.6); // dispersão de Rayleigh no horizonte
+    c=mix(c,bot,ray*.55);
+    c+=sunCol*(pow(s,700.0)*1.6+pow(s,24.0)*.32+pow(s,4.0)*.12); // espalhamento frontal
     c=mix(vec3(dot(c,vec3(.333))),c,1.38);gl_FragColor=vec4(c,1.0);
     #include <tonemapping_fragment>
     #include <encodings_fragment>
@@ -2946,6 +2948,11 @@ const POST={enabled:false};
       magFilter:THREE.LinearFilter,depthBuffer:!!depth,stencilBuffer:false});
   }
   POST.sceneRT=makeRT(2,2,true);
+  if(renderer.capabilities.isWebGL2)
+    POST.sceneRT.depthTexture=new THREE.DepthTexture(2,2);
+  POST.accumA=makeRT(2,2);POST.accumB=makeRT(2,2);POST.accumC=makeRT(2,2);
+  POST.hasPrev=false;POST.prevPos=new THREE.Vector3();
+  POST.prevQuat=new THREE.Quaternion();POST.first=true;
   POST.brightRT=makeRT(2,2);POST.blurA=makeRT(2,2);
   POST.blurB=makeRT(2,2);POST.godRT=makeRT(2,2);
   const triGeo=new THREE.BufferGeometry();
@@ -2992,12 +2999,17 @@ const POST={enabled:false};
         gl_FragColor=vec4(acc*(uStrength/40.0)*1.8,1.0);}`});
   POST.gradeMat=new THREE.ShaderMaterial({vertexShader:VERT,depthTest:false,
     depthWrite:false,uniforms:{tDiffuse:{value:null},tBloom:{value:null},
-      tGod:{value:null},uBloomStrength:{value:.6},uGodStrength:{value:0},
+      tGod:{value:null},tDepth:{value:null},uTexel:{value:new THREE.Vector2()},
+      uNear:{value:.1},uFar:{value:600},uAO:{value:0},uAOTaps:{value:8},
+      uBloomStrength:{value:.6},uGodStrength:{value:0},
       uGodColor:{value:new THREE.Color(0xffc98a)},
       uSaturation:{value:1.12},uContrast:{value:1.06},
       uTemp:{value:0},uVignette:{value:.3}},
     fragmentShader:`varying vec2 vUv;
-      uniform sampler2D tDiffuse,tBloom,tGod;
+      uniform sampler2D tDiffuse,tBloom,tGod,tDepth;
+      uniform vec2 uTexel;uniform float uNear,uFar,uAO,uAOTaps;
+      float viewDist(vec2 uv){float d=texture2D(tDepth,uv).x;
+        return -(uNear*uFar)/((uFar-uNear)*d-uFar);}
       uniform float uBloomStrength,uGodStrength,uSaturation,uContrast,
         uTemp,uVignette;
       uniform vec3 uGodColor;
@@ -3005,6 +3017,18 @@ const POST={enabled:false};
         return mix(c*12.92,1.055*pow(c,vec3(1.0/2.4))-.055,
           step(vec3(.0031308),c));}
       void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;
+        if(uAO>0.0&&texture2D(tDepth,vUv).x<0.9999){
+          float z0=viewDist(vUv);float occ=0.0;
+          for(int i=0;i<12;i++){
+            if(float(i)>=uAOTaps)break;
+            float a=float(i)*2.39996;
+            float rr=7.0*(0.35+0.65*float(i)/12.0);
+            float zn=viewDist(vUv+vec2(cos(a),sin(a))*rr*uTexel);
+            float diff=z0-zn;
+            occ+=smoothstep(0.02,0.55,diff)*exp(-abs(diff)*.35);
+          }
+          c*=1.0-clamp(occ/max(uAOTaps,1.0)*uAO*2.2,0.0,.42);
+        }
         c+=texture2D(tBloom,vUv).rgb*uBloomStrength;
         c+=texture2D(tGod,vUv).rgb*uGodColor*uGodStrength;
         c.r+=uTemp*.05;c.b-=uTemp*.05; // temperatura quente/fria
@@ -3014,6 +3038,17 @@ const POST={enabled:false};
         float d=distance(vUv,vec2(.5));
         c*=1.0-uVignette*smoothstep(.42,.86,d);
         gl_FragColor=vec4(toSRGB(c),1.0);}`});
+  POST.accumMat=new THREE.ShaderMaterial({vertexShader:VERT,depthTest:false,
+    depthWrite:false,uniforms:{tColor:{value:null},tPrev:{value:null},
+      uBlend:{value:1}},
+    fragmentShader:`varying vec2 vUv;uniform sampler2D tColor,tPrev;
+      uniform float uBlend;
+      void main(){gl_FragColor=vec4(mix(texture2D(tPrev,vUv).rgb,
+        texture2D(tColor,vUv).rgb,uBlend),1.0);}`});
+  POST.copyMat=new THREE.ShaderMaterial({vertexShader:VERT,depthTest:false,
+    depthWrite:false,uniforms:{tColor:{value:null}},
+    fragmentShader:`varying vec2 vUv;uniform sampler2D tColor;
+      void main(){gl_FragColor=texture2D(tColor,vUv);}`});
   function pass(material,target){
     fsMesh.material=material;
     renderer.setRenderTarget(target||null);
@@ -3024,6 +3059,7 @@ const POST={enabled:false};
     POST.sceneRT.setSize(W,H);
     POST.brightRT.setSize(W>>1,H>>1);POST.blurA.setSize(W>>1,H>>1);
     POST.blurB.setSize(W>>1,H>>1);POST.godRT.setSize(W>>1,H>>1);
+    POST.accumA.setSize(W,H);POST.accumB.setSize(W,H);POST.accumC.setSize(W,H);POST.hasPrev=false;
     POST.w=W;POST.h=H;
   };
   window.__resizePost=()=>POST.setSize(innerWidth,innerHeight,Q().pr);
@@ -3072,7 +3108,32 @@ const POST={enabled:false};
     gm.tGod.value=POST.godRT.texture;
     gm.uGodStrength.value=godStrength;
     gm.uBloomStrength.value=Q().bloom*(.5+nightF*.85);
-    pass(POST.gradeMat,null);
+    gm.tDepth.value=POST.sceneRT.depthTexture||null;
+    gm.uTexel.value.set(1/POST.w,1/POST.h);
+    gm.uNear.value=camera.near;gm.uFar.value=camera.far;
+    gm.uAO.value=POST.sceneRT.depthTexture?Q().ao:0;
+    gm.uAOTaps.value=Q().aoTaps;
+    if(Q().motion>0){
+      pass(POST.gradeMat,POST.accumC);
+      let blend=1;
+      if(!POST.first){
+        const dp=camera.position.distanceTo(POST.prevPos);
+        const dq=POST.prevQuat.angleTo(camera.quaternion);
+        const speed=dp*2.2+dq*7;
+        blend=speed<.004?1:Math.max(1-Q().motion,Math.min(1,1-speed));
+      }
+      POST.prevPos.copy(camera.position);
+      POST.prevQuat.copy(camera.quaternion);POST.first=false;
+      const am=POST.accumMat.uniforms;
+      am.tColor.value=POST.accumC.texture;
+      am.tPrev.value=POST.accumA.texture;
+      am.uBlend.value=POST.hasPrev?blend:1;
+      pass(POST.accumMat,POST.accumB);
+      POST.copyMat.uniforms.tColor.value=POST.accumB.texture;
+      pass(POST.copyMat,null);
+      const _tmp=POST.accumA;POST.accumA=POST.accumB;POST.accumB=_tmp;
+      POST.hasPrev=true;
+    }else pass(POST.gradeMat,null);
   };
 })();
 renderer.info.autoReset=false; // stats do frame inteiro (cena+reflexo+pós)
